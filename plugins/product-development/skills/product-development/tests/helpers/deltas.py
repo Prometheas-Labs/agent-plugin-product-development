@@ -577,6 +577,35 @@ def emptied_bundles(feature, deltas):
     return out
 
 
+def refuse_deletion(feature, change_dir, emptied):
+    """Report each bundle canonization would delete while another
+    uncanonized change depends on it: a change the bundle holds, or a change
+    in any other feature whose feature-qualified deltas target it. Returns
+    True when any is found."""
+    found = False
+    live = [
+        d
+        for fdir in sorted(p for p in feature.parent.iterdir() if p.is_dir())
+        for d in sorted((fdir / "changes").glob("*"))
+        if d.is_dir() and d.name != "archive" and d.resolve() != change_dir.resolve()
+    ]
+    for q in emptied:
+        held = [d.name for d in live if d.parent.parent.name == q]
+        targeting = [f"{d.parent.parent.name}/{d.name}" for d in live if d.parent.parent.name != q and any((d / "deltas" / q).glob("*.delta.md"))]
+        if held:
+            print(
+                f"{q}: canonizing would delete this bundle, but it holds other changes: {', '.join(held)}; "
+                f"canonize them or move them to {feature.name} first, or drop those that have not shipped"
+            )
+        if targeting:
+            print(
+                f"{q}: canonizing would delete this bundle, but changes in other features target it: {', '.join(targeting)}; "
+                f"canonize them or retarget their deltas to {feature.name} first, or drop those that have not shipped"
+            )
+        found = found or bool(held or targeting)
+    return found
+
+
 def app_local(deltas):
     """Map each app-local scenario path the deltas list to its entry fields."""
     return {e["unit"]: e["fields"] for delta, _ in deltas for e in parse_delta(delta) if e["kind"] == "app"}
@@ -680,17 +709,12 @@ def canonize(feature_dir, change, date, deltas_dir=None, repo=None, promoted=Non
         return 1
 
     # A lineage change that empties another feature's bundle deletes it, so
-    # it waits until that bundle holds no other change.
+    # it waits until that bundle holds no other change and no other
+    # feature's change targets it.
     deltas = delta_files(change_dir, deltas_dir)
     emptied = emptied_bundles(feature, deltas)
-    for q in emptied:
-        others = sorted(d.name for d in (feature_of(feature, q) / "changes").glob("*") if d.is_dir() and d.name != "archive")
-        if others:
-            print(
-                f"{q}: canonizing would delete this bundle, but it holds other changes: {', '.join(others)}; "
-                f"canonize them or move them to {feature.name} first, or drop those that have not shipped"
-            )
-            return 1
+    if refuse_deletion(feature, change_dir, emptied):
+        return 1
 
     # DOCUMENT links are checked against a trial canonization in a copy of
     # the features directory, so they resolve against the bundle as it will

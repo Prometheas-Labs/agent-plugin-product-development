@@ -126,6 +126,7 @@ joined() {
   done
   grep -q "### No stub bundles" "$ref"
   grep -q "Canonization that would delete a bundle is refused while that bundle holds any other change in \`changes/\`, Ratified or Shipped" <<< "$(joined "$ref")"
+  grep -q "It is refused as well while an uncanonized change in any other feature has feature-qualified deltas that target the bundle" <<< "$(joined "$ref")"
   grep -q "links the last commit that had it" "$ref"
   grep -q "### Worked example: a merge" "$ref"
   grep -q "No \`calendar-links\` directory remains" "$ref"
@@ -469,6 +470,24 @@ stage_merge() {
   run python3 "$DELTAS" canonize "$FEATURE" absorb-calendar-links --date 2027-01-20
   [ "$status" -eq 1 ]
   [ "$output" = "calendar-links: canonizing would delete this bundle, but it holds other changes: link-qr-codes; canonize them or move them to shared-calendars first, or drop those that have not shipped" ]
+  [ "$(snapshot "$WORK")" = "$before" ]
+  rm -rf "$WORK"
+}
+
+@test "merge fixture: a bundle another feature's live change targets is not deleted" {
+  stage_merge
+  # A ratified change in a third feature adds a unit to calendar-links
+  # through a feature-qualified delta. calendar-links holds no change of
+  # its own, but deleting it would leave that delta with no bundle.
+  mkdir -p "$WORK/event-search/changes/link-search/deltas/calendar-links"
+  printf '%s\n' '# Delta: calendar-links/sharing.md' '' '## ADDED' '' '### FR-10' '' 'Section: Requirements' '' 'Text:' '' \
+    '~~~markdown' '### FR-10 Link search' '' 'An owner finds a calendar link by its label.' '~~~' \
+    > "$WORK/event-search/changes/link-search/deltas/calendar-links/sharing.delta.md"
+  local before
+  before="$(snapshot "$WORK")"
+  run python3 "$DELTAS" canonize "$FEATURE" absorb-calendar-links --date 2027-01-20
+  [ "$status" -eq 1 ]
+  [ "$output" = "calendar-links: canonizing would delete this bundle, but changes in other features target it: event-search/link-search; canonize them or retarget their deltas to shared-calendars first, or drop those that have not shipped" ]
   [ "$(snapshot "$WORK")" = "$before" ]
   rm -rf "$WORK"
 }
