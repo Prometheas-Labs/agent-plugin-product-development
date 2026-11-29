@@ -634,6 +634,10 @@ stage_partial_first_version() {
   text=$(joined "$SCRIPT_DIR/references/feature-bundles.md")
   grep -q "the promotion PR writes a metadata-only feature overview" <<< "$text"
   grep -q "canonization writes the complete shipped overview" <<< "$text"
+  # A first change can be Shipped while the overview is still metadata-only.
+  refute_grep -q "because none of the feature's behavior has shipped" <<< "$text"
+  grep -q "That holds while the change is Ratified and after it ships" <<< "$text"
+  grep -q "Until the feature's first change is canonized, it is metadata-only" <<< "$(joined "$SCRIPT_DIR/CONTEXT.md")"
   grep -q '^## DOCUMENT$' "$SCRIPT_DIR/templates/documents/delta.md.tmpl"
   grep -qE '^\| `DOCUMENT` \|' "$SCRIPT_DIR/references/changes-and-deltas.md"
   grep -q "metadata-only" "$tmpl"
