@@ -5,6 +5,9 @@ WORKFLOW="$REPO_ROOT/.github/workflows/tests.yml"
 DEV_DOC="$REPO_ROOT/docs/development.md"
 CHECK="$REPO_ROOT/tests/ci-workflow-check.py"
 
+# Importing the checker would otherwise write tests/__pycache__/.
+export PYTHONDONTWRITEBYTECODE=1
+
 # Runs one check from tests/ci-workflow-check.py. Optional second and
 # third arguments replace the workflow and docs paths.
 check() {
