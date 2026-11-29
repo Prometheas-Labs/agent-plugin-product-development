@@ -248,6 +248,12 @@ joined() {
 FIXTURE="$SCRIPT_DIR/tests/fixtures/two-canonizations"
 DELTAS="$SCRIPT_DIR/tests/helpers/deltas.py"
 
+# Prints a checksum line per file under a directory, to prove a refused
+# canonization changed nothing.
+snapshot() {
+  (cd "$1" && find . -type f | LC_ALL=C sort | xargs shasum)
+}
+
 # Copies the start state into a temp features/ directory.
 stage_fixture() {
   WORK="$(mktemp -d)"
@@ -376,6 +382,35 @@ stage_fixture() {
   run python3 "$DELTAS" base-check "$feature" "$feature/changes/d"
   [ "$status" -eq 1 ]
   grep -qx "FR-01: added, but a.md already has FR-01" <<< "$output"
+  rm -rf "$work"
+}
+
+@test "helper: a stale whole-file base text is refused and changes nothing" {
+  stage_fixture
+  # The shipped scenario file drifts after decline-with-note recorded it as base text.
+  printf '%s\n' '' '  Scenario: An organizer can resend an invitation' '    Given I invited someone to an event' '    When I resend the invitation' '    Then they receive it again' \
+    >> "$FEATURE/scenarios/invitation-responses.feature"
+  local before
+  before="$(snapshot "$WORK")"
+  run python3 "$DELTAS" canonize "$FEATURE" decline-with-note --date 2026-12-15
+  [ "$status" -eq 1 ]
+  grep -qx "scenarios/invitation-responses.feature: base text differs from the feature root" <<< "$output"
+  [ "$(snapshot "$WORK")" = "$before" ]
+  rm -rf "$WORK"
+}
+
+@test "helper: a stale removal is refused and changes nothing" {
+  local work feature before
+  work="$(mktemp -d)"
+  feature="$work/f"
+  mkdir -p "$feature/changes/c/deltas"
+  printf '%s\n' '---' 'type: feature-spec-facet' 'title: A' 'description: A.' 'status: stable' '---' '' '# A' '' '## Requirements' '' '### FR-01 One' '' 'One.' '' '### FR-02 Two' '' 'Two, revised after the delta was written.' > "$feature/a.md"
+  printf '%s\n' '# Delta: a.md' '' '## REMOVED' '' '### FR-02' '' 'Base text:' '' '~~~markdown' '### FR-02 Two' '' 'Two.' '~~~' > "$feature/changes/c/deltas/a.delta.md"
+  before="$(snapshot "$work")"
+  run python3 "$DELTAS" canonize "$feature" c --date 2026-12-01
+  [ "$status" -eq 1 ]
+  grep -qx "FR-02: base text differs from a.md" <<< "$output"
+  [ "$(snapshot "$work")" = "$before" ]
   rm -rf "$work"
 }
 
