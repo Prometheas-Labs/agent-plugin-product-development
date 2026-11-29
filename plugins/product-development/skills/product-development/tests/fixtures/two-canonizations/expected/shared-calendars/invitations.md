@@ -14,7 +14,7 @@ An organizer invites people to an event on a shared calendar. Each invitee respo
 
 ### FR-03 Invitation responses
 
-An invitee can accept or decline an invitation, and can add a note when declining. An accepted invitation adds the event to the invitee's calendar. An expired invitation can no longer be accepted.
+An invitee can accept or decline an invitation, and can add a note when declining. An accepted invitation adds the event to the invitee's calendar. An expired invitation cannot be accepted.
 
 ### FR-04 Invitation delivery
 

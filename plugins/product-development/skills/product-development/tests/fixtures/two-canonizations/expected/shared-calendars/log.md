@@ -34,4 +34,4 @@ Dated history of the shared-calendars feature and the reasons behind each change
 
 - Change: [decline-with-note](changes/archive/2026-12-15-decline-with-note/)
 - Outcome: Added FR-13 and `stories/US-008-decline-with-note.md`; modified FR-05 and `scenarios/invitation-responses.feature`. Nothing deferred.
-- Rebased: FR-03 had drifted since ratification, when invite-expiry added "An expired invitation can no longer be accepted." The rebased FR-03 keeps that sentence and adds the decline note. The maintainer confirmed the meaning is unchanged.
+- Rebased: FR-03 had drifted since ratification, when invite-expiry added "An expired invitation cannot be accepted." The rebased FR-03 keeps that sentence and adds the decline note. The maintainer confirmed the meaning is unchanged.

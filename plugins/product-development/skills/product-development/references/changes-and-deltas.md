@@ -129,7 +129,7 @@ New text:
 ~~~markdown
 ### FR-03 Invitation responses
 
-An invitee can accept or decline an invitation. An accepted invitation adds the event to the invitee's calendar. An expired invitation can no longer be accepted.
+An invitee can accept or decline an invitation. An accepted invitation adds the event to the invitee's calendar. An expired invitation cannot be accepted.
 ~~~
 ```
 
@@ -223,7 +223,7 @@ The organizer sees each invitee's response.
 
 Two changes are shaped at the same time:
 
-- **`invite-expiry`** adds `FR-12 Invitation expiry` and modifies `FR-03` to add "An expired invitation can no longer be accepted."
+- **`invite-expiry`** adds `FR-12 Invitation expiry` and modifies `FR-03` to add "An expired invitation cannot be accepted."
 - **`decline-with-note`** adds `FR-12 Decline notes`, modifies `FR-03` to let an invitee add a note when declining, and modifies `FR-05` so the organizer sees any decline note.
 
 **1. Overlap check, `invite-expiry`'s promotion PR.** `decline-with-note` is still in `shaping/`. The check reports `FR-03` (both modify) and `FR-12` (both add). The maintainer rules: `invite-expiry` goes first, and `decline-with-note` renumbers its unit. `invite-expiry`'s promotion PR merges; it is Ratified.
@@ -232,12 +232,12 @@ Two changes are shaped at the same time:
 
 **3. Canonize `invite-expiry`.** It ships first. Its base check passes: `FR-03` still matches its base text and `FR-12` is free. Canonization adds `FR-12`, rewrites `FR-03`, moves its story and scenario to the feature root and archives the change as `changes/archive/2026-12-01-invite-expiry/`.
 
-**4. Canonize `decline-with-note`.** Its base check fails on `FR-03`: the feature spec now ends with "An expired invitation can no longer be accepted.", which the recorded base text lacks. Applying the delta as ratified would silently drop `invite-expiry`'s sentence. The delta is rebased instead:
+**4. Canonize `decline-with-note`.** Its base check fails on `FR-03`: the feature spec now ends with "An expired invitation cannot be accepted.", which the recorded base text lacks. Applying the delta as ratified would silently drop `invite-expiry`'s sentence. The delta is rebased instead:
 
 ```markdown
 ### FR-03 Invitation responses
 
-An invitee can accept or decline an invitation, and can add a note when declining. An accepted invitation adds the event to the invitee's calendar. An expired invitation can no longer be accepted.
+An invitee can accept or decline an invitation, and can add a note when declining. An accepted invitation adds the event to the invitee's calendar. An expired invitation cannot be accepted.
 ```
 
 The maintainer confirms the meaning is unchanged: both edits stand. The base check passes on the rebased delta, canonization applies it, and `FR-03` keeps the first change's edit along with the second's. The archive `changes/archive/2026-12-15-decline-with-note/` keeps the delta as ratified, and the Canonized log entry records the rebase.

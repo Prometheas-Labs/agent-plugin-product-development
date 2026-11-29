@@ -133,7 +133,7 @@ A split or merge is shaped and ratified like any other change. Its deltas remove
 
 The product has two features, `shared-calendars` and `calendar-links`. Calendar links turn out to be one more way to share a calendar, so the maintainer merges them. The change `absorb-calendar-links`, shaped in `shaping/shared-calendars--absorb-calendar-links/`, carries two deltas:
 
-- `deltas/sharing.delta.md` adds the units from `calendar-links` to the `sharing.md` facet of `shared-calendars`. `calendar-links` used `FR-01` and `FR-02`, which `shared-calendars` already has, so they arrive as `FR-13` and `FR-14`.
+- `deltas/sharing.delta.md` adds the units from `calendar-links` to the `sharing.md` facet of `shared-calendars`. `calendar-links` used `FR-01` and `FR-02`, which `shared-calendars` already has, so they arrive as `FR-14` and `FR-15`, the next free numbers once `decline-with-note` has taken `FR-13`.
 - A delta against `calendar-links` removes every unit it had, with base text.
 
 When the change is canonized, the canonization PR deletes `features/calendar-links/` and adds to the lineage log:
@@ -143,7 +143,7 @@ When the change is canonized, the canonization PR deletes `features/calendar-lin
 
 - Reason: A calendar link is one way to share a calendar; two features split one concept.
 - Change: [absorb-calendar-links](shared-calendars/changes/archive/2027-01-20-absorb-calendar-links/)
-- Units: calendar-links FR-01 → shared-calendars FR-13; FR-02 → FR-14
+- Units: calendar-links FR-01 → shared-calendars FR-14; FR-02 → FR-15
 - Removed: `features/calendar-links/`, last present in commit 4f2a9c1
 ```
 

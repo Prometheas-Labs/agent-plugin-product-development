@@ -271,7 +271,7 @@ stage_fixture() {
 
   run python3 "$DELTAS" canonize "$FEATURE" invite-expiry --date 2026-12-01
   [ "$status" -eq 0 ]
-  grep -q "An expired invitation can no longer be accepted." "$FEATURE/invitations.md"
+  grep -q "An expired invitation cannot be accepted." "$FEATURE/invitations.md"
   [ -f "$FEATURE/scenarios/invitation-expiry.feature" ]
   # Canonizing one change leaves the other change's files in the change.
   [ ! -e "$FEATURE/stories/US-008-decline-with-note.md" ]
@@ -298,7 +298,7 @@ stage_fixture() {
     --deltas "$FIXTURE/rebased/decline-with-note/deltas"
   [ "$status" -eq 0 ]
   grep -q "and can add a note when declining" "$FEATURE/invitations.md"
-  grep -q "An expired invitation can no longer be accepted." "$FEATURE/invitations.md"
+  grep -q "An expired invitation cannot be accepted." "$FEATURE/invitations.md"
 
   run diff -r -x log.md "$FIXTURE/expected/shared-calendars" "$FEATURE"
   [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
@@ -314,7 +314,18 @@ stage_fixture() {
 
 @test "fixture: expected spec holds shipped behavior in durable tense" {
   local spec="$FIXTURE/expected/shared-calendars/invitations.md"
-  refute_grep -qiE '\bwill\b|\bnow\b|\bnew\b|replaces|formerly' "$spec"
+  refute_grep -qiE '\bwill\b|\bnow\b|no longer|\bnew\b|replaces|formerly' "$spec"
+}
+
+@test "examples keep delta text in durable tense and give merged units free IDs" {
+  refute_grep -rqi "can no longer be accepted" "$SCRIPT_DIR/references" "$FIXTURE"/*/*/invitations.md "$FIXTURE"/*/*/deltas "$FIXTURE"/start/shared-calendars/changes/*/deltas "$FIXTURE"/expected/shared-calendars/changes/archive/*/deltas
+  grep -q 'An expired invitation cannot be accepted.' "$SCRIPT_DIR/references/changes-and-deltas.md"
+  # decline-with-note took FR-13, so the merge example's units take FR-14 and FR-15.
+  local merge
+  merge=$(sed -n '/^### Worked example: a merge/,/^### Worked example: a dropped change/p' "$SCRIPT_DIR/references/feature-bundles.md")
+  refute_grep -q 'arrive as `FR-13`\|shared-calendars FR-13' <<< "$merge"
+  grep -q 'arrive as `FR-14` and `FR-15`' <<< "$merge"
+  grep -q 'calendar-links FR-01 → shared-calendars FR-14; FR-02 → FR-15' <<< "$merge"
 }
 
 # --- Delta helper edge cases ---
