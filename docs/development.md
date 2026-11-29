@@ -128,6 +128,7 @@ should reflect the target project's domain.
 
 ```bash
 nix develop -c bats tests/marketplace-package.bats
+nix develop -c bats tests/ci-workflow.bats
 nix develop -c bats plugins/product-development/tests/plugin-package.bats
 nix develop -c bats plugins/product-development/skills/product-development/tests/init.bats
 nix develop -c bats plugins/delivery-engineering/tests/plugin-package.bats
@@ -135,6 +136,37 @@ nix develop -c bats plugins/okf-bundle/tests/plugin-package.bats
 nix develop -c bats plugins/branch-guard/tests
 git diff --check
 ```
+
+### Continuous Integration
+
+`.github/workflows/tests.yml` runs every bats suite above on each pull request,
+whatever its base branch, and on each push to `main`. It installs Nix and runs
+each suite in its own job with the same `nix develop -c bats <suite>` command,
+so CI uses the flake's pinned tool versions and a failing job names its suite.
+`git diff --check` runs locally only. A new commit on a pull request cancels
+that pull request's running checks; runs for pushes to `main` never cancel or
+replace each other.
+
+`tests/ci-workflow.bats` runs in its own `guard` job instead of the matrix, so
+an edit to the matrix cannot drop it. When you add a suite, add it to both the
+list above and the `suite` matrix in the workflow. `tests/ci-workflow.bats`
+fails when the list differs from the guard job's suite plus the matrix, when
+this section holds more than one code block, and when the block holds a command
+other than `nix develop -c bats <path>` or `git diff --check`. Each suite path
+must be a repository-relative `.bats` file, or a directory with `.bats` files
+directly inside, and must not start with `-`. Its checks live in
+`tests/ci-workflow-check.py`.
+
+The guard also requires the workflow to match `EXPECTED` in
+`tests/ci-workflow-check.py` exactly, apart from the suite list and the action
+commit SHAs. It compares triggers, concurrency, permissions, the job and its
+steps as written instead of interpreting them. Any other change to the
+workflow, such as a new trigger setting or step, needs the same change to
+`EXPECTED`.
+
+Third-party actions in the workflow are pinned to full commit SHAs, with the
+release tag in a trailing comment. To update one, look up the new release's
+commit with `gh api repos/<owner>/<action>/commits/<tag> --jq .sha`.
 
 ## Repository Structure
 
@@ -144,8 +176,12 @@ agent-plugins/
 ├── .agents/plugins/marketplace.json
 ├── .claude-plugin/marketplace.json
 ├── .github/plugin/marketplace.json
+├── .github/workflows/tests.yml
 ├── docs/
-├── tests/marketplace-package.bats
+├── tests/
+│   ├── ci-workflow-check.py
+│   ├── ci-workflow.bats
+│   └── marketplace-package.bats
 └── plugins/
     ├── product-development/
     │   ├── plugin.json
