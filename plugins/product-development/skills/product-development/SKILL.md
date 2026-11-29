@@ -74,7 +74,12 @@ Before a design or plan, run idea discovery: a subagent reads `ideas/` and repor
 
 ### Foundation workflow
 
-**Trigger:** `docs/product/constitution.md` or `docs/product/vision.md` is missing, the user asks to create or update product-anchor docs, or the agent is preparing to start the first feature PRD and must verify Foundation Gate before drafting.
+**Trigger:** Either of two entry points:
+
+- The user asks to create, update or approve product-anchor docs, such as the constitution or the vision.
+- The agent is about to draft a PRD and the Foundation Gate has not passed: `docs/product/constitution.md` or `docs/product/vision.md` is missing, unapproved or unversioned.
+
+A missing foundation document does not trigger this workflow during ideas, discovery, design or other shaping work. Raise it when PRD drafting is next.
 
 **Process:** Establish product-anchor docs in this hierarchy:
 
@@ -92,6 +97,8 @@ Before a design or plan, run idea discovery: a subagent reads `ideas/` and repor
 **Trigger:** An idea, feature request, or problem statement arrives, or the maintainer moves an idea to `shaping/`.
 
 **Process:** Run idea discovery first (`references/idea-discovery-and-spikes.md`) and bring its questions to the brainstorming session. Then invoke the `brainstorming` skill. It handles collaborative exploration, approach proposals, and design approval. When a shaping question needs a prototype, run a spike.
+
+Override the brainstorming skill's own hand-off. It saves its design under `docs/superpowers/specs/` and then invokes `writing-plans`. Here, save the approved design as the change's shaping document in `docs/product/shaping/{feature}/`, then return control to this skill. Do not invoke `writing-plans` or plan implementation before the change is ratified.
 
 An early idea that nobody is shaping yet goes to `docs/product/ideas/` instead, with no gate.
 
@@ -137,7 +144,7 @@ An early idea that nobody is shaping yet goes to `docs/product/ideas/` instead, 
 
 **Output:**
 - Platform-level scenarios: `docs/product/shaping/{feature}/scenarios/*.feature`
-- Surface-specific scenarios: `apps/{surface}/docs/features/{feature}/scenarios/*.feature`
+- Surface-specific scenarios: `apps/{surface}/docs/features/{feature}/scenarios/*.feature`, written now, before promotion
 
 **Gate:** Scenarios reviewed and approved. Run configured review passes.
 
@@ -148,6 +155,10 @@ An early idea that nobody is shaping yet goes to `docs/product/ideas/` instead, 
 **Trigger:** Scenarios are reviewed and cover the acceptance criteria.
 
 **Process:** Open a promotion PR that moves the change's approved documents from `docs/product/shaping/{feature}/` into `docs/product/features/{feature}/`. The maintainer reviews it. Merging the promotion PR ratifies the change; the merge is the approval record. Code alone never admits a spec, so a change whose code has already shipped still goes through promotion.
+
+The promotion PR also lists each app-local scenario file under `apps/{surface}/docs/features/{feature}/scenarios/` that it adds or changes, so the maintainer ratifies surface-specific scenarios with the rest of the change.
+
+The feature-root destination is provisional. It holds until the feature-evolution pathway (issue #23) gives each change its own directory. Until then, check for collisions before moving anything: if the destination already holds a PRD, TRD, story or scenario with the same name as one being promoted, stop and ask the maintainer. Never overwrite a ratified document during promotion.
 
 **Output:** The ratified change in `docs/product/features/{feature}/`.
 

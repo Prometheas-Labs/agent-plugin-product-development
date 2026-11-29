@@ -514,3 +514,31 @@ copy_skill() {
   refute_grep -q "## Existing Examples" "$SCRIPT_DIR/references/requirements.md"
   refute_grep -qE 'docs/product/features/[a-z]' "$SCRIPT_DIR/references/requirements.md"
 }
+
+# --- Workflow hand-offs ---
+
+@test "brainstorming saves the design to shaping and returns control before ratification" {
+  grep -q 'save the approved design as the change.s shaping document in `docs/product/shaping/{feature}/`, then return control to this skill' "$SCRIPT_DIR/SKILL.md"
+  grep -q 'Do not invoke `writing-plans` or plan implementation before the change is ratified' "$SCRIPT_DIR/SKILL.md"
+}
+
+@test "a missing foundation document triggers the Foundation workflow only at PRD drafting" {
+  grep -q "A missing foundation document does not trigger this workflow during ideas, discovery, design or other shaping work" "$SCRIPT_DIR/SKILL.md"
+  grep -q "The user asks to create, update or approve product-anchor docs" "$SCRIPT_DIR/SKILL.md"
+}
+
+@test "promotion marks its layout provisional and stops on a name collision" {
+  grep -q "The feature-root destination is provisional" "$SCRIPT_DIR/SKILL.md"
+  grep -q "issue #23" "$SCRIPT_DIR/SKILL.md"
+  grep -q "stop and ask the maintainer. Never overwrite a ratified document during promotion" "$SCRIPT_DIR/SKILL.md"
+}
+
+@test "surface-specific scenarios are written before promotion and listed in the promotion PR" {
+  run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
+  [ "$status" -eq 0 ]
+  grep -q 'surface-specific scenarios under `apps/{surface}/docs/features/{feature}/scenarios/` before promotion' "$TEST_PROJECT/docs/product/AGENTS.md"
+  grep -q "lists each app-local scenario file it adds or changes" "$TEST_PROJECT/docs/product/AGENTS.md"
+  refute_grep -q "Surface-specific scenarios and step definitions are created during implementation" "$TEST_PROJECT/docs/product/AGENTS.md"
+  grep -q "lists each app-local scenario file" "$SCRIPT_DIR/SKILL.md"
+  grep -q "before promotion" "$SCRIPT_DIR/references/bdd-scenarios.md"
+}

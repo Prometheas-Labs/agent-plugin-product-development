@@ -36,8 +36,9 @@ The maintainer moves an idea to `shaping/` when they start shaping it. A PRD is 
 3. Confirm the Foundation Gate has passed before Requirements.
 4. Draft `PRD.md`, then `TRD.md`, in `docs/product/shaping/{feature}/`.
 5. Add user stories under `docs/product/shaping/{feature}/stories/` and platform-level scenarios under `docs/product/shaping/{feature}/scenarios/`.
-6. Open a promotion PR that moves the approved change into `docs/product/features/{feature}/`. Its merge ratifies the change.
-7. Surface-specific scenarios and step definitions are created during implementation under the relevant app.
+6. Write surface-specific scenarios under `apps/{surface}/docs/features/{feature}/scenarios/` before promotion.
+7. Open a promotion PR that moves the approved change into `docs/product/features/{feature}/` and lists each app-local scenario file it adds or changes. Its merge ratifies the change. If the destination already holds a document with the same name, stop and ask instead of overwriting.
+8. Step definitions are created during implementation under the relevant app.
 
 ## Specification evolution
 

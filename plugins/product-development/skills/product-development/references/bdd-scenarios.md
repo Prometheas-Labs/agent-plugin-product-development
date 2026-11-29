@@ -27,6 +27,8 @@ apps/{surface}/docs/features/{feature}/scenarios/
 └── ...
 ```
 
+Write surface-specific scenarios with the change, before promotion. The promotion PR lists each app-local scenario file it adds or changes.
+
 **Step definitions** (test automation, always app-local):
 ```
 apps/{surface}/tests/features/{feature}/steps/
