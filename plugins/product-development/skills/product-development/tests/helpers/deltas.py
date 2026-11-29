@@ -284,6 +284,34 @@ def find_units(lines):
     return units
 
 
+def unit_id_list(lines):
+    """Unit IDs in heading order, repeats kept."""
+    heads = headings(lines)
+    return [m.group(2) for i in sorted(heads) if (m := UNIT_HEADING.match(lines[i]))]
+
+
+def duplicate_ids(feature, features):
+    """Unit IDs that appear more than once in a feature's spec documents.
+    `feature` is the change's feature in a trial canonization, so the
+    documents read as they will after every delta is applied."""
+    out = []
+    for q in features:
+        fdir = feature_of(feature, q)
+        if not fdir.is_dir():
+            continue
+        where = {}
+        for doc in spec_docs(fdir):
+            for uid in unit_id_list(doc.read_text().split("\n")):
+                where.setdefault(uid, []).append(doc.name)
+        for uid, docs in sorted(where.items()):
+            if len(docs) > 1:
+                out.append(
+                    f"{prefix(q)}{uid}: {len(docs)} units have this ID after canonization, in "
+                    f"{', '.join(prefix(q) + d for d in docs)}; IDs are unique per feature"
+                )
+    return out
+
+
 def all_unit_ids(feature_dir):
     ids = {}
     for doc in spec_docs(feature_dir):
@@ -724,10 +752,11 @@ def canonize(feature_dir, change, date, deltas_dir=None, repo=None, promoted=Non
         trial = Path(tmp) / feature.parent.name
         shutil.copytree(feature.parent, trial, symlinks=True)
         apply_canonization(trial / feature.name, change, date, deltas, reconciled, writes, emptied)
+        duplicates = duplicate_ids(trial / feature.name, [None] + sorted({q for _, q in deltas if q and q != feature.name}))
         deleted = [Path(repo) / path for path, text, _ in app_actions if text is None]
         dangling = dangling_links(feature, trial / feature.name, deltas, deleted)
-    if dangling:
-        print("\n".join(dangling))
+    if duplicates or dangling:
+        print("\n".join(duplicates + dangling))
         return 1
 
     archive = apply_canonization(feature, change, date, deltas, reconciled, writes, emptied)

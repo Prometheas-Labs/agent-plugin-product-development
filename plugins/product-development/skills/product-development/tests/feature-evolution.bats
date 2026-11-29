@@ -534,7 +534,33 @@ stage_merge() {
   [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
   refute_grep -q "FR-02" "$feature/a.md"
   grep -qx "### FR-02 Two" "$feature/b.md"
+  [ "$(cat "$feature/a.md" "$feature/b.md" | grep -c '^### FR-02 ')" -eq 1 ]
   rm -rf "$work"
+}
+
+@test "helper: two facets adding the same free ID are refused after all deltas apply" {
+  local work feature before
+  work="$(mktemp -d)"
+  feature="$work/f"
+  mkdir -p "$feature/changes/c/deltas"
+  printf '%s\n' '# A' '' '## Requirements' '' '### FR-01 One' '' 'One.' > "$feature/a.md"
+  printf '%s\n' '# B' '' '## Requirements' '' '### FR-05 Five' '' 'Five.' > "$feature/b.md"
+  printf '%s\n' '# Delta: a.md' '' '## ADDED' '' '### FR-02' '' 'Section: Requirements' '' 'Text:' '' '~~~markdown' '### FR-02 Two' '' 'Two.' '~~~' > "$feature/changes/c/deltas/a.delta.md"
+  printf '%s\n' '# Delta: b.md' '' '## ADDED' '' '### FR-02' '' 'Section: Requirements' '' 'Text:' '' '~~~markdown' '### FR-02 Deux' '' 'Deux.' '~~~' > "$feature/changes/c/deltas/b.delta.md"
+  # Each entry alone finds FR-02 free in the current spec.
+  run python3 "$DELTAS" base-check "$feature" "$feature/changes/c"
+  [ "$status" -eq 0 ]
+  before="$(snapshot "$work")"
+  run python3 "$DELTAS" canonize "$feature" c --date 2026-12-01
+  [ "$status" -eq 1 ]
+  [ "$output" = "FR-02: 2 units have this ID after canonization, in a.md, b.md; IDs are unique per feature" ]
+  [ "$(snapshot "$work")" = "$before" ]
+  rm -rf "$work"
+}
+
+@test "changes and deltas reference requires unique unit IDs per feature after the change" {
+  grep -q "Unit IDs are unique per feature after the change: with every delta applied, each ID appears once across the feature's spec documents" \
+    <<< "$(joined "$SCRIPT_DIR/references/changes-and-deltas.md")"
 }
 
 # --- Fixture: a feature split ---

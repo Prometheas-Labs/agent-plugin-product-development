@@ -260,6 +260,7 @@ The base check finds drift between a delta's base text and the current feature s
 - `MODIFIED` and `REMOVED` whole-file unit: the base text matches the file at the feature root.
 - `DOCUMENT` entry: a document the delta writes does not exist yet; a rewritten document matches its base text.
 - `ADDED` unit: no unit in the target feature's spec has its ID, unless the same change removes that ID from that feature ([a move](#moving-a-unit)), and its `Section:` anchor names at most one heading in the target document. `ADDED` whole-file unit: no file exists at its path at the feature root.
+- Unit IDs are unique per feature after the change: with every delta applied, each ID appears once across the feature's spec documents. Two entries that add the same free ID, in different facets or the same one, are refused; a move leaves exactly one copy.
 
 **Rebase** when a unit has drifted: write the change's edit again on top of the unit as it now stands, so the result keeps both the other change's edits and this one's. The maintainer confirms any change in meaning. The canonization applies the rebased text; the archive keeps the deltas as they were ratified, and the Canonized log entry records the rebase. An `ADDED` ID that is now taken is renumbered, with the PRD's references to it.
 
