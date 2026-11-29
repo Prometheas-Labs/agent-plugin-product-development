@@ -21,6 +21,6 @@ Dated history of the shared-calendars feature and the reasons behind each change
 
 - Ship signal: release 3.4 reached all users.
 
-## 2026-12-08 Shipped: decline-with-note
+## 2026-11-28 Shipped: decline-with-note
 
 - Ship signal: release 3.5 reached all users.

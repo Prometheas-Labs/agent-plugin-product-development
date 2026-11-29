@@ -312,6 +312,18 @@ stage_fixture() {
   grep -q "^status: deprecated$" "$archived"
 }
 
+@test "fixture: feature logs run in date order and only append" {
+  local log dates
+  for log in "$FIXTURE"/*/shared-calendars/log.md; do
+    dates=$(sed -n 's/^## \([0-9-]\{10\}\) .*/\1/p' "$log")
+    [ -n "$dates" ]
+    [ "$dates" = "$(sort <<< "$dates")" ] || { echo "$log: entries out of date order" >&2; return 1; }
+  done
+  # Canonization appends its entries: the expected log starts with the start log.
+  local start="$FIXTURE/start/shared-calendars/log.md"
+  [ "$(head -n "$(wc -l < "$start")" "$FIXTURE/expected/shared-calendars/log.md")" = "$(cat "$start")" ]
+}
+
 @test "fixture: expected spec holds shipped behavior in durable tense" {
   local spec="$FIXTURE/expected/shared-calendars/invitations.md"
   refute_grep -qiE '\bwill\b|\bnow\b|no longer|\bnew\b|replaces|formerly' "$spec"
