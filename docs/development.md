@@ -95,7 +95,10 @@ The init script scaffolds `docs/product/` from templates:
 | `docs/product/shaping/AGENTS.md` | `shaping/` stage guidance: tentative context for the change being shaped, promotion rule |
 | `docs/product/features/AGENTS.md` | `features/` stage guidance: requirements, admitted only by a merged promotion PR |
 
-Files that already exist are never overwritten. An existing stage directory keeps
+Files that already exist are never overwritten. Each file renders to a temp
+file beside it and is published with a hard link, so a concurrent run or a file
+created meanwhile is never replaced, and a failed render leaves nothing behind.
+An existing stage directory keeps
 its content and gains an `AGENTS.md` only if it has none.
 
 The script inspects the target project before prompting:

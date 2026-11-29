@@ -116,6 +116,69 @@ refute_grep() {
   [ -d "$TEST_PROJECT/docs/product/features/shared-calendars" ]
 }
 
+@test "created files take their mode from the umask" {
+  umask 022
+  run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
+  [ "$status" -eq 0 ]
+  [[ "$(ls -l "$TEST_PROJECT/docs/product/README.md")" == "-rw-r--r--"* ]]
+}
+
+# Copies the script and its templates so a test can alter a template.
+copy_skill() {
+  SKILL_COPY="$(mktemp -d)"
+  cp -R "$SCRIPT_DIR/scripts" "$SCRIPT_DIR/templates" "$SKILL_COPY/"
+}
+
+@test "a failed render leaves no file behind, so a retry creates it" {
+  copy_skill
+  mv "$SKILL_COPY/templates/AGENTS.md.tmpl" "$SKILL_COPY/AGENTS.md.tmpl.bak"
+
+  run "$SKILL_COPY/scripts/init.sh" "$TEST_PROJECT" --non-interactive --project-name "X"
+  [ "$status" -ne 0 ]
+  [ ! -e "$TEST_PROJECT/docs/product/AGENTS.md" ]
+  [ -z "$(find "$TEST_PROJECT/docs/product" -name '.*.tmp.*')" ]
+
+  mv "$SKILL_COPY/AGENTS.md.tmpl.bak" "$SKILL_COPY/templates/AGENTS.md.tmpl"
+  run "$SKILL_COPY/scripts/init.sh" "$TEST_PROJECT" --non-interactive --project-name "X"
+  [ "$status" -eq 0 ]
+  grep -q "README.md" "$TEST_PROJECT/docs/product/AGENTS.md"
+  rm -rf "$SKILL_COPY"
+}
+
+@test "never replaces a file that appears while it renders" {
+  copy_skill
+  local template="$SKILL_COPY/templates/README.md.tmpl"
+  mv "$template" "$SKILL_COPY/README.md.tmpl.real"
+  mkfifo "$template"
+
+  "$SKILL_COPY/scripts/init.sh" "$TEST_PROJECT" --non-interactive --project-name "X" \
+    > "$SKILL_COPY/out" 2>&1 3>&- &
+  local pid=$!
+
+  # Wait until the script has passed the existence check and opened its temp file.
+  # On timeout, feed the FIFO so the script exits, then fail.
+  local tries=0
+  until [ -n "$(find "$TEST_PROJECT/docs/product" -maxdepth 1 -name '.README.md.tmp.*' 2>/dev/null)" ]; do
+    tries=$((tries + 1))
+    if [ "$tries" -ge 100 ]; then
+      cat "$SKILL_COPY/README.md.tmpl.real" > "$template"
+      wait "$pid" || true
+      echo "no temp file appeared before rendering" >&2
+      return 1
+    fi
+    sleep 0.05
+  done
+
+  echo "written by another run" > "$TEST_PROJECT/docs/product/README.md"
+  cat "$SKILL_COPY/README.md.tmpl.real" > "$template"
+  wait "$pid"
+
+  [ "$(cat "$TEST_PROJECT/docs/product/README.md")" = "written by another run" ]
+  grep -q "SKIP  $TEST_PROJECT/docs/product/README.md" "$SKILL_COPY/out"
+  [ -z "$(find "$TEST_PROJECT/docs/product" -name '.*.tmp.*')" ]
+  rm -rf "$SKILL_COPY"
+}
+
 @test "reports SKIP for existing files" {
   mkdir -p "$TEST_PROJECT/docs/product"
   echo "existing" > "$TEST_PROJECT/docs/product/README.md"

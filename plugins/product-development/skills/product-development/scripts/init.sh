@@ -191,10 +191,14 @@ substitute() {
 }
 
 # --- File generation ---
+# Temp file of the render in progress, removed on any exit.
+PENDING_TMP=""
+trap 'if [[ -n "$PENDING_TMP" ]]; then rm -f "$PENDING_TMP"; fi' EXIT
+
 generate() {
   local template="$1" target="$2"
 
-  if [[ -f "$target" ]]; then
+  if [[ -e "$target" || -L "$target" ]]; then
     echo "  SKIP  $target (already exists)"
     return
   fi
@@ -204,9 +208,33 @@ generate() {
     return
   fi
 
-  mkdir -p "$(dirname "$target")"
-  substitute "$template" > "$target"
-  echo "  CREATE  $target"
+  # Render to a temp file beside the target, then publish it with a hard link,
+  # which fails if the target exists. A concurrent run or a file created
+  # meanwhile is never replaced, and a failed render leaves no target behind.
+  local dir
+  dir="$(dirname "$target")"
+  mkdir -p "$dir"
+  PENDING_TMP="$(mktemp "$dir/.$(basename "$target").tmp.XXXXXX")"
+  if ! substitute "$template" > "$PENDING_TMP"; then
+    rm -f "$PENDING_TMP"
+    PENDING_TMP=""
+    echo "  ERROR  $target (could not render $template)" >&2
+    exit 1
+  fi
+  # mktemp creates the file 0600; give it the mode a plain redirect would.
+  chmod "$(printf '%o' $(( 0666 & ~0$(umask) )))" "$PENDING_TMP"
+  if ln "$PENDING_TMP" "$target" 2>/dev/null; then
+    echo "  CREATE  $target"
+  elif [[ -e "$target" || -L "$target" ]]; then
+    echo "  SKIP  $target (already exists)"
+  else
+    rm -f "$PENDING_TMP"
+    PENDING_TMP=""
+    echo "  ERROR  $target (could not publish)" >&2
+    exit 1
+  fi
+  rm -f "$PENDING_TMP"
+  PENDING_TMP=""
 }
 
 echo ""
