@@ -60,8 +60,8 @@ Each criterion must be:
 
 Write criteria in plain language, not Gherkin. Gherkin comes in BDD Scenarios.
 
-**Good:** "Error reports for opted-out users contain no persistent identifier"
-**Bad:** "Error reports work correctly" (not testable — what does "correctly" mean?)
+**Good:** "An accepted invitation appears in the invitee's calendar"
+**Bad:** "Invitations work correctly" (not testable — what does "correctly" mean?)
 
 ### Story sizing
 

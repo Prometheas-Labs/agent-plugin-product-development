@@ -113,7 +113,7 @@ Every PRD and TRD ends with a changelog:
 
 | Date | Change | Rationale |
 |------|--------|-----------|
-| 2026-03-15 | Added `session_paused` event | User research showed pause frequency is a key engagement signal |
+| 2026-03-15 | Added accepting a recurring series in one step | Invitees declined weekly events rather than accept each occurrence |
 | 2026-03-01 | Initial version | — |
 ```
 

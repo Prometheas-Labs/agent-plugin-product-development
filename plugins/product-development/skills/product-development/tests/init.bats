@@ -71,14 +71,14 @@ refute_grep() {
 
 @test "substitutes platform scenario example in quotes" {
   run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X" \
-    --platform-scenario-example "All sessions have a pause button."
-  grep -q '"All sessions have a pause button."' "$TEST_PROJECT/docs/product/README.md"
+    --platform-scenario-example "Every event has an organizer."
+  grep -q '"Every event has an organizer."' "$TEST_PROJECT/docs/product/README.md"
 }
 
 @test "substitutes surface scenario example in quotes" {
   run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X" \
-    --surface-scenario-example "Double-tap pauses the session."
-  grep -q '"Double-tap pauses the session."' "$TEST_PROJECT/docs/product/README.md"
+    --surface-scenario-example "Double-tap a day to create an event."
+  grep -q '"Double-tap a day to create an event."' "$TEST_PROJECT/docs/product/README.md"
 }
 
 # --- Skip existing files ---
@@ -107,13 +107,13 @@ refute_grep() {
 }
 
 @test "skips features directory if it already exists" {
-  mkdir -p "$TEST_PROJECT/docs/product/features/analytics"
+  mkdir -p "$TEST_PROJECT/docs/product/features/shared-calendars"
 
   run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
   [ "$status" -eq 0 ]
 
   # Existing subdirectory preserved
-  [ -d "$TEST_PROJECT/docs/product/features/analytics" ]
+  [ -d "$TEST_PROJECT/docs/product/features/shared-calendars" ]
 }
 
 @test "reports SKIP for existing files" {
@@ -153,14 +153,14 @@ refute_grep() {
 }
 
 @test "detects existing feature directories with trailing slash for AGENTS.md" {
-  mkdir -p "$TEST_PROJECT/docs/product/features/analytics"
-  mkdir -p "$TEST_PROJECT/docs/product/features/error-tracking"
+  mkdir -p "$TEST_PROJECT/docs/product/features/shared-calendars"
+  mkdir -p "$TEST_PROJECT/docs/product/features/event-invitations"
 
   # Only README and features/ exist, not AGENTS.md — so AGENTS.md gets created
   run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
   [ "$status" -eq 0 ]
-  grep -q '`analytics/`' "$TEST_PROJECT/docs/product/AGENTS.md"
-  grep -q '`error-tracking/`' "$TEST_PROJECT/docs/product/AGENTS.md"
+  grep -q '`shared-calendars/`' "$TEST_PROJECT/docs/product/AGENTS.md"
+  grep -q '`event-invitations/`' "$TEST_PROJECT/docs/product/AGENTS.md"
 }
 
 # --- Dry run ---

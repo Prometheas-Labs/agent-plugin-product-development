@@ -112,10 +112,10 @@ prompt PROJECT_NAME "Project name" "$PROJECT_NAME"
 prompt SURFACES "App surfaces (comma-separated)" "${SURFACES:-mobile}"
 prompt PLATFORM_SCENARIO_EXAMPLE \
   "Example platform-level scenario (surface-neutral)" \
-  "Error reports for non-consented users contain no persistent identifier."
+  "An accepted invitation adds the event to the invitee's calendar."
 prompt SURFACE_SCENARIO_EXAMPLE \
   "Example surface-specific scenario (bound to interaction model)" \
-  "Swiping down during a breathing round triggers haptic feedback."
+  "Swiping left on the day view shows the next day."
 
 # --- Derived values ---
 # Map surface directory names to human-friendly prose
@@ -148,7 +148,7 @@ else
   done
 fi
 
-# Short form for scenario hint (e.g., "haptic feedback on swipe, D-pad navigation")
+# Short form for scenario hint (e.g., "Swiping left on the day view shows the next day")
 SURFACE_SCENARIO_SHORT="${SURFACE_SCENARIO_EXAMPLE%%.*}"
 SURFACE_SCENARIO_SHORT="${SURFACE_SCENARIO_SHORT%%—*}"
 SURFACE_SCENARIO_SHORT="$(echo "$SURFACE_SCENARIO_SHORT" | sed 's/[[:space:]]*$//')"

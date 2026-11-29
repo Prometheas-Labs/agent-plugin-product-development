@@ -31,8 +31,8 @@ The initialization script lives at `scripts/init.sh` relative to this skill's ro
 scripts/init.sh /path/to/project \
   --project-name "MyProject" \
   --surfaces "mobile,web" \
-  --platform-scenario-example "Error reports contain no PII." \
-  --surface-scenario-example "Swiping down pauses the session."
+  --platform-scenario-example "Every invitee sees the event's current time." \
+  --surface-scenario-example "Swiping left shows the next day."
 ```
 
 ### Via standalone execution
@@ -58,8 +58,8 @@ Uses auto-detected and default values without prompting.
 | `{{PROJECT_NAME}}` | `package.json` name field, then directory name | Directory name |
 | `{{SURFACES}}` | Subdirectories under `apps/` | `mobile` |
 | `{{SURFACE_LIST_PROSE}}` | Derived from surfaces (e.g., "mobile, web, or tv") | — |
-| `{{PLATFORM_SCENARIO_EXAMPLE}}` | Ask user | "Error reports for non-consented users contain no persistent identifier." |
-| `{{SURFACE_SCENARIO_EXAMPLE}}` | Ask user | "Swiping down during a breathing round triggers haptic feedback." |
+| `{{PLATFORM_SCENARIO_EXAMPLE}}` | Ask user | "An accepted invitation adds the event to the invitee's calendar." |
+| `{{SURFACE_SCENARIO_EXAMPLE}}` | Ask user | "Swiping left on the day view shows the next day." |
 | `{{SURFACE_SCENARIO_EXAMPLE_FULL}}` | Same as above (full sentence) | — |
 | `{{EXAMPLE_FEATURES_LINE}}` | Auto-detected from existing `docs/product/features/` subdirectories | Empty (omitted) |
 
