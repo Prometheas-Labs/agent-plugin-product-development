@@ -315,7 +315,7 @@ Product specifications are living artifacts. Different artifact types evolve at 
 | Platform Scenarios | Living + self-verifying |
 | Surface Scenarios | Living + self-verifying |
 
-When updating an existing spec, append to its changelog with date, change, and rationale. When changes are so extensive the document is unrecognizable from its original form, supersede with a new document instead.
+A change to requirements, stories or scenarios is drafted in `shaping/{feature}/` and ratified by a promotion PR, like a new feature. Only edits that don't change meaning (typos, links, clarifications) go directly into ratified documents. When updating an existing spec, append to its changelog with date, change, and rationale. When changes are so extensive the document is unrecognizable from its original form, supersede with a new document instead.
 
 ## Reference Files
 

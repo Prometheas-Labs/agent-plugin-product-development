@@ -141,8 +141,10 @@ All TRDs must follow the vendor-agnostic facade pattern.
 
 Product specs are living artifacts:
 
-- PRDs and TRDs are updated in place with a changelog recording date, change,
-  and rationale.
+- PRDs and TRDs keep a changelog recording date, change, and rationale.
+- A change to requirements, stories or scenarios is drafted in `shaping/` and
+  ratified by a promotion PR, like a new feature. Only edits that don't change
+  meaning (typos, links, clarifications) go directly into ratified documents.
 - User stories progress through a lifecycle from Draft to Ready to In Progress
   to Done to Archived.
 - BDD scenarios are living and self-verifying; when behavior changes, scenarios

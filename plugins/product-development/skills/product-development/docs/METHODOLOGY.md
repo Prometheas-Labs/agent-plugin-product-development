@@ -47,9 +47,9 @@ The document is never modified after approval. When the specification must chang
 
 ### Living Document
 
-The document is updated in place. A changelog section at the bottom records significant changes with date, description, and rationale.
+The document keeps one current version. A changelog section at the bottom records significant changes with date, description, and rationale.
 
-**Mechanism:** Edit the document directly. Append to the changelog. Git history provides the full diff.
+**Mechanism:** Once the document is ratified, a change to its meaning is drafted in `shaping/{feature}/` and ratified by a promotion PR (see [When to Supersede vs. Update](#when-to-supersede-vs-update)). Append to the changelog. Git history provides the full diff.
 
 ```markdown
 ## Changelog
@@ -110,7 +110,11 @@ For living documents (PRDs, TRDs), the changelog section is the last section in 
 
 ## When to Supersede vs. Update
 
-Update in place when:
+A change to requirements, stories or scenarios is drafted in `shaping/{feature}/` and ratified by a promotion PR, like a new feature. Only edits that don't change meaning (typos, links, clarifications) go directly into ratified documents.
+
+The feature-evolution pathway (issue #23) will replace these strategies with a full change model. Until then, promotion's collision rule holds: if an amended document would replace a ratified one with the same name, the promotion stops and the maintainer decides.
+
+Amend through shaping and promotion when:
 - Adding a new requirement or event to an existing feature
 - Refining acceptance criteria based on implementation learnings
 - Updating dependency versions or technical details

@@ -641,6 +641,25 @@ EOF
   [ "$surface" -lt "$promotion" ]
 }
 
+@test "changes to ratified specs go through shaping and promotion, not in-place edits" {
+  run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
+  [ "$status" -eq 0 ]
+  for file in "$TEST_PROJECT/docs/product/AGENTS.md" "$SCRIPT_DIR/docs/METHODOLOGY.md" "$SCRIPT_DIR/SKILL.md" \
+      "$SCRIPT_DIR/references/requirements.md" "$REPO_ROOT/plugins/product-development/README.md"; do
+    # Join wrapped lines so a sentence matches wherever it breaks.
+    local text
+    text=$(tr -s '\n ' '  ' < "$file")
+    grep -q "A change to requirements, stories or scenarios is drafted in [^ ]*shaping/[^ ]* and ratified by a promotion PR" <<< "$text"
+    grep -q "edits that don't change meaning (typos, links, clarifications) go directly into ratified documents" <<< "$text"
+  done
+  refute_grep -q "update in place and append" "$TEST_PROJECT/docs/product/AGENTS.md"
+  refute_grep -q "update the document in place" "$SCRIPT_DIR/references/requirements.md"
+  refute_grep -q "updated in place with a changelog" "$REPO_ROOT/plugins/product-development/README.md"
+  refute_grep -q "^Update in place when" "$SCRIPT_DIR/docs/METHODOLOGY.md"
+  refute_grep -q "Edit the document directly" "$SCRIPT_DIR/docs/METHODOLOGY.md"
+  grep -q "issue #23" "$SCRIPT_DIR/docs/METHODOLOGY.md"
+}
+
 @test "implementation planning loads ratified platform and app-local scenarios" {
   local planning
   planning=$(sed -n '/^### Implementation Planning/,/^## /p' "$SCRIPT_DIR/SKILL.md")

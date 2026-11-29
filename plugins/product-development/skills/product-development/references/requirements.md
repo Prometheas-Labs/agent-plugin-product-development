@@ -102,7 +102,7 @@ A TRD is ready for User Stories when:
 
 ## Evolution Strategy
 
-PRDs and TRDs are **living documents**. When requirements evolve, update the document in place and append to the changelog. See `docs/METHODOLOGY.md` for full conventions.
+PRDs and TRDs are **living documents**. A change to requirements, stories or scenarios is drafted in `shaping/{feature}/` and ratified by a promotion PR, like a new feature. Record it in the changelog. Only edits that don't change meaning (typos, links, clarifications) go directly into ratified documents. See `docs/METHODOLOGY.md` for full conventions.
 
 ### Changelog section
 
