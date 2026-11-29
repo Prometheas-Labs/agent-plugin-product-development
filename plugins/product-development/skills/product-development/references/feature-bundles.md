@@ -4,7 +4,7 @@ Load this reference when you create, read or change anything under `docs/product
 
 ## The product bundle
 
-`docs/product/` is one Open Knowledge Format (OKF) v0.3 bundle. `docs/product/index.md` is the bundle root and declares `okf_version: "0.3"`. Every directory has a generated `index.md`; below the root these are plain listings without front matter. `index.md` and `log.md` are reserved names at every level, and neither carries front matter below the root. ADR 0003 (product documents form one OKF bundle) records the decision. The OKF profile reference, the index generator and the profile checks come with #25 (the OKF profile).
+`docs/product/` is one Open Knowledge Format (OKF) v0.3 bundle. `docs/product/index.md` is the bundle root and declares `okf_version: "0.3"`. Every directory has a generated `index.md`; below the root these are plain listings without front matter. `index.md` and `log.md` are reserved names at every level, and neither carries front matter below the root. ADR 0003 (product documents form one OKF bundle) records the decision. The skill's OKF profile, [okf-profile.md](okf-profile.md), covers front matter, the generated indexes and the profile checks.
 
 Every product document carries front matter with `type`, `title`, `description` and `status`, and may carry `tags`. `README.md` and `AGENTS.md` have no `type`, so they are not OKF concepts and keep their roles. `.feature` files are assets.
 

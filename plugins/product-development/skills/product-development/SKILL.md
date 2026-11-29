@@ -71,7 +71,7 @@ Each feature has a feature bundle, `docs/product/features/{feature}/`, inside th
 
 A change's state comes from its path plus two recorded signals: Idea, Shaping, In review (promotion PR open), Ratified (in `changes/{change}/`), Shipped (still in `changes/{change}/`, with a Shipped entry in the feature log), Canonized (in `changes/archive/`) or Dropped (deleted, with a lineage-log entry).
 
-Consult `references/feature-bundles.md` for the bundle layout, spec units, the OKF `status` mapping and both logs, and `references/changes-and-deltas.md` for the change and delta contract, the overlap and base checks, and worked examples.
+Consult `references/feature-bundles.md` for the bundle layout, spec units, the OKF `status` mapping and both logs, and `references/changes-and-deltas.md` for the change and delta contract, the overlap and base checks, and worked examples. Consult `references/okf-profile.md` for the front matter every product document carries, the closed `type` list, the generated indexes and the profile checks; regenerate the indexes with `scripts/okf-profile.py index docs/product` whenever a document is added, moved or retitled.
 
 When the project tracks changes on a board, such as GitHub Projects, consult `references/board-mapping.md`: one item per change, a "Spec state" field, moves on repository events, and the repository wins over the board. Every board write needs the maintainer's approval.
 
@@ -374,6 +374,7 @@ Detailed guidance for each workflow lives in reference files to keep context tar
 - **`references/changes-and-deltas.md`** — The change and delta contract, change states, overlap and base checks, worked examples
 - **`references/board-mapping.md`** — Mapping change states to a project board: where each state comes from, the closed-PR and repository-wins rules, one item per change, spec states only
 - **`references/board-mapping-github-projects.md`** — GitHub Projects setup, built-in workflows to keep off Spec state, event moves, drift correction with `gh`, walkthrough
+- **`references/okf-profile.md`** — The OKF v0.3 profile of `docs/product/`: front matter, closed types and open tags, status by path, generated indexes, profile checks and the upstream validator
 - **`references/requirements.md`** — PRD and TRD structure, conventions, constitution and vision checks
 - **`references/open-questions.md`** — Open questions: blocking levels and their check points, resolution methods, IDs and anchors, deferral, homes and the generated index
 - **`references/user-stories.md`** — Story format, acceptance criteria, sizing
@@ -386,6 +387,7 @@ Load `references/source/product-constitution-guide.md` only through `references/
 
 - **`scripts/init.sh`** — Project initialization script. Scaffolds `docs/product/` from templates with placeholder substitution. Supports interactive prompts, CLI arguments, and `--dry-run`.
 - **`scripts/open-questions.py`** — Generates the open-questions index in `docs/product/open-questions.md`, checks it in CI, and lists the open questions that hold a change at a check point. See `references/open-questions.md`.
+- **`scripts/okf-profile.py`** — OKF profile tooling. `index` regenerates every `index.md` in `docs/product/`, keeping the root front matter; `index --check` reports stale indexes; `check` runs the profile checks. Python standard library only.
 
 ## Templates
 
