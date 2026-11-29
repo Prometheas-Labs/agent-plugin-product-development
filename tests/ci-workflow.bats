@@ -5,20 +5,6 @@ WORKFLOW="$REPO_ROOT/.github/workflows/tests.yml"
 DEV_DOC="$REPO_ROOT/docs/development.md"
 CHECK="$REPO_ROOT/tests/ci-workflow-check.py"
 
-# Runs a Python snippet against the parsed workflow, bound to `workflow`.
-# PyYAML reads the bare `on` key as boolean true, so `triggers` is provided.
-workflow_py() {
-  python3 - "$WORKFLOW" "$1" <<'PY'
-import sys
-import yaml
-
-with open(sys.argv[1], encoding="utf-8") as handle:
-    workflow = yaml.safe_load(handle)
-triggers = workflow.get("on", workflow.get(True))
-exec(sys.argv[2])
-PY
-}
-
 # Runs one check from tests/ci-workflow-check.py. Optional second and
 # third arguments replace the workflow and docs paths.
 check() {
@@ -67,23 +53,50 @@ assert_check_rejects() {
   [ -f "$WORKFLOW" ]
 }
 
-@test "pull_request trigger has no branch or path filter" {
-  run workflow_py '
-pr = triggers["pull_request"] if "pull_request" in triggers else sys.exit("no pull_request trigger")
-filters = sorted(set(pr or {}) & {"branches", "branches-ignore", "paths", "paths-ignore"})
-if filters:
-    sys.exit("pull_request has filters: " + ", ".join(filters))
-'
-  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+@test "every pull request and each push to main trigger the workflow" {
+  assert_check_passes triggers
 }
 
-@test "push trigger runs on main" {
-  run workflow_py '
-push = triggers.get("push") or sys.exit("no push trigger")
-if push.get("branches") != ["main"]:
-    sys.exit("push branches are %r, expected [main]" % push.get("branches"))
-'
-  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+@test "triggers check rejects a pull_request branch filter" {
+  local workflow
+  workflow="$(broken_copy "$WORKFLOW" tests.yml "  pull_request:
+" "  pull_request:
+    branches: [main]
+")"
+  assert_check_rejects "pull_request has filters: branches" triggers "$workflow"
+}
+
+@test "triggers check rejects pull_request types without synchronize and reopened" {
+  local workflow
+  workflow="$(broken_copy "$WORKFLOW" tests.yml "  pull_request:
+" "  pull_request:
+    types: [opened]
+")"
+  assert_check_rejects "pull_request types must include opened, reopened, synchronize" triggers "$workflow"
+}
+
+@test "triggers check accepts explicit pull_request types that include the defaults" {
+  local workflow
+  workflow="$(broken_copy "$WORKFLOW" tests.yml "  pull_request:
+" "  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+")"
+  assert_check_passes triggers "$workflow"
+}
+
+@test "triggers check rejects a push trigger on another branch" {
+  local workflow
+  workflow="$(broken_copy "$WORKFLOW" tests.yml "branches: [main]" "branches: [develop]")"
+  assert_check_rejects "push branches are ['develop'], expected ['main']" triggers "$workflow"
+}
+
+@test "triggers check rejects a push path filter" {
+  local workflow
+  workflow="$(broken_copy "$WORKFLOW" tests.yml "    branches: [main]
+" "    branches: [main]
+    paths: [plugins/**]
+")"
+  assert_check_rejects "push has filters: paths" triggers "$workflow"
 }
 
 @test "push runs never cancel each other; pull request runs cancel superseded ones" {

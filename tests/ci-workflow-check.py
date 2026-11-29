@@ -262,6 +262,60 @@ def check_concurrency(workflow, args):
     return problems
 
 
+# Activity types pull_request runs on when `types` is omitted.
+DEFAULT_PR_TYPES = {"opened", "reopened", "synchronize"}
+FILTERS = {"branches", "branches-ignore", "paths", "paths-ignore"}
+
+
+def triggers(workflow):
+    """Returns the `on` block as a mapping of event to settings.
+
+    PyYAML reads the bare `on` key as boolean true. A string or list of
+    events becomes a mapping with no settings.
+    """
+    on = workflow.get("on", workflow.get(True))
+    if isinstance(on, str):
+        return {on: None}
+    if isinstance(on, list):
+        return {event: None for event in on}
+    if isinstance(on, dict):
+        return on
+    raise CheckFailed("workflow has no `on` triggers")
+
+
+def check_triggers(workflow, args):
+    """Checks that every pull request, whatever its base, and each push to
+    main run the workflow."""
+    events = triggers(workflow)
+    problems = []
+
+    if "pull_request" not in events:
+        problems.append("no pull_request trigger")
+    else:
+        pr = events["pull_request"] or {}
+        filters = sorted(set(pr) & FILTERS)
+        if filters:
+            problems.append("pull_request has filters: " + ", ".join(filters))
+        if "types" in pr:
+            types = pr["types"] if isinstance(pr["types"], list) else [pr["types"]]
+            if not DEFAULT_PR_TYPES <= set(types):
+                problems.append(
+                    "pull_request types must include %s, found %s"
+                    % (", ".join(sorted(DEFAULT_PR_TYPES)), ", ".join(map(str, types)))
+                )
+
+    if "push" not in events:
+        problems.append("no push trigger")
+    else:
+        push = events["push"] or {}
+        if push.get("branches") != ["main"]:
+            problems.append("push branches are %r, expected ['main']" % push.get("branches"))
+        filters = sorted(set(push) & (FILTERS - {"branches"}))
+        if filters:
+            problems.append("push has filters: " + ", ".join(filters))
+    return problems
+
+
 MATRIX_SUITE = re.compile(r"\$\{\{\s*matrix\.suite\s*\}\}")
 
 
@@ -321,6 +375,7 @@ CHECKS = {
     "concurrency": check_concurrency,
     "matrix": check_matrix,
     "suites": check_suites,
+    "triggers": check_triggers,
 }
 
 
