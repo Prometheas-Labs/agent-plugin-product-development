@@ -194,6 +194,8 @@ joined() {
   grep -q "^### Moving a unit" "$ref"
   grep -q "the base check accepts an \`ADDED\` ID that the same change removes from the same feature" <<< "$text"
   grep -q "Compare units by feature and ID" <<< "$text"
+  grep -q "Compare changes by feature and name" <<< "$text"
+  grep -q 'a change is identified by its feature and name, written `{feature}/{change}`' <<< "$text"
   merge=$(sed -n '/^### Worked example: a merge/,/^### Worked example: a dropped change/p' "$SCRIPT_DIR/references/feature-bundles.md")
   grep -q 'deltas/calendar-links/sharing.delta.md' <<< "$merge"
   grep -q 'tests/fixtures/feature-merge/' <<< "$merge"
@@ -410,7 +412,15 @@ stage_merge() {
   [ "$status" -eq 1 ]
   # The merge removes calendar-links FR-01, which link-expiry modifies.
   # share-roles modifies shared-calendars FR-01, a different unit.
-  [ "$output" = "calendar-links/FR-01: absorb-calendar-links removes; link-expiry modifies" ]
+  [ "$output" = "calendar-links/FR-01: shared-calendars/absorb-calendar-links removes; calendar-links/link-expiry modifies" ]
+}
+
+@test "merge fixture: the overlap check keys changes by feature and name" {
+  # Two features each have a change named link-expiry, and both modify
+  # calendar-links FR-01. A change name is unique only within its feature.
+  run python3 "$DELTAS" overlap "$MERGE/drafts/calendar-links--link-expiry" "$MERGE/drafts/shared-calendars--link-expiry"
+  [ "$status" -eq 1 ]
+  [ "$output" = "calendar-links/FR-01: calendar-links/link-expiry modifies; shared-calendars/link-expiry modifies" ]
 }
 
 @test "merge fixture: canonization applies a feature-qualified delta and deletes the emptied bundle" {

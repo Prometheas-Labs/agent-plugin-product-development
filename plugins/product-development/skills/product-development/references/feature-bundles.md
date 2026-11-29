@@ -163,7 +163,7 @@ No `calendar-links` directory remains. Its history is in this entry, in the arch
 The change `recurring-invitations` was ratified, then the maintainer withdrew it before it shipped. The PR that drops it deletes `features/shared-calendars/changes/recurring-invitations/` and adds:
 
 ```markdown
-## 2027-02-03 Dropped change: shared-calendars / recurring-invitations
+## 2027-02-03 Dropped change: shared-calendars/recurring-invitations
 
 - Reason: Usage showed organizers re-invite per event; the series model added cost without demand.
 - State when dropped: Ratified

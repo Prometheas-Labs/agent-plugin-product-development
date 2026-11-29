@@ -60,7 +60,7 @@ Ratified and Shipped share a path. Read the feature log to tell them apart: a Sh
 ## Naming
 
 - `{change}` is lowercase kebab-case and names what the change does: `invite-expiry`, `decline-with-note`. A feature's first version is a change like any other; name it for what it delivers.
-- A change name is unique within its feature, including the change archive.
+- A change name is unique within its feature, including the change archive. Two features may each have a change of the same name, so a change is identified by its feature and name, written `{feature}/{change}`, such as `calendar-links/link-expiry`. Checks, reports and logs that span more than one feature name changes this way.
 - While shaped, a change lives in `shaping/{feature}--{change}/`, one directory per change. `{feature}` is the feature it creates or amends. A shaping directory never holds more than one change.
 - A change to an existing feature names it in its shaping document's front matter, `x-amends: {feature}`. A change that creates a feature has no `x-amends`.
 
@@ -93,7 +93,7 @@ A delta lists the spec units a change adds, modifies or removes in one feature s
 - A delta that writes a new facet spec targets a document that does not exist yet. It opens with a `DOCUMENT` entry whose `Text:` holds the facet's front matter (`type`, `title`, `description`, `status`, `tags`), title and summary; canonization writes the facet from that entry and the delta's added units. Units for a missing document without a `DOCUMENT` entry are refused.
 - `deltas/{feature-id}/{facet}.delta.md` targets `features/{feature-id}/{facet}.md`, a document in another feature. Every delta that touches a feature other than the change's own uses this feature-qualified target, as a merge or split does. Without the qualifier, `deltas/sharing.delta.md` could not tell the change's own `sharing.md` from another feature's. A qualified delta's heading is `# Delta: {feature-id}/{facet}.md`, and its whole-file unit paths are relative to that feature's root. A story or scenario file it adds sits in the change under `{feature-id}/stories/` or `{feature-id}/scenarios/`.
 
-Checks and reports name a unit in another feature with its feature, such as `calendar-links/FR-01`.
+Checks and reports name a unit in another feature with its feature, such as `calendar-links/FR-01`, and a change in another feature the same way, such as `calendar-links/link-expiry`.
 
 List each story and scenario file the change adds or revises in the delta of the facet whose behavior it covers. Template: `templates/documents/delta.md.tmpl`.
 
@@ -216,7 +216,7 @@ The overlap check finds concurrent changes that target the same spec units, so t
 
 **When:** when a change's promotion PR is prepared, and again just before it merges.
 
-**Compare** the change's deltas against every other change that has not been canonized and touches a feature the deltas touch. For each such feature, that is its ratified and shipped changes in `features/{feature}/changes/`, its changes in `shaping/{feature}--*/`, its open promotion PRs, and any change to another feature whose feature-qualified deltas target it. Compare units by feature and ID: `FR-01` in `shared-calendars` and `FR-01` in `calendar-links` are two units. Report every unit that:
+**Compare** the change's deltas against every other change that has not been canonized and touches a feature the deltas touch. For each such feature, that is its ratified and shipped changes in `features/{feature}/changes/`, its changes in `shaping/{feature}--*/`, its open promotion PRs, and any change to another feature whose feature-qualified deltas target it. Compare units by feature and ID: `FR-01` in `shared-calendars` and `FR-01` in `calendar-links` are two units. Compare changes by feature and name: `calendar-links/link-expiry` and `shared-calendars/link-expiry` are two changes. Report every unit that:
 
 - another change also modifies or removes;
 - another change adds with the same ID, even when the two units mean different things;

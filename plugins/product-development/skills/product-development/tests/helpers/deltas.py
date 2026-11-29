@@ -8,7 +8,8 @@ of canonization that touch files (apply deltas, move stories and scenarios,
 archive the change). The canonization workflow itself is an agent workflow.
 
 A change directory is features/{feature}/changes/{change}/ or
-shaping/{feature}--{change}/; its path names the feature that owns it.
+shaping/{feature}--{change}/; its path names the feature that owns it. A
+change is identified by its feature and name.
 A delta in deltas/{feature-id}/ targets another feature, a sibling of
 FEATURE_DIR.
 
@@ -312,10 +313,15 @@ def unit_text(lines, span):
 
 def overlap(change_dirs):
     # Units are keyed by the feature that holds them, so a delta against
-    # another feature is compared with that feature's changes.
+    # another feature is compared with that feature's changes. Changes are
+    # keyed by their feature and name: a name is unique only within its
+    # feature.
     touched = {}
+    owners = set()
     for change in change_dirs:
-        owner, name = change_feature(change), change_name(change)
+        owner = change_feature(change)
+        owners.add(owner)
+        name = (owner, change_name(change))
         for delta, q in delta_files(change):
             for e in parse_delta(delta):
                 if e["kind"] == "doc":
@@ -325,14 +331,17 @@ def overlap(change_dirs):
                     unit = e["unit"]
                     verb = {"ADDED": "adds", "MODIFIED": "modifies", "REMOVED": "removes"}[e["section"]]
                 touched.setdefault((q or owner, unit), {}).setdefault(name, set()).add(verb)
-    qualify = len({f for f, _ in touched}) > 1
+    # Name units and changes with their feature whenever more than one
+    # feature is involved.
+    qualify = len(owners | {f for f, _ in touched}) > 1
     found = {}
     for (feat, unit), who in touched.items():
         if len(who) > 1:
             label = f"{feat}/{unit}" if qualify else unit
             found[label] = [
-                f"{name} {'moves' if {'adds', 'removes'} <= verbs else ', '.join(sorted(verbs))}"
-                for name, verbs in who.items()
+                f"{owner + '/' if qualify else ''}{name} "
+                f"{'moves' if {'adds', 'removes'} <= verbs else ', '.join(sorted(verbs))}"
+                for (owner, name), verbs in who.items()
             ]
     for label in sorted(found):
         print(f"{label}: {'; '.join(found[label])}")
