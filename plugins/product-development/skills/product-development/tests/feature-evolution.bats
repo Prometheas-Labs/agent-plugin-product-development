@@ -266,7 +266,8 @@ joined() {
   text=$(joined "$SCRIPT_DIR/references/changes-and-deltas.md")
   grep -q "## Shipping and canonization" "$SCRIPT_DIR/references/changes-and-deltas.md"
   grep -q "#21 (canonize shipped changes into the feature spec)" <<< "$text"
-  grep -q "The archive keeps the ratified deltas unchanged" <<< "$text"
+  grep -q "The archive keeps the content of the ratified deltas as approved; canonization changes only their OKF \`status\`, from \`stable\` to \`deprecated\`" <<< "$text"
+  refute_grep -q "The archive keeps the ratified deltas unchanged" <<< "$text"
 }
 
 # --- Document templates ---
