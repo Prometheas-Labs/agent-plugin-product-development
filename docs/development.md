@@ -91,9 +91,12 @@ The init script scaffolds `docs/product/` from templates:
 | --- | --- |
 | `docs/product/README.md` | Three-tier documentation hierarchy, artifact flow diagram, boundary rule for scenario placement, directory structure reference |
 | `docs/product/AGENTS.md` | Agent guidance for organizing product docs, feature workflow checklist, specification evolution conventions |
-| `docs/product/features/` | Empty directory ready for the first feature |
+| `docs/product/ideas/AGENTS.md` | `ideas/` stage guidance: no requirements authority, read only when named or through idea discovery |
+| `docs/product/shaping/AGENTS.md` | `shaping/` stage guidance: tentative context for the change being shaped, promotion rule |
+| `docs/product/features/AGENTS.md` | `features/` stage guidance: requirements, admitted only by a merged promotion PR |
 
-Files that already exist are never overwritten.
+Files that already exist are never overwritten. An existing stage directory keeps
+its content and gains an `AGENTS.md` only if it has none.
 
 The script inspects the target project before prompting:
 

@@ -156,7 +156,7 @@ SURFACE_SCENARIO_SHORT="$(echo "$SURFACE_SCENARIO_SHORT" | sed 's/[[:space:]]*$/
 # Example features line (blank if no features directory exists)
 EXAMPLE_FEATURES_LINE=""
 if [[ -d "$PROJECT_ROOT/docs/product/features" ]]; then
-  features=$(ls -1 "$PROJECT_ROOT/docs/product/features" 2>/dev/null | head -5 | sed 's/^/`/' | sed 's/$/\/`/' | tr '\n' ',' | sed 's/,$//' | sed 's/,/, /g')
+  features=$(find "$PROJECT_ROOT/docs/product/features" -mindepth 1 -maxdepth 1 -type d -exec basename {} \; 2>/dev/null | sort | head -5 | sed 's/^/`/' | sed 's/$/\/`/' | tr '\n' ',' | sed 's/,$//' | sed 's/,/, /g')
   if [[ -n "$features" ]]; then
     EXAMPLE_FEATURES_LINE="- Use the existing feature directories as examples: ${features}."
   fi
@@ -218,21 +218,23 @@ echo ""
 generate "$TEMPLATE_DIR/README.md.tmpl" "$PROJECT_ROOT/docs/product/README.md"
 generate "$TEMPLATE_DIR/AGENTS.md.tmpl" "$PROJECT_ROOT/docs/product/AGENTS.md"
 
-# Create features directory
-if [[ ! -d "$PROJECT_ROOT/docs/product/features" ]]; then
-  if $DRY_RUN; then
-    echo "  WOULD CREATE  $PROJECT_ROOT/docs/product/features/"
+# Create stage directories, each with its own agent guidance
+for stage in ideas shaping features; do
+  stage_dir="$PROJECT_ROOT/docs/product/$stage"
+  if [[ -d "$stage_dir" ]]; then
+    echo "  SKIP  $stage_dir/ (already exists)"
+  elif $DRY_RUN; then
+    echo "  WOULD CREATE  $stage_dir/"
   else
-    mkdir -p "$PROJECT_ROOT/docs/product/features"
-    echo "  CREATE  $PROJECT_ROOT/docs/product/features/"
+    mkdir -p "$stage_dir"
+    echo "  CREATE  $stage_dir/"
   fi
-else
-  echo "  SKIP  $PROJECT_ROOT/docs/product/features/ (already exists)"
-fi
+  generate "$TEMPLATE_DIR/$stage/AGENTS.md.tmpl" "$stage_dir/AGENTS.md"
+done
 
 echo ""
 echo "Done. Next steps:"
 echo "  1. Review docs/product/README.md and docs/product/AGENTS.md"
 echo "  2. Run the Product Constitution workflow to create approved, versioned docs/product/constitution.md"
 echo "  3. Run the Product Vision workflow to create approved, versioned docs/product/vision.md"
-echo "  4. Start the first PRD only after the Foundation Gate passes"
+echo "  4. Draft the first PRD in docs/product/shaping/ only after the Foundation Gate passes"

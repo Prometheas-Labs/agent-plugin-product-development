@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Set up the `docs/product/` directory structure for a project that will use the product development lifecycle. This is a one-time step that creates the documentation hierarchy, agent guidance, and feature directory.
+Set up the `docs/product/` directory structure for a project that will use the product development lifecycle. This is a one-time step that creates the documentation hierarchy, agent guidance, and the three stage directories.
 
 ## What gets created
 
@@ -10,9 +10,11 @@ Set up the `docs/product/` directory structure for a project that will use the p
 |------|---------|
 | `docs/product/README.md` | Documentation hierarchy, artifact flow, boundary rule, directory structure |
 | `docs/product/AGENTS.md` | Agent guidance for organizing product documentation |
-| `docs/product/features/` | Empty directory, ready for the first feature |
+| `docs/product/ideas/AGENTS.md` | `ideas/` stage: early sketches with no requirements authority |
+| `docs/product/shaping/AGENTS.md` | `shaping/` stage: changes being worked out, including draft PRDs and TRDs |
+| `docs/product/features/AGENTS.md` | `features/` stage: ratified changes and shipped feature specs |
 
-Files that already exist are skipped — the script never overwrites.
+Each stage directory gets its own `AGENTS.md` that says when agents read the stage and when they stay out. Files that already exist are skipped — the script never overwrites. A stage directory that already exists keeps its content and gains an `AGENTS.md` only if it has none.
 
 ## Running the script
 
@@ -59,7 +61,7 @@ Uses auto-detected and default values without prompting.
 | `{{PLATFORM_SCENARIO_EXAMPLE}}` | Ask user | "Error reports for non-consented users contain no persistent identifier." |
 | `{{SURFACE_SCENARIO_EXAMPLE}}` | Ask user | "Swiping down during a breathing round triggers haptic feedback." |
 | `{{SURFACE_SCENARIO_EXAMPLE_FULL}}` | Same as above (full sentence) | — |
-| `{{EXAMPLE_FEATURES_LINE}}` | Auto-detected from existing `docs/product/features/` subdirs | Empty (omitted) |
+| `{{EXAMPLE_FEATURES_LINE}}` | Auto-detected from existing `docs/product/features/` subdirectories | Empty (omitted) |
 
 ### What to ask the user
 

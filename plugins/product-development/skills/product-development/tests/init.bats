@@ -4,6 +4,7 @@
 
 SCRIPT_DIR="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)"
 INIT_SCRIPT="$SCRIPT_DIR/scripts/init.sh"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
 
 setup() {
   TEST_PROJECT="$(mktemp -d)"
@@ -11,6 +12,14 @@ setup() {
 
 teardown() {
   rm -rf "$TEST_PROJECT"
+}
+
+# Fails unless grep runs and finds no match. A bare `! grep` mid-test never
+# fails a bats test, and a missing file must not pass as "no match".
+refute_grep() {
+  local rc=0
+  grep "$@" >/dev/null || rc=$?
+  [ "$rc" -eq 1 ] || { echo "refute_grep $* exited $rc" >&2; return 1; }
 }
 
 # --- Scaffolding ---
@@ -286,4 +295,74 @@ teardown() {
   grep -q "Constitutional behaviors have coverage" "$SCRIPT_DIR/references/phase-4-scenarios.md"
   grep -q "Load the approved constitution and approved vision" "$SCRIPT_DIR/SKILL.md"
   grep -q "| Requirements TRD | Approved PRD, constitution, vision" "$SCRIPT_DIR/SKILL.md"
+}
+
+# --- Stage directories ---
+
+@test "scaffolds ideas, shaping and features stages with an AGENTS.md in each" {
+  run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
+  [ "$status" -eq 0 ]
+  for stage in ideas shaping features; do
+    [ -d "$TEST_PROJECT/docs/product/$stage" ]
+    [ -f "$TEST_PROJECT/docs/product/$stage/AGENTS.md" ]
+  done
+}
+
+@test "each stage AGENTS.md states its authority and when agents read it or stay out" {
+  run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
+  [ "$status" -eq 0 ]
+  for stage in ideas shaping features; do
+    grep -q "^## Authority" "$TEST_PROJECT/docs/product/$stage/AGENTS.md"
+    grep -q "^## When to read" "$TEST_PROJECT/docs/product/$stage/AGENTS.md"
+    grep -q "^## When to stay out" "$TEST_PROJECT/docs/product/$stage/AGENTS.md"
+    refute_grep -q '{{' "$TEST_PROJECT/docs/product/$stage/AGENTS.md"
+  done
+  grep -q "no requirements authority" "$TEST_PROJECT/docs/product/ideas/AGENTS.md"
+  grep -q "idea discovery" "$TEST_PROJECT/docs/product/ideas/AGENTS.md"
+  grep -q "ADRs and contracts" "$TEST_PROJECT/docs/product/shaping/AGENTS.md"
+  grep -q "promotion PR" "$TEST_PROJECT/docs/product/shaping/AGENTS.md"
+  grep -q "Code alone never admits a spec" "$TEST_PROJECT/docs/product/features/AGENTS.md"
+}
+
+@test "never overwrites an existing stage AGENTS.md" {
+  for stage in ideas shaping features; do
+    mkdir -p "$TEST_PROJECT/docs/product/$stage"
+    echo "existing $stage guidance" > "$TEST_PROJECT/docs/product/$stage/AGENTS.md"
+  done
+
+  run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
+  [ "$status" -eq 0 ]
+  for stage in ideas shaping features; do
+    [ "$(cat "$TEST_PROJECT/docs/product/$stage/AGENTS.md")" = "existing $stage guidance" ]
+    [[ "$output" == *"SKIP  $TEST_PROJECT/docs/product/$stage/AGENTS.md"* ]]
+  done
+}
+
+@test "adds a stage AGENTS.md to an existing stage directory without touching its content" {
+  mkdir -p "$TEST_PROJECT/docs/product/ideas"
+  echo "an early sketch" > "$TEST_PROJECT/docs/product/ideas/shared-calendars.md"
+
+  run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
+  [ "$status" -eq 0 ]
+  [ "$(cat "$TEST_PROJECT/docs/product/ideas/shared-calendars.md")" = "an early sketch" ]
+  [ -f "$TEST_PROJECT/docs/product/ideas/AGENTS.md" ]
+}
+
+@test "dry run creates no stage directories" {
+  run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X" --dry-run
+  [ "$status" -eq 0 ]
+  for stage in ideas shaping features; do
+    [ ! -e "$TEST_PROJECT/docs/product/$stage" ]
+    [[ "$output" == *"WOULD CREATE  $TEST_PROJECT/docs/product/$stage/AGENTS.md"* ]]
+  done
+}
+
+@test "example features line lists feature directories only" {
+  mkdir -p "$TEST_PROJECT/docs/product/features/shared-calendars"
+  echo "existing" > "$TEST_PROJECT/docs/product/features/AGENTS.md"
+
+  run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
+  [ "$status" -eq 0 ]
+  grep -q '`shared-calendars/`' "$TEST_PROJECT/docs/product/AGENTS.md"
+  refute_grep -q '`AGENTS.md/`' "$TEST_PROJECT/docs/product/AGENTS.md"
 }
