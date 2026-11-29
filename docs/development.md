@@ -91,9 +91,15 @@ The init script scaffolds `docs/product/` from templates:
 | --- | --- |
 | `docs/product/README.md` | Three-tier documentation hierarchy, artifact flow diagram, boundary rule for scenario placement, directory structure reference |
 | `docs/product/AGENTS.md` | Agent guidance for organizing product docs, feature workflow checklist, specification evolution conventions |
-| `docs/product/features/` | Empty directory ready for the first feature |
+| `docs/product/ideas/AGENTS.md` | `ideas/` stage guidance: no requirements authority, read only when named or through idea discovery |
+| `docs/product/shaping/AGENTS.md` | `shaping/` stage guidance: tentative context for the change being shaped, promotion rule |
+| `docs/product/features/AGENTS.md` | `features/` stage guidance: requirements, admitted only by a merged promotion PR |
 
-Files that already exist are never overwritten.
+Files that already exist are never overwritten. Each file renders to a temp
+file beside it and is published with a hard link, so a concurrent run or a file
+created meanwhile is never replaced, and a failed render leaves nothing behind.
+An existing stage directory keeps
+its content and gains an `AGENTS.md` only if it has none.
 
 The script inspects the target project before prompting:
 
@@ -141,10 +147,12 @@ git diff --check
 ```text
 agent-plugins/
 ├── README.md
+├── CONTEXT-MAP.md            ← points to each plugin's glossary (CONTEXT.md)
 ├── .agents/plugins/marketplace.json
 ├── .claude-plugin/marketplace.json
 ├── .github/plugin/marketplace.json
 ├── docs/
+│   └── adr/                  ← architecture decision records
 ├── tests/marketplace-package.bats
 └── plugins/
     ├── product-development/
@@ -178,5 +186,5 @@ agent-plugins/
 ```
 
 Reference files are loaded by the agent only when it enters the corresponding
-workflow, keeping context focused. The `phase-*` reference filenames remain for
-compatibility.
+workflow, keeping context focused. Each reference file is named for its
+workflow.

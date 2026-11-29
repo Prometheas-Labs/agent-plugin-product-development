@@ -206,7 +206,7 @@ Update `skills/product-development/references/initialization.md`:
 - Clarify that vision is produced by grilling, not scaffolding.
 - Include the `grill-with-docs` recommendation behavior.
 
-Update `skills/product-development/references/phase-2-requirements.md`:
+Update `skills/product-development/references/requirements.md`:
 
 - Treat this filename as a legacy compatibility path for the Requirements workflow.
 - Make approved `docs/product/constitution.md` and approved, versioned `docs/product/vision.md` required inputs for the first PRD.

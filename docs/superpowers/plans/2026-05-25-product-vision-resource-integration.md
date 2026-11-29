@@ -22,7 +22,7 @@ This is a docs and skill-resource change. No runtime feature code is expected. T
   - Point to `references/product-vision.md`.
 - Modify `skills/product-development/references/initialization.md`
   - Explain post-init Foundation Gate requirement.
-- Modify `skills/product-development/references/phase-2-requirements.md`
+- Modify `skills/product-development/references/requirements.md`
   - Legacy compatibility path for the Requirements workflow.
   - Make approved `docs/product/constitution.md` and approved, versioned `docs/product/vision.md` required before the first PRD.
   - Add PRD vision alignment checks.
@@ -125,7 +125,7 @@ This is a docs and skill-resource change. No runtime feature code is expected. T
 
 - Modify: `skills/product-development/SKILL.md`
 - Modify: `skills/product-development/references/initialization.md`
-- Modify: `skills/product-development/references/phase-2-requirements.md`
+- Modify: `skills/product-development/references/requirements.md`
 
 **Steps:**
 
@@ -191,7 +191,7 @@ This is a docs and skill-resource change. No runtime feature code is expected. T
 
   Clarify that vision is not scaffolded because it requires project-specific interrogation.
 
-- [ ] **Step 7: Update `references/phase-2-requirements.md`**
+- [ ] **Step 7: Update `references/requirements.md`**
 
   Required input list must include:
 
@@ -210,7 +210,7 @@ This is a docs and skill-resource change. No runtime feature code is expected. T
 - [ ] **Step 8: Commit**
 
   ```bash
-  git add skills/product-development/SKILL.md skills/product-development/references/initialization.md skills/product-development/references/phase-2-requirements.md
+  git add skills/product-development/SKILL.md skills/product-development/references/initialization.md skills/product-development/references/requirements.md
   git commit -m "docs: require foundation stage before first PRD"
   ```
 

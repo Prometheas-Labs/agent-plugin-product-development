@@ -182,7 +182,7 @@ Later PRDs must:
 
 ## Requirements Guidance
 
-`references/phase-2-requirements.md` currently includes a hard-coded five-principle constitution table. This should become dynamic.
+`references/requirements.md` currently includes a hard-coded five-principle constitution table. This should become dynamic.
 
 Every PRD should validate against the actual approved `docs/product/constitution.md`:
 
@@ -216,7 +216,7 @@ Before presenting a constitution for approval, reconcile terminology and decisio
 - `skills/product-development/references/source/product-constitution-guide.md`
 - `skills/product-development/references/product-vision.md`
 - `skills/product-development/references/initialization.md`
-- `skills/product-development/references/phase-2-requirements.md`
+- `skills/product-development/references/requirements.md`
 - `skills/product-development/templates/README.md.tmpl`
 - `skills/product-development/templates/AGENTS.md.tmpl`
 - `skills/product-development/tests/init.bats`
@@ -245,7 +245,7 @@ Static checks:
 - `references/source/product-constitution-guide.md` exists.
 - `references/source/product-constitution-guide.md` preserves the attached guide substantially as-is; headings and major sections from the source are still present and not condensed into a summary.
 - No stale language says the Constitution Grill remains future work.
-- `references/phase-2-requirements.md` no longer presents hard-coded five principles as normative.
+- `references/requirements.md` no longer presents hard-coded five principles as normative.
 - Foundation Gate wording stays consistent across `SKILL.md`, initialization reference, generated README, generated AGENTS, and requirements reference.
 - Source archive remains separate from operational reference.
 
