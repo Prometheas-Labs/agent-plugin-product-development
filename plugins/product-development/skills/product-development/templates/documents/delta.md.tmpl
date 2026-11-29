@@ -1,0 +1,68 @@
+---
+type: delta
+title: <Facet name> delta for <change>
+description: Spec units the <change> change adds, modifies or removes in <facet>.md.
+status: draft
+---
+
+# Delta: <facet>.md
+
+## ADDED
+
+### <UNIT-ID>
+
+Section: <Heading of the feature spec section the unit joins>
+
+Text:
+
+~~~markdown
+### <UNIT-ID> <Short name>
+
+<The unit as it will read in the feature spec.>
+~~~
+
+### scenarios/<behavior>.feature
+
+## MODIFIED
+
+### <UNIT-ID>
+
+Base text:
+
+~~~markdown
+### <UNIT-ID> <Short name>
+
+<The unit exactly as it reads in the feature spec today.>
+~~~
+
+New text:
+
+~~~markdown
+### <UNIT-ID> <Short name>
+
+<The unit as it will read in the feature spec.>
+~~~
+
+### scenarios/<behavior>.feature
+
+Base text:
+
+~~~gherkin
+<The scenario file exactly as it reads at the feature root today. The new version is the file in this change's scenarios/.>
+~~~
+
+## REMOVED
+
+### <UNIT-ID>
+
+Base text:
+
+~~~markdown
+### <UNIT-ID> <Short name>
+
+<The unit exactly as it reads in the feature spec today.>
+~~~
+
+## App-local scenario files
+
+- `apps/<surface>/docs/features/<feature-id>/scenarios/<interaction>.feature`

@@ -1,0 +1,22 @@
+# Lineage log
+
+Product-wide record of feature splits, merges and drops, dropped changes, and promotion PRs closed without merging, with reasons, oldest first. Append new entries at the end.
+
+## <YYYY-MM-DD> <Feature split | Feature merge | Feature drop>: <feature-id(s)>
+
+- Reason: <Why.>
+- Change: [<change>](<feature-id>/changes/archive/<YYYY-MM-DD>-<change>/)
+- Units: <old feature> <OLD-ID> → <new feature> <NEW-ID>
+- Removed: `features/<feature-id>/`, last present in commit <sha>
+
+## <YYYY-MM-DD> Dropped change: <feature-id> / <change>
+
+- Reason: <Why.>
+- State when dropped: <Shaping | In review | Ratified>
+- Removed: `<path>`, last present in commit <sha>
+
+## <YYYY-MM-DD> Promotion PR closed without merging: <feature-id> / <change>
+
+- Reason: <Why.>
+- PR: #<n>
+- Outcome: <Returned to shaping | Dropped>

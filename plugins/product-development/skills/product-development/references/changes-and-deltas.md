@@ -1,0 +1,257 @@
+# Changes and Deltas
+
+Load this reference when you shape, promote, check or canonize a change to a feature. It defines the change and delta contract: what a change holds, the delta format, spec-unit IDs and base text, the change states, and the overlap and base checks. Where a feature's documents live is in [feature-bundles.md](feature-bundles.md). Terms follow the skill's glossary, [CONTEXT.md](../CONTEXT.md).
+
+## What a change is
+
+A change is one bounded addition to or revision of a feature, including the feature's first version. Every PRD and TRD describes a change:
+
+- The **PRD** says what the change does and why.
+- The **TRD** says how the change will be built.
+- The **deltas** list the spec units the change adds, modifies or removes in the feature spec.
+- The change's own **stories** and **scenarios** describe the behavior it adds or revises.
+
+A change record is dated history: it describes work that has not shipped when it is written, and reads as the record of that work afterwards. Planning tense is correct in its PRD and TRD. Delta text is the exception: canonization applies it to the feature spec word for word, so it is written in the feature spec's durable tense (see [feature-bundles.md](feature-bundles.md#durable-tense)).
+
+### Classifying the work
+
+Before shaping, classify what discovery found. Each class is a change, or a lineage event carried by a change:
+
+| Classification | Path |
+|----------------|------|
+| Independent new feature | A change in `shaping/` that creates a new feature bundle when ratified |
+| Incremental amendment | A small change, with deltas against the existing feature spec |
+| Evolution or migration | A change in `shaping/` whose shaping document names its target feature with `x-amends: <feature-id>`. The ratified feature spec stays in force while the change is worked out. |
+| Fundamental change | A change whose deltas replace most of the feature's spec units, or a lineage event (split, merge or drop) recorded in the lineage log `features/log.md` |
+
+There is no competing feature directory for work on an existing feature. Work that evolves a feature is a change to that feature's bundle, so the feature keeps one lineage. Creating a new feature beside an existing one, or splitting one, is a decision the maintainer makes through the promotion PR.
+
+## Change states
+
+A change's state comes from its path, plus two recorded signals:
+
+| State | Where the change sits | Signal | OKF `status` |
+|-------|----------------------|--------|--------------|
+| Idea | `ideas/` | — | `draft` |
+| Shaping | `shaping/<feature-id>--<change>/` | — | `draft` |
+| In review | `shaping/<feature-id>--<change>/` | Its promotion PR is open | `draft` |
+| Ratified | `features/<feature-id>/changes/<change>/` | Its promotion PR merged | `stable` |
+| Shipped | `features/<feature-id>/changes/<change>/` | A feature-log entry records the ship signal | `stable` |
+| Canonized | `features/<feature-id>/changes/archive/YYYY-MM-DD-<change>/` | — | `deprecated` |
+| Dropped | Deleted | A lineage-log entry records the drop and its reason | — |
+
+Ratified and Shipped share a path. Read the feature log to tell them apart: a Shipped change has a Shipped entry. In review is read from the forge, not the tree.
+
+## Naming
+
+- `<change>` is lowercase kebab-case and names what the change does: `invite-expiry`, `decline-with-note`. A feature's first version is a change like any other; name it for what it delivers.
+- A change name is unique within its feature, including the change archive.
+- While shaped, a change lives in `shaping/<feature-id>--<change>/`, one directory per change. `<feature-id>` is the feature it creates or amends. A shaping directory never holds more than one change.
+- A change to an existing feature names it in its shaping document's front matter, `x-amends: <feature-id>`. A change that creates a feature has no `x-amends`.
+
+## Change directory
+
+```
+shaping/<feature-id>--<change>/          while shaped and in review
+  <change>.md                            shaping document (type: shaping)
+  PRD.md                                 type: prd
+  TRD.md                                 type: trd
+  deltas/<facet>.delta.md                type: delta
+  stories/US-<NNN>-<short-name>.md       type: story
+  scenarios/*.feature
+
+features/<feature-id>/changes/<change>/  once ratified, until canonized
+  (the same files)
+```
+
+The promotion PR moves the PRD, TRD, deltas, stories and scenarios from the shaping directory to `features/<feature-id>/changes/<change>/`, sets their `status` to `stable`, adds a Ratified entry to the feature log, and deletes the shaping directory. The shaping document either moves with the change or is absorbed into the PRD; the PRD keeps the evidence and the rejected alternatives either way. For a new feature, the promotion PR also creates the feature bundle: the feature overview, `log.md` and `changes/`.
+
+## Deltas
+
+A delta lists the spec units a change adds, modifies or removes in one feature spec document. Write one delta per document the change touches:
+
+- `deltas/<facet>.delta.md` targets the facet spec `<facet>.md`.
+- `deltas/<feature-id>-spec.delta.md` targets the feature overview.
+- A delta that creates a new facet spec targets a document that does not exist yet; canonization creates it from the delta's added units.
+
+List a scenario or story file in the delta of the facet whose behavior it covers. Template: `templates/documents/delta.md.tmpl`.
+
+### Format
+
+A delta has up to three sections, `## ADDED`, `## MODIFIED` and `## REMOVED`, with one `###` entry per spec unit. An entry's heading is the unit's ID, or the path of a whole-file unit relative to the feature root. Unit text sits in a fenced block (`~~~markdown`, or `~~~gherkin` for a scenario file) exactly as it reads, or will read, in the feature spec, heading included.
+
+| Section | Entry holds |
+|---------|-------------|
+| `ADDED` | `Section:` the heading of the feature spec section the unit joins, then `Text:` and the unit. A whole-file unit holds nothing more: its content is the file in the change's `stories/` or `scenarios/`. |
+| `MODIFIED` | `Base text:` and the unit as it stood when the delta was written, then `New text:` and the unit as the change leaves it. A whole-file unit holds only the base text; the new version is the file in the change. |
+| `REMOVED` | `Base text:` and the unit as it stood when the delta was written. |
+
+```markdown
+---
+type: delta
+title: Invitations delta for invite-expiry
+description: Spec units the invite-expiry change adds and modifies in the invitations facet.
+status: stable
+---
+
+# Delta: invitations.md
+
+## ADDED
+
+### FR-12
+
+Section: Requirements
+
+Text:
+
+~~~markdown
+### FR-12 Invitation expiry
+
+An invitation that has no response 14 days after it was sent expires. The organizer is told when an invitation expires.
+~~~
+
+### scenarios/invitation-expiry.feature
+
+## MODIFIED
+
+### FR-03
+
+Base text:
+
+~~~markdown
+### FR-03 Invitation responses
+
+An invitee can accept or decline an invitation. An accepted invitation adds the event to the invitee's calendar.
+~~~
+
+New text:
+
+~~~markdown
+### FR-03 Invitation responses
+
+An invitee can accept or decline an invitation. An accepted invitation adds the event to the invitee's calendar. An expired invitation can no longer be accepted.
+~~~
+```
+
+Rules:
+
+- Name every unit the change touches. A unit missing from the deltas is not changed by canonization.
+- Copy base text from the current feature spec when the delta is written, without editing it. Base text is the record the base check compares against.
+- A new unit takes the next free number for its prefix (see [feature-bundles.md](feature-bundles.md#spec-units)). The PRD uses the same IDs for the requirements it adds or revises, so each PRD requirement traces to the unit it becomes.
+- Write `Text:` and `New text:` in durable tense. Words such as "will", "now", "no longer" or "new" do not belong in delta text, because they would land in the feature spec.
+- A revised story or scenario file is a `MODIFIED` whole-file unit, so the overlap and base checks cover it. An added story needs no entry; it is new by its ID.
+
+### App-local scenario files
+
+Surface-specific scenarios stay with their app, under `apps/{surface}/docs/features/{feature}/scenarios/`, and are written before promotion. The change lists each app-local scenario file it adds or changes in a `## App-local scenario files` section of the relevant delta, one path per line. The promotion PR edits those files in place, so canonization does not move them. Read an app-local scenario as it stood at the promotion PR's merge commit (`git show <merge-sha>:<path>`), because a later change may already be editing the working copy. The overlap check compares these paths too.
+
+## A change's stories and scenarios
+
+A change carries its own stories and scenarios until it is canonized. The feature root keeps only stories and scenarios of shipped behavior, so an expectation that has not shipped never sits beside shipped ones, and anyone reading `scenarios/` at the feature root reads only what the product does.
+
+Worked example. The `shared-calendars` feature root has `stories/US-001-respond-to-invitation.md` and `scenarios/invitation-responses.feature`. The change `invite-expiry` adds a story and a scenario, and the change `decline-with-note` adds a story and revises the existing scenario file:
+
+```
+features/shared-calendars/
+  stories/US-001-respond-to-invitation.md        shipped
+  scenarios/invitation-responses.feature         shipped
+  changes/invite-expiry/
+    stories/US-007-invitation-expiry.md          added by the change
+    scenarios/invitation-expiry.feature          added by the change
+  changes/decline-with-note/
+    stories/US-008-decline-with-note.md          added by the change
+    scenarios/invitation-responses.feature       the change's revised version
+```
+
+`decline-with-note`'s delta lists `scenarios/invitation-responses.feature` under `MODIFIED`, with the shipped file as its base text. Until `decline-with-note` is canonized, the shipped version stays at the feature root. At canonization the revised file replaces the shipped one and the added stories and scenarios move to the feature root. The archived change keeps its PRD, TRD and deltas.
+
+## Overlap check
+
+The overlap check finds concurrent changes that target the same spec units, so the maintainer can sequence or combine them before either is ratified.
+
+**When:** when a change's promotion PR is prepared, and again just before it merges.
+
+**Compare** the change's deltas against every other change to the same feature that has not been canonized: ratified and shipped changes in `features/<feature-id>/changes/`, changes in `shaping/<feature-id>--*/`, and open promotion PRs for the feature. Report every unit that:
+
+- another change also modifies or removes;
+- another change adds with the same ID, even when the two units mean different things;
+- is added with an ID the feature spec or the change archive already uses;
+- is a whole-file unit, or an app-local scenario path, that another change also touches.
+
+**Report** to the maintainer in the promotion PR:
+
+```markdown
+| Unit | This change | Other change | Other change's state |
+|------|-------------|--------------|----------------------|
+| FR-03 | modifies | invite-expiry modifies | Ratified |
+| FR-12 | adds "Decline notes" | invite-expiry adds "Invitation expiry" | Ratified |
+```
+
+**Resolve:** the maintainer either orders the changes, so the later one is rebased at its canonization, or combines them into one change. Two changes adding the same ID always end with one of them renumbered before its promotion PR merges. When no overlap is found, the promotion PR says so in one line.
+
+## Base check
+
+The base check finds drift between a delta's base text and the current feature spec, so the delta can be rebased before canonization overwrites anything.
+
+**When:** at canonization, before the deltas are applied, and again just before the canonization PR merges, against the latest feature spec on the default branch.
+
+**Check** each delta entry:
+
+- `MODIFIED` and `REMOVED` unit: the recorded base text matches the unit in the feature spec, ignoring trailing whitespace.
+- `MODIFIED` and `REMOVED` whole-file unit: the base text matches the file at the feature root.
+- `ADDED` unit: no unit in the feature spec has its ID. `ADDED` whole-file unit: no file exists at its path at the feature root.
+
+**Rebase** when a unit has drifted: write the change's edit again on top of the unit as it now stands, so the result keeps both the other change's edits and this one's. The maintainer confirms any change in meaning. The canonization applies the rebased text; the archive keeps the deltas as they were ratified, and the Canonized log entry records the rebase. An `ADDED` ID that is now taken is renumbered, with the PRD's references to it.
+
+## Worked example: two parallel changes
+
+The `shared-calendars` feature has an `invitations.md` facet spec with three units:
+
+```markdown
+### FR-03 Invitation responses
+
+An invitee can accept or decline an invitation. An accepted invitation adds the event to the invitee's calendar.
+
+### FR-04 Invitation delivery
+
+An invitation is delivered to the invitee by email and in the app.
+
+### FR-05 Response visibility
+
+The organizer sees each invitee's response.
+```
+
+Two changes are shaped at the same time:
+
+- **`invite-expiry`** adds `FR-12 Invitation expiry` and modifies `FR-03` to add "An expired invitation can no longer be accepted."
+- **`decline-with-note`** adds `FR-12 Decline notes`, modifies `FR-03` to let an invitee add a note when declining, and modifies `FR-05` so the organizer sees any decline note.
+
+**1. Overlap check, `invite-expiry`'s promotion PR.** `decline-with-note` is still in `shaping/`. The check reports `FR-03` (both modify) and `FR-12` (both add). The maintainer rules: `invite-expiry` goes first, and `decline-with-note` renumbers its unit. `invite-expiry`'s promotion PR merges; it is Ratified.
+
+**2. Overlap check, `decline-with-note`'s promotion PR.** Its delta now adds `FR-13 Decline notes`. The check still reports `FR-03`, already ordered by the maintainer; the PR records the ordering and merges. Both changes are Ratified, and both deltas record the same base text for `FR-03`: the sentence pair above.
+
+**3. Canonize `invite-expiry`.** It ships first. Its base check passes: `FR-03` still matches its base text and `FR-12` is free. Canonization adds `FR-12`, rewrites `FR-03`, moves its story and scenario to the feature root and archives the change as `changes/archive/2026-12-01-invite-expiry/`.
+
+**4. Canonize `decline-with-note`.** Its base check fails on `FR-03`: the feature spec now ends with "An expired invitation can no longer be accepted.", which the recorded base text lacks. Applying the delta as ratified would silently drop `invite-expiry`'s sentence. The delta is rebased instead:
+
+```markdown
+### FR-03 Invitation responses
+
+An invitee can accept or decline an invitation, and can add a note when declining. An accepted invitation adds the event to the invitee's calendar. An expired invitation can no longer be accepted.
+```
+
+The maintainer confirms the meaning is unchanged: both edits stand. The base check passes on the rebased delta, canonization applies it, and `FR-03` keeps the first change's edit along with the second's. The archive `changes/archive/2026-12-15-decline-with-note/` keeps the delta as ratified, and the Canonized log entry records the rebase.
+
+The skill's test fixture, `tests/fixtures/two-canonizations/`, runs exactly these two canonizations.
+
+## Shipping and canonization
+
+Each project names its **ship signal**, the event that makes a change live: a merge to the default branch, a release, a feature flag reaching everyone. When it fires, a Shipped entry in the feature log records the evidence. The change stays in `changes/<change>/`; it is now Shipped, and canonization is due.
+
+**Canonization** makes the shipped change part of the feature spec. It accounts for each requirement and scenario in the change as shipped, changed or deferred, runs the base check, applies the deltas as reconciled with that accounting, moves the change's stories and scenarios to the feature root, archives the change to `changes/archive/YYYY-MM-DD-<change>/` dated the day of canonization, and writes a Canonized entry in the feature log. Deferred units are left out of the spec and become shaping items; changed units carry the text the maintainer approved. The archive keeps the ratified deltas unchanged.
+
+The step-by-step canonization workflow comes with #21 (canonize shipped changes into the feature spec). This reference defines the contract it consumes.
+
+## Changing a ratified change
+
+A ratified change records an approval, so a change in its meaning needs one too. Draft the revision in `shaping/<feature-id>--<change>/` and open a promotion PR for it. Its destination, `changes/<change>/`, already exists, so promotion stops and the maintainer decides how the revision lands. Edits that don't change meaning (typos, links, clarifications) may go in directly.

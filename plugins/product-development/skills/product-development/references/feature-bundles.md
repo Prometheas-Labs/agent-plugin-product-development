@@ -1,0 +1,162 @@
+# Feature Bundles
+
+Load this reference when you create, read or change anything under `docs/product/features/`: a feature spec, a change waiting to ship, the feature log or the lineage log. How changes are drafted, checked and canonized is in [changes-and-deltas.md](changes-and-deltas.md). Terms follow the skill's glossary, [CONTEXT.md](../CONTEXT.md).
+
+## The product bundle
+
+`docs/product/` is one Open Knowledge Format (OKF) v0.3 bundle. `docs/product/index.md` is the bundle root and declares `okf_version: "0.3"`. Every directory has a generated `index.md`; below the root these are plain listings without front matter. `index.md` and `log.md` are reserved names at every level, and neither carries front matter below the root. ADR 0003 (product documents form one OKF bundle) records the decision. The OKF profile reference, the index generator and the profile checks come with #25 (the OKF profile).
+
+Every product document carries front matter with `type`, `title`, `description` and `status`, and may carry `tags`. `README.md` and `AGENTS.md` have no `type`, so they are not OKF concepts and keep their roles. `.feature` files are assets.
+
+`type` comes from a closed list: `constitution`, `vision`, `research-note`, `idea`, `shaping`, `feature-spec-overview`, `feature-spec-facet`, `prd`, `trd`, `delta`, `story`, `delivery-plan`, `open-questions`. What a facet spec covers goes in open `tags`, for example `workflow`, `contract`, `policy`, `data`, `integration`, `permissions`, `entitlement`, `notification`, `screen`, `quality` or `user-type`.
+
+`status` follows from the path. The path is the authority (ADR 0001, stage directories carry authority); `status` mirrors it for OKF consumers, and the two must agree.
+
+| Path | OKF `status` |
+|------|--------------|
+| `ideas/`, `shaping/` | `draft` |
+| `features/<feature-id>/changes/<change>/` (ratified or shipped change) | `stable` |
+| Feature spec, and stories at the feature root | `stable` |
+| `features/<feature-id>/changes/archive/` | `deprecated` |
+
+Moving a document between these paths changes its `status` in the same pull request.
+
+## Feature bundle layout
+
+Each feature has one feature bundle, named for the feature's ID in lowercase kebab-case:
+
+```
+docs/product/features/
+  index.md                       OKF listing, generated
+  log.md                         lineage log: splits, merges, drops, dropped changes, closed promotion PRs
+  <feature-id>/
+    index.md                     OKF listing, generated
+    log.md                       feature log: dated history and reasons
+    <feature-id>-spec.md         feature overview
+    <facet>.md                   facet specs: one user type, workflow or contract each
+    stories/                     stories for shipped behavior
+    scenarios/*.feature          scenarios for shipped behavior
+    changes/<change>/            a ratified change waiting to ship, or shipped and waiting for canonization
+      PRD.md
+      TRD.md
+      deltas/<facet>.delta.md
+      stories/                   stories the change adds or revises
+      scenarios/*.feature        scenarios the change adds or revises
+    changes/archive/YYYY-MM-DD-<change>/
+                                 a canonized change, kept as history
+```
+
+The feature root holds shipped behavior only. Everything about a change that has not been canonized stays in its `changes/<change>/` directory, including its stories and scenarios, so an expectation that hasn't shipped never sits beside shipped ones.
+
+A feature bundle exists from the day its first change is ratified. Until that change is canonized, the bundle holds the feature overview, the log and the change, and no facet specs.
+
+## Feature spec
+
+The feature spec is the feature overview plus its facet specs. It describes the feature's shipped behavior and nothing else.
+
+- **Feature overview**, `<feature-id>-spec.md`, type `feature-spec-overview`. It summarizes what the feature is for, lists its facet specs with the spec-unit prefixes each one uses, and holds the feature's metadata in its front matter. Template: `templates/documents/feature-spec-overview.md.tmpl`.
+- **Facet spec**, `<facet>.md`, type `feature-spec-facet`. It covers one face of the feature, such as one user type, one workflow or one contract. Its subject goes in `tags`. Template: `templates/documents/feature-spec-facet.md.tmpl`.
+
+### Durable tense
+
+Write the feature spec so that it stays true for as long as the behavior it describes:
+
+- Present tense, describing what the feature does. "An invitation expires 14 days after it was sent", not "Invitations will expire".
+- No change events. Words like "now", "no longer", "replaces", "new" or "formerly" describe a change; put the change in the feature log.
+- No plans. No file lists, no dependencies to add or remove, no "to be built", no conditions on a future approval. A dependency or footprint map, where a project wants one, belongs in engineering documentation outside `docs/product/`.
+
+Only canonization changes the meaning of a feature spec. Edits that don't change meaning (typos, links, clarifications) may go in directly.
+
+### Spec units
+
+A spec unit is an independently changeable section of a feature spec with a stable ID. Deltas add, modify and remove whole units, so the unit is the smallest thing two changes can collide on.
+
+- A unit is a heading whose text starts with the unit's ID, then a space and a short name: `### FR-12 Invitation expiry`. The unit runs to the next heading at the same level or higher. Headings inside a unit sit at a deeper level.
+- An ID is an uppercase prefix, a hyphen and a number: `FR-12`, `NFR-03`, `MEM-02`. `FR` and `NFR` are for functional and non-functional requirements. A facet may declare its own prefix, such as `MEM` for membership rules; the feature overview lists each facet's prefixes.
+- IDs are unique within the feature and never reused, even after the unit is removed. A new unit takes the next free number for its prefix, checked against the feature spec, the change archive and the changes in flight.
+- A unit keeps its ID when it moves between facet specs of the same feature.
+- A scenario file at the feature root is a spec unit as a whole file, named by its path, such as `scenarios/invitation-responses.feature`. A story file a change revises is treated the same way, as a whole-file unit named by its path.
+
+### Stories and scenarios at the feature root
+
+`stories/` and `scenarios/` at the feature root hold the stories and platform-level scenarios of shipped behavior. Canonization moves a change's stories and scenarios here. Scenarios at the feature root describe shipped behavior, so a failing one means the implementation and the spec have diverged.
+
+Surface-specific scenarios stay with their app, under `apps/{surface}/docs/features/{feature}/scenarios/`. A change lists the app-local scenario files it adds or changes (see [changes-and-deltas.md](changes-and-deltas.md#app-local-scenario-files)).
+
+## Feature log
+
+Each feature bundle has a `log.md`, the feature log: the feature's dated history and the reasons behind each change. It replaces the changelog tables that PRDs and TRDs used to end with. As an OKF reserved file it has no front matter. Template: `templates/documents/feature-log.md.tmpl`.
+
+Entries are append-only and in date order, oldest first. Each entry has a heading with the date and the event, then the change, the reason and links:
+
+```markdown
+## 2026-12-01 Canonized: invite-expiry
+
+- Change: [invite-expiry](changes/archive/2026-12-01-invite-expiry/)
+- Reason: Invitees left invitations unanswered for weeks, so organizers could not plan.
+- Outcome: Added FR-12 and `scenarios/invitation-expiry.feature`; modified FR-03. Nothing deferred.
+- Links: canonization PR #123
+```
+
+Write an entry for each of these events:
+
+| Event | Written by | Records |
+|-------|-----------|---------|
+| Ratified | The promotion PR | The change, why it is being made, the promotion PR |
+| Shipped | The commit or PR that records the ship signal | The ship signal and its evidence, such as a release, a merged implementation PR or a flag reaching everyone |
+| Canonized | The canonization PR | The archived change, what was applied, what changed in meaning with the maintainer's approval, what was deferred and where it went, any rebased delta |
+| Decision | Whoever records it | A decision about the feature that no change record holds, such as a spike finding |
+
+A Shipped entry is how a reader tells a Shipped change from a Ratified one: both sit in `changes/<change>/` (ADR 0001). A decision that is hard to reverse, surprising and the result of a real trade-off also gets an ADR; the log entry links it.
+
+Change events go in the log, never in the feature spec.
+
+## Lineage log
+
+`docs/product/features/log.md` is the lineage log: the product-wide record of events that a single feature log can't hold. Template: `templates/documents/lineage-log.md.tmpl`. Write an entry, with a reason, for each:
+
+- **Feature split**: one feature becomes two or more.
+- **Feature merge**: two or more features become one.
+- **Feature drop**: a feature is withdrawn.
+- **Dropped change**: a change is withdrawn before it ships, from `shaping/` or from `changes/`.
+- **Promotion PR closed without merging**: the change returns to `shaping/` or is dropped; say which.
+
+A closed PR can't carry its own entry, so add it in the next commit to the default branch that touches `docs/product/`.
+
+### No stub bundles
+
+A bundle that no longer describes a feature is deleted, not left behind as a stub that points elsewhere. The same holds for a dropped change's directory. The lineage-log entry keeps the history: it names what was removed, why, where its spec units went, and links the last commit that had it, so `git show <sha>:<path>` recovers the content.
+
+A split or merge is shaped and ratified like any other change. Its deltas remove the moving units from the source feature and add them to the receiving one. If a moved unit's ID is already taken in the receiving feature, the unit takes the next free ID there, and the lineage entry maps each old ID to its new one. When canonization leaves a source bundle with no spec units, delete the bundle in the same PR.
+
+### Worked example: a merge
+
+The product has two features, `shared-calendars` and `calendar-links`. Calendar links turn out to be one more way to share a calendar, so the maintainer merges them. The change `absorb-calendar-links`, shaped in `shaping/shared-calendars--absorb-calendar-links/`, carries two deltas:
+
+- `deltas/sharing.delta.md` adds the units from `calendar-links` to the `sharing.md` facet of `shared-calendars`. `calendar-links` used `FR-01` and `FR-02`, which `shared-calendars` already has, so they arrive as `FR-13` and `FR-14`.
+- A delta against `calendar-links` removes every unit it had, with base text.
+
+When the change is canonized, the canonization PR deletes `features/calendar-links/` and adds to the lineage log:
+
+```markdown
+## 2027-01-20 Feature merge: calendar-links into shared-calendars
+
+- Reason: A calendar link is one way to share a calendar; two features split one concept.
+- Change: [absorb-calendar-links](shared-calendars/changes/archive/2027-01-20-absorb-calendar-links/)
+- Units: calendar-links FR-01 → shared-calendars FR-13; FR-02 → FR-14
+- Removed: `features/calendar-links/`, last present in commit 4f2a9c1
+```
+
+No `calendar-links` directory remains. Its history is in this entry, in the archived change and in Git.
+
+### Worked example: a dropped change
+
+The change `recurring-invitations` was ratified, then the maintainer withdrew it before it shipped. The PR that drops it deletes `features/shared-calendars/changes/recurring-invitations/` and adds:
+
+```markdown
+## 2027-02-03 Dropped change: shared-calendars / recurring-invitations
+
+- Reason: Usage showed organizers re-invite per event; the series model added cost without demand.
+- State when dropped: Ratified
+- Removed: `features/shared-calendars/changes/recurring-invitations/`, last present in commit 9b07e3d
+```
