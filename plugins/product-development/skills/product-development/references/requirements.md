@@ -42,7 +42,7 @@ The Product Requirements Document describes **what** and **why**.
 1. **Header** — front matter (`type: prd`, `title`, `description`, and the OKF `status` that follows from the path), then the feature ID, the change name, created date, implementation service
 2. **Problem** — what problem this solves, why it matters now
 3. **Goal** — one-sentence summary of the desired outcome
-4. **Provenance** — the shaping document's provenance record, carried forward: current artifacts, affected consumers, compatibility constraints, decisions (who decided what, and when), evidence with the claim each source supports, and rejected alternatives. See `references/changes-and-deltas.md`
+4. **Provenance** — the shaping document's provenance record, carried forward: current artifacts, affected consumers, compatibility constraints, decisions (who decided what, and when), evidence with the claim each source supports, rejected alternatives, and non-goals and boundaries (the scope and refactors the delivery team must leave out). See `references/changes-and-deltas.md`
 5. **User Stories** — numbered (US-1, US-2, ...) with acceptance criteria per story
 6. **Requirements** — functional (FR-*) and non-functional (NFR-*) in table format with priority (Must/Should/Could). These are the requirements this change adds or revises. Their IDs are the feature's spec-unit IDs: a revised requirement keeps its ID, and a new one takes the next free number for its prefix, so each requirement traces to the unit its delta writes
 7. **Privacy Model** — what data is collected, what is never collected, consent model
@@ -108,7 +108,7 @@ A PRD is ready for User Stories when:
 - User stories have clear acceptance criteria
 - Functional requirements are prioritized
 - Privacy model is explicit about what is and isn't collected
-- Provenance names the affected consumers, compatibility constraints, decisions with who made them and when, evidence with the claim each source supports, and rejected alternatives
+- Provenance names the affected consumers, compatibility constraints, decisions with who made them and when, evidence with the claim each source supports, rejected alternatives, and non-goals and boundaries for the delivery team
 
 Deltas are ready when:
 - Every requirement the PRD adds, revises or removes has a delta entry with the same ID

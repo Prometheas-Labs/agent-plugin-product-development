@@ -145,13 +145,18 @@ joined() {
   local ref="$SCRIPT_DIR/references/changes-and-deltas.md" req="$SCRIPT_DIR/references/requirements.md" table
   grep -q "^### Provenance" "$ref"
   table=$(sed -n '/^### Provenance/,/^## /p' "$ref")
-  for row in "Current artifacts" "Affected consumers" "Compatibility constraints" "Decisions" "Evidence" "Rejected alternatives"; do
+  for row in "Current artifacts" "Affected consumers" "Compatibility constraints" "Decisions" "Evidence" "Rejected alternatives" "Non-goals and boundaries"; do
     grep -qE "^\| $row \|" <<< "$table" || { echo "provenance misses $row" >&2; return 1; }
   done
   grep -q "who decided what, and when" <<< "$table"
   grep -q "the claim each source supports" <<< "$table"
   grep -qE '^[0-9]+\. \*\*Provenance\*\*' "$req"
   grep -q "^- Provenance names the affected consumers" "$req"
+  grep -qE '^\| Non-goals and boundaries \| .*active delivery team.*refactors' <<< "$table"
+  grep -qE '^[0-9]+\. \*\*Provenance\*\* .*non-goals and boundaries' "$req"
+  grep -qE '^- Provenance names .*non-goals and boundaries' "$req"
+  grep -q "non-goals and boundaries" "$SCRIPT_DIR/docs/METHODOLOGY.md"
+  grep -q "non-goals and boundaries" "$SCRIPT_DIR/templates/shaping/AGENTS.md.tmpl"
   grep -q "provenance: affected consumers, compatibility constraints, who decided what and when" "$SCRIPT_DIR/docs/METHODOLOGY.md"
   grep -q "provenance" "$SCRIPT_DIR/templates/shaping/AGENTS.md.tmpl"
 }

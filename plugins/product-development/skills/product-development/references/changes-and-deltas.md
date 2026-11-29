@@ -38,6 +38,7 @@ The shaping document records why the change is being made and on what evidence, 
 | Decisions | Each stakeholder decision: who decided what, and when, the reason, and the assumptions still unresolved |
 | Evidence | Internal evidence (issues, reviews, tests, incidents, consumer requirements) and external sources, each with a direct link and the claim each source supports |
 | Rejected alternatives | Each alternative considered and why it lost, including keeping the current boundary and creating an independent feature |
+| Non-goals and boundaries | For the active delivery team: the scope, refactors and adjacent clean-up the change excludes, and the boundaries its implementation must not cross |
 
 Discovery is not approval: the record informs the maintainer's decision, and the promotion PR is where it is made.
 
