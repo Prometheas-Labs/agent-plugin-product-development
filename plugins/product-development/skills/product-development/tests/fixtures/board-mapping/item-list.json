@@ -1,0 +1,96 @@
+{
+  "items": [
+    {
+      "id": "PVTI_decline",
+      "content": {
+        "type": "Issue",
+        "body": "Change: docs/product/features/shared-calendars/changes/decline-with-note/",
+        "title": "shared-calendars/decline-with-note",
+        "number": 198,
+        "repository": "example-org/calendar",
+        "url": "https://github.com/example-org/calendar/issues/198"
+      },
+      "title": "shared-calendars/decline-with-note",
+      "repository": "https://github.com/example-org/calendar",
+      "status": "Done",
+      "spec state": "Shipped"
+    },
+    {
+      "id": "PVTI_recurring",
+      "content": {
+        "type": "Issue",
+        "body": "",
+        "title": "shared-calendars/recurring-invitations",
+        "number": 201,
+        "repository": "example-org/calendar",
+        "url": "https://github.com/example-org/calendar/issues/201"
+      },
+      "title": "shared-calendars/recurring-invitations",
+      "repository": "https://github.com/example-org/calendar",
+      "spec state": "Ratified"
+    },
+    {
+      "id": "PVTI_expiry",
+      "content": {
+        "type": "Issue",
+        "body": "",
+        "title": "shared-calendars/invite-expiry",
+        "number": 210,
+        "repository": "example-org/calendar",
+        "url": "https://github.com/example-org/calendar/issues/210"
+      },
+      "title": "shared-calendars/invite-expiry",
+      "repository": "https://github.com/example-org/calendar",
+      "spec state": "Shaping"
+    },
+    {
+      "id": "PVTI_expiry_pr",
+      "content": {
+        "type": "PullRequest",
+        "body": "Refs #210",
+        "title": "shared-calendars/invite-expiry",
+        "number": 214,
+        "repository": "example-org/calendar",
+        "url": "https://github.com/example-org/calendar/pull/214"
+      },
+      "title": "shared-calendars/invite-expiry",
+      "repository": "https://github.com/example-org/calendar",
+      "status": "In Progress"
+    },
+    {
+      "id": "PVTI_busy",
+      "content": {
+        "type": "DraftIssue",
+        "body": "Change: docs/product/shaping/shared-calendars--busy-status/",
+        "title": "shared-calendars/busy-status (show busy, hide details)"
+      },
+      "title": "shared-calendars/busy-status (show busy, hide details)",
+      "spec state": "Shaping"
+    },
+    {
+      "id": "PVTI_zones_1",
+      "content": {
+        "type": "Issue",
+        "body": "",
+        "title": "shared-calendars/time-zones",
+        "number": 220,
+        "repository": "example-org/calendar",
+        "url": "https://github.com/example-org/calendar/issues/220"
+      },
+      "title": "shared-calendars/time-zones",
+      "repository": "https://github.com/example-org/calendar",
+      "spec state": "Shaping"
+    },
+    {
+      "id": "PVTI_zones_2",
+      "content": {
+        "type": "DraftIssue",
+        "body": "",
+        "title": "shared-calendars/time-zones"
+      },
+      "title": "shared-calendars/time-zones",
+      "spec state": "Idea"
+    }
+  ],
+  "totalCount": 7
+}

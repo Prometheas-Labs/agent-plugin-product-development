@@ -24,6 +24,7 @@
           default = pkgs.mkShell {
             packages = [
               pkgs.bats
+              pkgs.jq
               pkgs.nodejs
               (pkgs.python313.withPackages (ps: [ ps.pyyaml ]))
             ];

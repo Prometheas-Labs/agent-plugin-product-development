@@ -31,6 +31,61 @@ state_rows() {
   }' "$1"
 }
 
+FIXTURES="$SCRIPT_DIR/tests/fixtures/board-mapping"
+
+setup() {
+  GH_WRITES="$BATS_TEST_TMPDIR/gh-writes"
+  : > "$GH_WRITES"
+}
+
+# Prints the GitHub reference's fenced sh block that contains the given text.
+doc_block() {
+  awk -v want="$1" '
+    /^ *```sh$/ { inb = 1; buf = ""; hit = 0; next }
+    inb && /^ *```$/ { if (hit) printf "%s", buf; inb = 0; next }
+    inb { buf = buf $0 "\n"; if (index($0, want)) hit = 1 }
+  ' "$GITHUB"
+}
+
+# Stands in for gh. Read commands answer with a fixture shaped like current
+# gh output and apply --jq through jq, as gh does; board writes are recorded
+# in $GH_WRITES instead of run.
+gh() {
+  local filter="" key i
+  local args=("$@")
+  for ((i = 0; i < ${#args[@]}; i++)); do
+    [ "${args[i]}" = "--jq" ] && filter="${args[i + 1]}"
+  done
+  case "$1 $2" in
+    "project view") key=project-view ;;
+    "project field-list") key=field-list ;;
+    "project item-list") key=item-list ;;
+    "project item-edit" | "project item-add" | "project item-delete" | "project link")
+      echo "$*" >> "$GH_WRITES"
+      return 0
+      ;;
+    "pr list") key=pr-list ;;
+    "pr view") key="pr-view-$3" ;;
+    "api --paginate") key="pr-files-$(sed -E 's#^repos/\{owner\}/\{repo\}/pulls/([0-9]+)/files$#\1#' <<< "$3")" ;;
+    *)
+      echo "gh stub: unexpected call: gh $*" >&2
+      return 2
+      ;;
+  esac
+  [ -f "$FIXTURES/$key.json" ] || { echo "gh stub: no fixture $key for: gh $*" >&2; return 2; }
+  jq -r "${filter:-.}" "$FIXTURES/$key.json"
+}
+
+# Defines the reference's helpers against project 7 of example-org.
+load_helpers() {
+  OWNER=example-org
+  PROJECT=7
+  local helpers
+  helpers=$(doc_block 'item_id() {')
+  [ -n "$helpers" ] || { echo "no helpers block in $GITHUB" >&2; return 1; }
+  eval "$helpers"
+}
+
 # --- The neutral model ---
 
 @test "SKILL.md links the board-mapping model and the GitHub Projects reference" {
@@ -137,7 +192,6 @@ state_rows() {
   local section text
   section=$(sed -n '/^## Correcting drift/,/^## /p' "$GITHUB")
   text=$(tr -s '\n ' '  ' <<< "$section")
-  grep -q 'gh project item-list' <<< "$section"
   # Corrections go through the set_spec_state helper, which wraps item-edit.
   grep -q '^set_spec_state() {' "$GITHUB"
   grep -q 'gh project item-edit --id' "$GITHUB"
@@ -145,6 +199,19 @@ state_rows() {
   grep -q 'gh pr list' <<< "$section"
   grep -q 'closingIssuesReferences' <<< "$section"
   grep -q "Run no \`gh project\` write until the maintainer approves" <<< "$text"
+}
+
+@test "the drift listing reads Spec state from the key gh exports for the field" {
+  load_helpers
+  run board_items
+  [ "$status" -eq 0 ]
+  grep -qxF $'PVTI_recurring\tIssue\t201\tshared-calendars/recurring-invitations\tRatified' <<< "$output"
+  grep -qxF $'PVTI_busy\tDraftIssue\t\tshared-calendars/busy-status (show busy, hide details)\tShaping' <<< "$output"
+  grep -qxF $'PVTI_expiry_pr\tPullRequest\t214\tshared-calendars/invite-expiry\tnone' <<< "$output"
+  [ "$(grep -c . <<< "$output")" -eq 7 ]
+  # gh lowercases only the first letter of a field's name to make its key.
+  grep -q 'the "Spec state" field exports as `spec state`' <<< "$(joined "$GITHUB")"
+  grep -q '^board_items$' <<< "$(sed -n '/^## Correcting drift/,/^## /p' "$GITHUB" | sed 's/^ *//')"
 }
 
 @test "GitHub Projects walkthrough covers each transition against an example board" {

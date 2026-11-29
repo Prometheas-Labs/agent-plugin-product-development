@@ -1,0 +1,19 @@
+{
+  "title": "docs(product): promote calendar-links/embed",
+  "body": "Refs #301",
+  "commits": [
+    {
+      "oid": "2a4c6e8",
+      "messageHeadline": "docs(product): promote calendar-links/embed",
+      "messageBody": "Closes #301"
+    }
+  ],
+  "closingIssuesReferences": [
+    {
+      "id": "I_kwDOexample301",
+      "number": 301,
+      "repository": { "id": "R_example", "name": "calendar", "owner": { "id": "O_example", "login": "example-org" } },
+      "url": "https://github.com/example-org/calendar/issues/301"
+    }
+  ]
+}

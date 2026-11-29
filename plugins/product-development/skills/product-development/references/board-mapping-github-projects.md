@@ -47,12 +47,19 @@ gh project item-create "$PROJECT" --owner "$OWNER" \
 
 Never add a promotion PR to the board.
 
-These helpers look up the IDs that `gh project item-edit` takes. They work for issues and draft items, on any `gh` release that has `gh project`:
+These helpers list the board and look up the IDs that `gh project item-edit` takes. They were checked against `gh` 2.100. In `gh project item-list --format json`, each field's value sits under a key made from the field's name with only its first letter lowercased, so the "Spec state" field exports as `spec state` (a field named "Spec State" would export as `spec State`).
 
 ```sh
 PROJECT_ID=$(gh project view "$PROJECT" --owner "$OWNER" --format json --jq .id)
 FIELD_ID=$(gh project field-list "$PROJECT" --owner "$OWNER" --format json \
   --jq '.fields[] | select(.name == "Spec state") | .id')
+
+# board_items: one line per item: item ID, content type, number, title, Spec state
+board_items() {
+  gh project item-list "$PROJECT" --owner "$OWNER" --limit 1000 --format json \
+    --jq '.items[] | [.id, .content.type, .content.number, .content.title,
+                      (."spec state" // "none")] | @tsv'
+}
 
 # item_id <feature>/<change>: the item whose title starts with that identity
 item_id() {
@@ -116,8 +123,7 @@ Run a drift check when the maintainer asks, before a planning or review session,
 1. List the board:
 
    ```sh
-   gh project item-list "$PROJECT" --owner "$OWNER" --limit 1000 --format json \
-     --jq '.items[] | [.content.type, .content.title, (."spec state" // "none")] | @tsv'
+   board_items
    ```
 
 2. Derive each change's state from the repository: paths under `docs/product/ideas/`, `shaping/` and each feature's `changes/` and `changes/archive/`, the Shipped entries in each feature log, and the lineage log. Find the open promotion PRs, those that add files under a feature's `changes/` and remove a `shaping/` directory, and check that none closes an issue:

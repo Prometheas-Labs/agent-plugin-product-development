@@ -1,0 +1,12 @@
+{
+  "title": "docs(product): promote shared-calendars/invite-expiry",
+  "body": "Promotes the change to features/shared-calendars/changes/invite-expiry/.\n\nRefs #210",
+  "commits": [
+    {
+      "oid": "1f3e5a7",
+      "messageHeadline": "docs(product): promote shared-calendars/invite-expiry",
+      "messageBody": "Moves the shaping documents and adds the sharing delta.\n\nRefs #210"
+    }
+  ],
+  "closingIssuesReferences": []
+}
