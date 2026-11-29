@@ -255,39 +255,47 @@ def check_suites(workflow, args):
 
 
 PINNED_ACTION = re.compile(r"[\w.-]+/[\w./-]+@[0-9a-f]{40}")
+VERSION_COMMENT = re.compile(r"(?:^|\s)#\s*v\d")
 
 
-def action_references(node):
-    """Yields every value of a `uses` key anywhere in the parsed workflow."""
-    if isinstance(node, dict):
-        for key, value in node.items():
-            if key == "uses":
+def uses_nodes(node):
+    """Yields the value node of every `uses` key in a composed YAML tree,
+    so flow-style steps and quoted keys count."""
+    if isinstance(node, yaml.MappingNode):
+        for key, value in node.value:
+            if isinstance(key, yaml.ScalarNode) and key.value == "uses":
                 yield value
             else:
-                yield from action_references(value)
-    elif isinstance(node, list):
-        for item in node:
-            yield from action_references(item)
+                yield from uses_nodes(value)
+    elif isinstance(node, yaml.SequenceNode):
+        for item in node.value:
+            yield from uses_nodes(item)
 
 
 def check_pins(workflow, args):
-    """Checks that each action is pinned to a full commit SHA with the
-    release tag in a trailing `# v<version>` comment on the same line.
+    """Checks that each action is pinned to a full commit SHA, with the
+    release tag in a `# v<version>` comment after it on the same line.
 
-    References come from the parsed workflow, so flow-style steps and
-    quoted keys count. Comments are not part of the YAML data, so the
-    version comment is matched in the raw text.
+    Comments are not part of the YAML data, so each reference's node gives
+    its source line and the comment is read from the rest of that line.
+    Local actions (`uses: ./path`) are skipped.
     """
     text = pathlib.Path(args.workflow).read_text(encoding="utf-8")
-    references = list(action_references(workflow))
-    if not references:
+    lines = text.splitlines()
+    nodes = list(uses_nodes(yaml.compose(text, Loader=Loader)))
+    if not nodes:
         return ["no action references (uses) found"]
     problems = []
-    for reference in references:
+    for node in nodes:
+        reference = node.value
+        if isinstance(reference, str) and reference.startswith("./"):
+            continue
         if not isinstance(reference, str) or not PINNED_ACTION.fullmatch(reference):
             problems.append("not pinned to a full commit SHA: %s" % reference)
-        elif not re.search(re.escape(reference) + r"(?![\w.-])[^#\n]*#\s*v\d", text):
-            problems.append("no '# v<version>' comment after %s" % reference)
+            continue
+        end = node.end_mark
+        if end.line != node.start_mark.line or not VERSION_COMMENT.search(lines[end.line][end.column :]):
+            problems.append("line %d: no '# v<version>' comment after %s" % (end.line + 1, reference))
     return problems
 
 

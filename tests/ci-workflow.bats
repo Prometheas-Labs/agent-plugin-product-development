@@ -11,22 +11,16 @@ check() {
   python3 "$CHECK" "$1" --workflow "${2:-$WORKFLOW}" --doc "${3:-$DEV_DOC}"
 }
 
-# Copies <source> to $BATS_TEST_TMPDIR/<name> with the first <old>
-# replaced by <new>, and prints the copy's path. Fails when <old> is
-# absent, so a stale fixture cannot pass silently.
-broken_copy() {
-  python3 - "$1" "$BATS_TEST_TMPDIR/$2" "$3" "$4" <<'PY'
-import sys
+# A placeholder commit SHA for standalone pins fixtures.
+SHA=0123456789abcdef0123456789abcdef01234567
 
-source, target, old, new = sys.argv[1:]
-with open(source, encoding="utf-8") as handle:
-    text = handle.read()
-if old not in text:
-    sys.exit("broken_copy: text not found in %s: %r" % (source, old))
-with open(target, "w", encoding="utf-8") as handle:
-    handle.write(text.replace(old, new, 1))
-print(target)
-PY
+# Writes a minimal workflow whose only job has <steps> (YAML lines indented
+# for a steps list, the first on line 6) to $BATS_TEST_TMPDIR/steps.yml
+# and prints its path.
+steps_workflow() {
+  local workflow="$BATS_TEST_TMPDIR/steps.yml"
+  printf 'on: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n%s\n' "$1" >"$workflow"
+  echo "$workflow"
 }
 
 # Loads the real workflow with the checker's loader, runs the Python
@@ -318,34 +312,53 @@ job["steps"][-1]["env"] = {"SUITE": "tests/ci-workflow.bats"}
   assert_check_passes pins
 }
 
+@test "pins check passes a pinned action with a version comment" {
+  local workflow
+  workflow="$(steps_workflow "      - uses: actions/checkout@$SHA # v1.2.3")"
+  assert_check_passes pins "$workflow"
+}
+
 @test "pins check rejects a tag-pinned action in a flow-style step" {
   local workflow
-  workflow="$(broken_copy "$WORKFLOW" tests.yml "      - name: Run suite
-" "      - {uses: actions/setup-python@v5}
-      - name: Run suite
-")"
+  workflow="$(steps_workflow "      - {uses: actions/setup-python@v5}")"
   assert_check_rejects "not pinned to a full commit SHA: actions/setup-python@v5" pins "$workflow"
 }
 
 @test "pins check rejects a tag-pinned action under a quoted uses key" {
   local workflow
-  workflow="$(broken_copy "$WORKFLOW" tests.yml "      - name: Run suite
-" "      - \"uses\": actions/setup-python@v5
-      - name: Run suite
-")"
+  workflow="$(steps_workflow "      - \"uses\": actions/setup-python@v5")"
   assert_check_rejects "not pinned to a full commit SHA: actions/setup-python@v5" pins "$workflow"
 }
 
 @test "pins check rejects a SHA pin without a version comment" {
   local workflow
-  workflow="$(broken_copy "$WORKFLOW" tests.yml " # v7.0.1" "")"
-  assert_check_rejects "no '# v<version>' comment" pins "$workflow"
+  workflow="$(steps_workflow "      - uses: actions/checkout@$SHA")"
+  assert_check_rejects "line 6: no '# v<version>' comment after actions/checkout@$SHA" pins "$workflow"
+}
+
+@test "pins check rejects a version comment borrowed from another line" {
+  local workflow
+  workflow="$(steps_workflow "      - uses: actions/checkout@$SHA # v1.2.3
+      - uses: actions/checkout@$SHA")"
+  assert_check_rejects "line 7: no '# v<version>' comment after actions/checkout@$SHA" pins "$workflow"
+}
+
+@test "pins check rejects a version comment on the next line" {
+  local workflow
+  workflow="$(steps_workflow "      - uses: actions/checkout@$SHA
+        # v1.2.3")"
+  assert_check_rejects "line 6: no '# v<version>' comment" pins "$workflow"
 }
 
 @test "pins check rejects a short SHA" {
   local workflow
-  workflow="$(broken_copy "$WORKFLOW" tests.yml \
-    "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1" \
-    "actions/checkout@3d3c42e")"
+  workflow="$(steps_workflow "      - uses: actions/checkout@3d3c42e # v1.2.3")"
   assert_check_rejects "not pinned to a full commit SHA: actions/checkout@3d3c42e" pins "$workflow"
+}
+
+@test "pins check allows a local action" {
+  local workflow
+  workflow="$(steps_workflow "      - uses: actions/checkout@$SHA # v1.2.3
+      - uses: ./.github/actions/setup")"
+  assert_check_passes pins "$workflow"
 }
