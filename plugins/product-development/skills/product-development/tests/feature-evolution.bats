@@ -121,6 +121,7 @@ joined() {
     grep -q "\*\*$event\*\*" "$ref" || { echo "lineage log misses $event" >&2; return 1; }
   done
   grep -q "### No stub bundles" "$ref"
+  grep -q "Canonization that would delete a bundle is refused while that bundle holds any other change in \`changes/\`, Ratified or Shipped" <<< "$(joined "$ref")"
   grep -q "links the last commit that had it" "$ref"
   grep -q "### Worked example: a merge" "$ref"
   grep -q "No \`calendar-links\` directory remains" "$ref"
@@ -431,6 +432,23 @@ stage_merge() {
   [ ! -e "$WORK/calendar-links" ]
   run diff -r -x log.md "$MERGE/expected/shared-calendars" "$FEATURE"
   [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+  rm -rf "$WORK"
+}
+
+@test "merge fixture: a bundle with another live change is not deleted" {
+  stage_merge
+  # A ratified calendar-links change that only adds a unit overlaps with
+  # nothing the merge touches, but deleting the bundle would delete it.
+  mkdir -p "$WORK/calendar-links/changes/link-qr-codes/deltas"
+  printf '%s\n' '# Delta: sharing.md' '' '## ADDED' '' '### FR-10' '' 'Section: Requirements' '' 'Text:' '' \
+    '~~~markdown' '### FR-10 Link QR codes' '' 'An owner shows a calendar link as a QR code.' '~~~' \
+    > "$WORK/calendar-links/changes/link-qr-codes/deltas/sharing.delta.md"
+  local before
+  before="$(snapshot "$WORK")"
+  run python3 "$DELTAS" canonize "$FEATURE" absorb-calendar-links --date 2027-01-20
+  [ "$status" -eq 1 ]
+  [ "$output" = "calendar-links: canonizing would delete this bundle, but it holds other changes: link-qr-codes; canonize them, move them to shared-calendars, or drop them first" ]
+  [ "$(snapshot "$WORK")" = "$before" ]
   rm -rf "$WORK"
 }
 

@@ -480,6 +480,29 @@ def held_files(change_dir):
     return held
 
 
+def emptied_bundles(feature, deltas):
+    """The other features whose bundles canonization would leave with no
+    spec units and no stories or scenarios."""
+    out = []
+    for q in sorted({q for _, q in deltas if q and q != feature.name}):
+        fdir = feature_of(feature, q)
+        if not fdir.is_dir():
+            continue
+        units = set(all_unit_ids(fdir))
+        files = {f"{sub}/{f.name}" for sub in ("stories", "scenarios") for f in (fdir / sub).glob("*") if f.is_file()}
+        for delta, dq in deltas:
+            if dq != q:
+                continue
+            for e in parse_delta(delta):
+                if e["kind"] == "doc":
+                    continue
+                pool = units if e["kind"] == "id" else files
+                (pool.discard if e["section"] == "REMOVED" else pool.add)(e["unit"])
+        if not units and not files:
+            out.append(q)
+    return out
+
+
 def canonize(feature_dir, change, date, deltas_dir=None):
     feature = Path(feature_dir)
     change_dir = feature / "changes" / change
@@ -514,7 +537,19 @@ def canonize(feature_dir, change, date, deltas_dir=None):
         writes.append((key, text))
     deferred = [key for key in held if key not in reconciled]
 
+    # A lineage change that empties another feature's bundle deletes it, so
+    # it waits until that bundle holds no other change.
     deltas = delta_files(change_dir, deltas_dir)
+    emptied = emptied_bundles(feature, deltas)
+    for q in emptied:
+        others = sorted(d.name for d in (feature_of(feature, q) / "changes").glob("*") if d.is_dir() and d.name != "archive")
+        if others:
+            print(
+                f"{q}: canonizing would delete this bundle, but it holds other changes: {', '.join(others)}; "
+                f"canonize them, move them to {feature.name}, or drop them first"
+            )
+            return 1
+
     for delta, q in deltas:
         fdir = feature_of(feature, q)
         fdir.mkdir(parents=True, exist_ok=True)
@@ -546,13 +581,8 @@ def canonize(feature_dir, change, date, deltas_dir=None):
 
     # A source bundle left with no spec units and no stories or scenarios is
     # deleted, not left as a stub.
-    for q in sorted({q for _, q in deltas if q and q != feature.name}):
-        fdir = feature_of(feature, q)
-        if not fdir.is_dir() or all_unit_ids(fdir):
-            continue
-        if any(f.is_file() for sub in ("stories", "scenarios") for f in (fdir / sub).glob("*")):
-            continue
-        shutil.rmtree(fdir)
+    for q in emptied:
+        shutil.rmtree(feature_of(feature, q))
         print(f"deleted {q}: no spec units remain")
     print(f"canonized {change} into {feature.name}; archived as {archive.relative_to(feature)}")
     return 0
