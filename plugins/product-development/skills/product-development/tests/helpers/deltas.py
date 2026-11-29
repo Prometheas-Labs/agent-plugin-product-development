@@ -593,6 +593,11 @@ def app_local_plan(change_dir, deltas_dir, repo, promoted):
     still read as the promotion PR's merge commit left it; otherwise another
     change has edited it, and the maintainer reconciles it.
 
+    A deferral puts back the recorded base, so that base must be the file as
+    it stood just before the promotion PR merged, at the merge commit's first
+    parent: absent for an added file. A base recorded before another change
+    revised the file would restore a stale version.
+
     Returns (actions, problems); an action is (path, text or None, note).
     """
     ratified = app_local(delta_files(change_dir))
@@ -611,11 +616,25 @@ def app_local_plan(change_dir, deltas_dir, repo, promoted):
             actions.append((path, None, "removed; the change added it"))
     if actions and not (repo and promoted):
         raise InputError("deferring app-local scenario files needs --repo and --promoted")
+    def show(rev, path):
+        out = subprocess.run(["git", "-C", str(repo), "show", f"{rev}:{path}"], capture_output=True, text=True)
+        return out.stdout if out.returncode == 0 else None
+
     for path, _, _ in actions:
         current = Path(repo) / path
-        merged = subprocess.run(["git", "-C", str(repo), "show", f"{promoted}:{path}"], capture_output=True, text=True)
-        if merged.returncode != 0 or not current.is_file() or normalize(current.read_text()) != normalize(merged.stdout):
+        merged = show(promoted, path)
+        if merged is None or not current.is_file() or normalize(current.read_text()) != normalize(merged):
             problems.append(f"{path}: changed since the promotion PR merged; the maintainer reconciles the deferral")
+            continue
+        if path in reconciled:
+            continue
+        before = show(f"{promoted}^1", path)
+        base = ratified[path].get("Base text")
+        if (before is None) != (base is None) or (base is not None and normalize(before) != normalize(base)):
+            problems.append(
+                f"{path}: the recorded base text differs from the file before the promotion PR merged; "
+                "the maintainer reconciles the deferral"
+            )
     return actions, problems
 
 

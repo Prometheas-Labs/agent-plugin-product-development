@@ -766,15 +766,27 @@ overview_rewrite() {
 
 # Builds a repository whose feature f has a shipped change c. Before c, the
 # app had one scenario file, quick-reply.feature; c revised it in place and
-# added drag-reschedule.feature. PROMOTED is the promotion PR's merge commit.
+# added drag-reschedule.feature. PROMOTED is the promotion PR's merge commit;
+# its first parent holds the files as they stood before promotion.
 # $1 lists the app-local entries the reconciled deltas keep: "all" or "none".
+# With $2 "stale", another change revised quick-reply.feature after c recorded
+# its base text and merged before c's promotion PR.
 stage_app_local() {
   WORK="$(mktemp -d)"
   FEATURE="$WORK/docs/product/features/f"
   APP="apps/web/docs/features/f/scenarios"
-  mkdir -p "$FEATURE/changes/c/deltas" "$WORK/$APP" "$WORK/reconciled"
+  mkdir -p "$FEATURE" "$WORK/$APP"
   printf '%s\n' '# F' '' '## Requirements' '' '### FR-01 One' '' 'One.' > "$FEATURE/a.md"
   BASE="$(printf '%s\n' 'Feature: Quick reply' '' '  Scenario: Reply from a notification' '    When I reply from a notification' '    Then the reply is sent')"
+  if [ "${2:-}" = stale ]; then
+    printf '%s\n' "$BASE" '' '  Scenario: Reply with a sticker' '    When I reply with a sticker' '    Then the sticker is sent' > "$WORK/$APP/quick-reply.feature"
+  else
+    printf '%s\n' "$BASE" > "$WORK/$APP/quick-reply.feature"
+  fi
+  git -C "$WORK" init -q
+  git -C "$WORK" add -A
+  git -C "$WORK" -c user.name=t -c user.email=t@example.invalid commit -qm "before promotion"
+  mkdir -p "$FEATURE/changes/c/deltas" "$WORK/reconciled"
   printf '%s\n' "$BASE" '' '  Scenario: Reply with an emoji' '    When I reply with an emoji' '    Then the emoji is sent' > "$WORK/$APP/quick-reply.feature"
   printf '%s\n' 'Feature: Drag to reschedule' '' '  Scenario: Drag an event' '    When I drag an event to another day' '    Then it moves to that day' > "$WORK/$APP/drag-reschedule.feature"
   local added
@@ -787,7 +799,6 @@ stage_app_local() {
   else
     printf '%s\n' "$added" > "$WORK/reconciled/a.delta.md"
   fi
-  git -C "$WORK" init -q
   git -C "$WORK" add -A
   git -C "$WORK" -c user.name=t -c user.email=t@example.invalid commit -qm promote
   PROMOTED="$(git -C "$WORK" rev-parse HEAD)"
@@ -828,6 +839,17 @@ stage_app_local() {
   rm -rf "$WORK"
 }
 
+@test "helper: a deferral whose base text predates the file before promotion is refused" {
+  stage_app_local none stale
+  local before
+  before="$(snapshot "$WORK/docs"; snapshot "$WORK/apps")"
+  run python3 "$DELTAS" canonize "$FEATURE" c --date 2026-12-01 --deltas "$WORK/reconciled" --repo "$WORK" --promoted "$PROMOTED"
+  [ "$status" -eq 1 ]
+  [ "$output" = "$APP/quick-reply.feature: the recorded base text differs from the file before the promotion PR merged; the maintainer reconciles the deferral" ]
+  [ "$(snapshot "$WORK/docs"; snapshot "$WORK/apps")" = "$before" ]
+  rm -rf "$WORK"
+}
+
 # Prints a delta that writes feature f's overview, linking the path in $1.
 overview_linking() {
   printf '%s\n' '# Delta: f-spec.md' '' '## DOCUMENT' '' 'Text:' '' '~~~markdown' '---' 'type: feature-spec-overview' \
@@ -858,6 +880,8 @@ overview_linking() {
   grep -q 'An entry for a file the change revises holds `Base text:` with the file as it stood before the change' <<< "$text"
   grep -q "the canonization PR restores it from the recorded base text, or deletes a file the change added" <<< "$text"
   grep -q "if another change has edited it since, canonization refuses and the maintainer reconciles the file" <<< "$text"
+  grep -q "At promotion, the recorded base text equals the file as it stood immediately before the promotion PR merged, at the merge commit's first parent" <<< "$text"
+  grep -q "canonization refuses a deferral whose recorded base text differs from the file at the merge commit's first parent" <<< "$text"
   req=$(joined "$SCRIPT_DIR/references/requirements.md")
   grep -q 'Every story and scenario file the change adds or revises in the feature bundle has a whole-file entry' <<< "$req"
   grep -q 'Every app-local scenario file the change adds or changes is listed by path under `## App-local scenario files`, with its base text when the file existed before the change' <<< "$req"

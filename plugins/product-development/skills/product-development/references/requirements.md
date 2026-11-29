@@ -113,7 +113,7 @@ A PRD is ready for User Stories when:
 Deltas are ready when:
 - Every requirement the PRD adds, revises or removes has a delta entry with the same ID
 - Every story and scenario file the change adds or revises in the feature bundle has a whole-file entry
-- Every app-local scenario file the change adds or changes is listed by path under `## App-local scenario files`, with its base text when the file existed before the change
+- Every app-local scenario file the change adds or changes is listed by path under `## App-local scenario files`, with its base text when the file existed before the change, matching the file as it will stand just before the promotion PR merges
 - Every modified or removed unit records base text copied from the current feature spec
 - Added and new text is in durable tense
 
