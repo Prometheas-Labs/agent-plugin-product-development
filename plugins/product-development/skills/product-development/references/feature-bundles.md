@@ -138,6 +138,8 @@ A split or merge is shaped and ratified like any other change. The change belong
 
 When a change's feature-qualified deltas target a feature that does not exist yet, its promotion PR initializes that bundle like a first version, as a split into a new feature does: a metadata-only feature overview, and a log with a Ratified entry naming the owning change, such as `Ratified: shared-calendars/split-calendar-links`. The change itself belongs to the source feature, and the source's own Ratified entry records the split. The promotion PR also adds a Feature split entry to the lineage log, linking the promotion PR, because the new bundle appears with it. The change's deltas for the new feature write its facet specs and complete its overview, as a first version's deltas do. Canonization refuses a feature-qualified delta whose receiving bundle has no overview or log. The skill's test fixture, `tests/fixtures/feature-split/`, runs a split like this one.
 
+Withdrawing a ratified split follows the no-stub rule. Dropping the owning change also deletes a receiving bundle its promotion PR created, when that bundle holds no other change and no shipped content (spec units, stories or scenarios). The Dropped change entry names the deleted bundle under Removed, with the last commit that had it. A receiving bundle that holds another change stays.
+
 ### Worked example: a merge
 
 The product has two features, `shared-calendars` and `calendar-links`. Calendar links turn out to be one more way to share a calendar, so the maintainer merges them. The change `absorb-calendar-links`, shaped in `shaping/shared-calendars--absorb-calendar-links/`, carries two deltas:

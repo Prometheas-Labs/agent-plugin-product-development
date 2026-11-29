@@ -555,6 +555,14 @@ SPLIT="$SCRIPT_DIR/tests/fixtures/feature-split"
   rm -rf "$WORK"
 }
 
+@test "dropping a split's owning change deletes the receiving bundle it created" {
+  local text tmpl="$SCRIPT_DIR/templates/documents/lineage-log.md.tmpl"
+  text=$(joined "$SCRIPT_DIR/references/feature-bundles.md")
+  grep -q "Dropping the owning change also deletes a receiving bundle its promotion PR created, when that bundle holds no other change and no shipped content" <<< "$text"
+  grep -q "The Dropped change entry names the deleted bundle under Removed" <<< "$text"
+  grep -q -- "- Removed: \`features/<new feature-id>/\`, the receiving bundle the change's promotion PR created, last present in commit <sha>" "$tmpl"
+}
+
 @test "a split's promotion PR initializes the receiving bundle and both logs record the split" {
   local text
   text=$(joined "$SCRIPT_DIR/references/feature-bundles.md")

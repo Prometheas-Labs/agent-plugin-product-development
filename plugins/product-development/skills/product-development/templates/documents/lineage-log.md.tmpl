@@ -22,6 +22,9 @@ Product-wide record of feature splits, merges and drops, dropped changes, and pr
 - Reason: <Why.>
 - State when dropped: <Shaping | In review | Ratified>
 - Removed: `<path>`, last present in commit <sha>
+- Removed: `features/<new feature-id>/`, the receiving bundle the change's promotion PR created, last present in commit <sha>
+
+<!-- The second Removed line is only for a split's owning change, when the bundle it created holds no other change and no shipped content. -->
 
 ## <YYYY-MM-DD> Promotion PR closed without merging: <feature-id>/<change>
 
