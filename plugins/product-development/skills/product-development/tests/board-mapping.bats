@@ -1,0 +1,169 @@
+#!/usr/bin/env bats
+
+# Tests for board mapping: the system-neutral model that maps change states
+# to a project board, and the GitHub Projects reference.
+
+SCRIPT_DIR="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
+MODEL="$SCRIPT_DIR/references/board-mapping.md"
+GITHUB="$SCRIPT_DIR/references/board-mapping-github-projects.md"
+STATES=(Idea Shaping "In review" Ratified Shipped Canonized Dropped)
+
+# Fails unless grep runs and finds no match. A bare `! grep` mid-test never
+# fails a bats test, and a missing file must not pass as "no match".
+refute_grep() {
+  local rc=0
+  grep "$@" >/dev/null || rc=$?
+  [ "$rc" -eq 1 ] || { echo "refute_grep $* exited $rc" >&2; return 1; }
+}
+
+# Prints a file with wrapped lines joined, so a sentence matches wherever
+# it breaks.
+joined() {
+  tr -s '\n ' '  ' < "$1"
+}
+
+# Prints the state rows of a change-states table: the state, where the change
+# sits and the signal, ignoring any later columns.
+state_rows() {
+  awk -F'|' '/^\| (Idea|Shaping|In review|Ratified|Shipped|Canonized|Dropped) \|/ {
+    print $2 "|" $3 "|" $4
+  }' "$1"
+}
+
+# --- The neutral model ---
+
+@test "SKILL.md links the board-mapping model and the GitHub Projects reference" {
+  local skill="$SCRIPT_DIR/SKILL.md"
+  grep -q '`references/board-mapping.md`' "$skill"
+  grep -q '`references/board-mapping-github-projects.md`' "$skill"
+  [ -f "$MODEL" ]
+  [ -f "$GITHUB" ]
+}
+
+@test "the model reuses the change-states table, word for word" {
+  local theirs ours
+  theirs=$(state_rows "$SCRIPT_DIR/references/changes-and-deltas.md")
+  ours=$(state_rows "$MODEL")
+  [ "$(wc -l <<< "$theirs")" -eq 7 ]
+  [ "$theirs" = "$ours" ] || { diff <(echo "$theirs") <(echo "$ours") >&2; return 1; }
+  grep -q '(changes-and-deltas.md#change-states)' "$MODEL"
+}
+
+@test "the model names the event that moves each state" {
+  local state
+  for state in "${STATES[@]}"; do
+    grep -qE "^\| .* \| $state( |\$)" <<< "$(sed -n '/^## Board moves/,/^## /p' "$MODEL")" \
+      || { echo "no board move into $state" >&2; return 1; }
+  done
+  grep -q "Read paths and log entries from the default branch" <<< "$(joined "$MODEL")"
+}
+
+@test "the model states the closed-PR rule" {
+  local text
+  text=$(joined "$MODEL")
+  grep -q "## Closed promotion PRs" "$MODEL"
+  grep -q "A promotion PR closed without merging returns the change to Shaping" <<< "$text"
+  grep -q "Promotion PR closed without merging" <<< "$text"
+  grep -q '`features/log.md`' <<< "$text"
+}
+
+@test "the model states that the repository wins and every board write needs approval" {
+  local text
+  text=$(joined "$MODEL")
+  grep -q "## The repository wins" "$MODEL"
+  grep -q "The repository is the authority: paths, the promotion PR's state, and the feature-log entry that records the ship signal" <<< "$text"
+  grep -q "When the board disagrees, the repository wins" <<< "$text"
+  grep -q "Every board write needs the maintainer's approval" <<< "$text"
+  grep -q "Never change the repository to match the board" <<< "$text"
+  grep -q "No sync bot or automation moves an item on its own" <<< "$text"
+}
+
+@test "the model keeps one item per change and never uses the promotion PR" {
+  local text
+  text=$(joined "$MODEL")
+  grep -q "## One item per change" "$MODEL"
+  grep -q "Each change has one board item, an issue or a draft item, never its promotion PR" <<< "$text"
+  grep -q 'A single-select field, "Spec state", holds the state' <<< "$text"
+  grep -q "A merged promotion PR means Ratified, not done" <<< "$text"
+  grep -q '`{feature}/{change}`' <<< "$text"
+  grep -qi "never a closing keyword" <<< "$text"
+}
+
+@test "the model states plainly that delivery states are out of scope" {
+  local text
+  text=$(joined "$MODEL")
+  grep -q "## Spec states only" "$MODEL"
+  grep -q "This mapping covers spec states. Delivery states" <<< "$text"
+  grep -q "are out of scope" <<< "$text"
+  grep -q "separate fields" <<< "$text"
+}
+
+@test "the model lists the GitHub Projects reference" {
+  grep -q '(board-mapping-github-projects.md)' "$MODEL"
+}
+
+# --- GitHub Projects ---
+
+@test "GitHub Projects setup creates the Spec state field with the seven states in order" {
+  grep -q '^## Setup' "$GITHUB"
+  grep -q 'gh project field-create' "$GITHUB"
+  grep -q -- '--data-type SINGLE_SELECT' "$GITHUB"
+  grep -q -- '--single-select-options "Idea,Shaping,In review,Ratified,Shipped,Canonized,Dropped"' "$GITHUB"
+  grep -q 'gh project item-add' "$GITHUB"
+  grep -q 'gh project item-create' "$GITHUB"
+  grep -q 'gh auth refresh -s project' "$GITHUB"
+}
+
+@test "GitHub Projects reference keeps built-in workflows off the Spec state field" {
+  local section
+  section=$(sed -n '/^## Built-in workflows/,/^## /p' "$GITHUB")
+  for workflow in "Item closed" "Pull request merged" "Auto-close issue" "Auto-add to project" "Auto-archive items"; do
+    grep -q "^| $workflow" <<< "$section" || { echo "workflow table misses $workflow" >&2; return 1; }
+  done
+  grep -q 'write only the \*\*Status\*\* field' <<< "$(tr -s '\n ' '  ' <<< "$section")"
+  grep -q 'Never hold spec states in \*\*Status\*\*' <<< "$(tr -s '\n ' '  ' <<< "$section")"
+}
+
+@test "GitHub Projects reference maps forge and repository events to states" {
+  local section
+  section=$(sed -n '/^## Event moves/,/^## /p' "$GITHUB")
+  for state in "${STATES[@]}"; do
+    grep -qE "\| $state \|\$" <<< "$section" || { echo "event table misses $state" >&2; return 1; }
+  done
+}
+
+@test "GitHub Projects reference corrects drift with gh only after approval" {
+  local section text
+  section=$(sed -n '/^## Correcting drift/,/^## /p' "$GITHUB")
+  text=$(tr -s '\n ' '  ' <<< "$section")
+  grep -q 'gh project item-list' <<< "$section"
+  # Corrections go through the set_spec_state helper, which wraps item-edit.
+  grep -q '^set_spec_state() {' "$GITHUB"
+  grep -q 'gh project item-edit --id' "$GITHUB"
+  grep -q 'set_spec_state "$(item_id ' <<< "$section"
+  grep -q 'gh pr list' <<< "$section"
+  grep -q 'closingIssuesReferences' <<< "$section"
+  grep -q "Run no \`gh project\` write until the maintainer approves" <<< "$text"
+}
+
+@test "GitHub Projects walkthrough covers each transition against an example board" {
+  local section
+  section=$(sed -n '/^## Walkthrough/,$p' "$GITHUB")
+  for step in "Idea" "Shaping" "In review" "Promotion PR closed without merging" \
+      "Ratified" "Shipped" "Canonized" "Dropped" "Drift"; do
+    grep -q "^### .*$step" <<< "$section" || { echo "walkthrough misses $step" >&2; return 1; }
+  done
+  grep -q 'shared-calendars/invite-expiry' <<< "$section"
+}
+
+# --- Wiring ---
+
+@test "the development guide runs the board-mapping suite" {
+  grep -q 'bats plugins/product-development/skills/product-development/tests/board-mapping.bats' \
+    "$REPO_ROOT/docs/development.md"
+}
+
+@test "board mapping names no Jira or Linear reference as delivered" {
+  refute_grep -qE 'board-mapping-(jira|linear)' "$MODEL" "$GITHUB" "$SCRIPT_DIR/SKILL.md"
+}

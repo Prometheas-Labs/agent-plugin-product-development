@@ -1,6 +1,6 @@
 ---
 name: product-development
-description: "Use when the user asks to create a feature, write a PRD or TRD, add user stories, write scenarios, create acceptance criteria, capture an idea, shape a change, run a spike, promote a change, plan implementation, run the pre-ship Release Check, execute a delivery-plan step (for example a rollout), record a ship signal, canonize a shipped change, initialize product docs, set up product documentation, create, approve, amend, or validate a Product Constitution, run the Constitution Grill, create or maintain Product Vision, run a Vision Grill, or work anywhere in the product development lifecycle from project setup through implementation planning."
+description: "Use when the user asks to create a feature, write a PRD or TRD, add user stories, write scenarios, create acceptance criteria, capture an idea, shape a change, run a spike, promote a change, plan implementation, run the pre-ship Release Check, execute a delivery-plan step (for example a rollout), record a ship signal, canonize a shipped change, map change states to a project board, initialize product docs, set up product documentation, create, approve, amend, or validate a Product Constitution, run the Constitution Grill, create or maintain Product Vision, run a Vision Grill, or work anywhere in the product development lifecycle from project setup through implementation planning."
 ---
 
 # Product Development Lifecycle
@@ -72,6 +72,8 @@ Each feature has a feature bundle, `docs/product/features/{feature}/`, inside th
 A change's state comes from its path plus two recorded signals: Idea, Shaping, In review (promotion PR open), Ratified (in `changes/{change}/`), Shipped (still in `changes/{change}/`, with a Shipped entry in the feature log), Canonized (in `changes/archive/`) or Dropped (deleted, with a lineage-log entry).
 
 Consult `references/feature-bundles.md` for the bundle layout, spec units, the OKF `status` mapping and both logs, and `references/changes-and-deltas.md` for the change and delta contract, the overlap and base checks, and worked examples.
+
+When the project tracks changes on a board, such as GitHub Projects, consult `references/board-mapping.md`: one item per change, a "Spec state" field, moves on repository events, and the repository wins over the board. Every board write needs the maintainer's approval.
 
 ## Workflows
 
@@ -370,6 +372,8 @@ Detailed guidance for each workflow lives in reference files to keep context tar
 - **`references/idea-discovery-and-spikes.md`** — Idea discovery before a design or plan, spikes, and the decision ledger
 - **`references/feature-bundles.md`** — Feature bundle layout, feature spec and spec units, OKF `status` mapping, feature log and lineage log
 - **`references/changes-and-deltas.md`** — The change and delta contract, change states, overlap and base checks, worked examples
+- **`references/board-mapping.md`** — Mapping change states to a project board: where each state comes from, the closed-PR and repository-wins rules, one item per change, spec states only
+- **`references/board-mapping-github-projects.md`** — GitHub Projects setup, built-in workflows to keep off Spec state, event moves, drift correction with `gh`, walkthrough
 - **`references/requirements.md`** — PRD and TRD structure, conventions, constitution and vision checks
 - **`references/open-questions.md`** — Open questions: blocking levels and their check points, resolution methods, IDs and anchors, deferral, homes and the generated index
 - **`references/user-stories.md`** — Story format, acceptance criteria, sizing

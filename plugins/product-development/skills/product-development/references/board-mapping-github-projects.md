@@ -1,0 +1,255 @@
+# Board Mapping: GitHub Projects
+
+Load this reference with [board-mapping.md](board-mapping.md) when the project's board is a GitHub project. The model, the closed-PR rule and the repository-wins rule are in that file; this one says how to apply them with GitHub Projects and the `gh` CLI. Terms follow the skill's glossary, [CONTEXT.md](../CONTEXT.md).
+
+Every `gh project` command below that writes to the board runs only after the maintainer approves that write. Read-only commands (`view`, `field-list`, `item-list`, `gh pr list`) need no approval.
+
+## Setup
+
+`gh` needs the `project` scope. Check with `gh auth status`; if the scope is missing, tell the maintainer that the next command opens a browser authorization for GitHub Projects access, then run:
+
+```sh
+gh auth refresh -s project
+```
+
+Name the project and its owner once per session. `OWNER` is the organization or user that owns the project; use `@me` for a project you own.
+
+```sh
+OWNER=<org-or-user>
+PROJECT=<project-number>
+```
+
+For a new board, create the project and link it to the repository. For an existing board, skip to the field.
+
+```sh
+gh project create --owner "$OWNER" --title "<Product> changes"
+gh project link "$PROJECT" --owner "$OWNER" --repo <owner>/<repo>
+```
+
+Add the "Spec state" field, a single-select field whose options are the seven change states in order:
+
+```sh
+gh project field-create "$PROJECT" --owner "$OWNER" --name "Spec state" \
+  --data-type SINGLE_SELECT \
+  --single-select-options "Idea,Shaping,In review,Ratified,Shipped,Canonized,Dropped"
+```
+
+Add one item per change, titled with the change's identity. Track the change with an issue, or with a draft item when it has no issue:
+
+```sh
+# An issue that tracks the change
+gh project item-add "$PROJECT" --owner "$OWNER" --url https://github.com/<owner>/<repo>/issues/<n>
+
+# A draft item
+gh project item-create "$PROJECT" --owner "$OWNER" \
+  --title "shared-calendars/invite-expiry" --body "Change: docs/product/shaping/shared-calendars--invite-expiry/"
+```
+
+Never add a promotion PR to the board.
+
+These helpers look up the IDs that `gh project item-edit` takes. They work for issues and draft items, on any `gh` release that has `gh project`:
+
+```sh
+PROJECT_ID=$(gh project view "$PROJECT" --owner "$OWNER" --format json --jq .id)
+FIELD_ID=$(gh project field-list "$PROJECT" --owner "$OWNER" --format json \
+  --jq '.fields[] | select(.name == "Spec state") | .id')
+
+# item_id <feature>/<change>: the item whose title starts with that identity
+item_id() {
+  gh project item-list "$PROJECT" --owner "$OWNER" --limit 1000 --format json \
+    --jq ".items[] | select(.content.title | test(\"^$1( |\$)\")) | .id"
+}
+
+# set_spec_state <item-id> <state>
+set_spec_state() {
+  local option
+  option=$(gh project field-list "$PROJECT" --owner "$OWNER" --format json \
+    --jq ".fields[] | select(.name == \"Spec state\") | .options[] | select(.name == \"$2\") | .id")
+  gh project item-edit --id "$1" --project-id "$PROJECT_ID" \
+    --field-id "$FIELD_ID" --single-select-option-id "$option"
+}
+```
+
+`item_id` must print exactly one ID. None means the change has no item; more than one means it has duplicates. Report either as drift.
+
+## Built-in workflows
+
+GitHub Projects' built-in workflows write only the **Status** field. Spec state is a separate field, so no built-in workflow can move it. Never hold spec states in **Status**, and never rename **Status** to "Spec state": the workflows below would then write spec states on events that don't define them, such as marking a change done when its promotion PR merges.
+
+The workflows that matter, and what to do with each:
+
+| Workflow | On a new project | What to do |
+|----------|------------------|-----------|
+| Item closed | On | Leave it to the implementation workflow; it sets **Status**, not Spec state. Keep the change's issue open until the change is Canonized or Dropped, so it never fires at ratification. |
+| Pull request merged | On | Harmless while no promotion PR is on the board. It is the reason a merged promotion PR must never be the change's item. |
+| Auto-close issue | Check its setting | It closes an issue when its item's **Status** changes. Turn it off, or keep **Status** from reaching its trigger value on a change's issue before Canonized or Dropped. |
+| Auto-add to project | Off | Leave it off: adding an item is a board write that needs approval. If the team relies on it for delivery work, filter it to issues (`is:issue`) so it never adds a pull request, and by label so it never adds a change's issue; the agent adds change items itself, after approval. |
+| Auto-archive items | Off | Leave it off: archiving an item is a board write that needs approval. |
+
+The other built-in workflows (item added, item reopened, code changes requested, code review approved) also write only **Status**, and issue status sync ties **Status** to issue statuses. They belong to the implementation workflow. GitHub Actions or other automation must not write Spec state either.
+
+## Event moves
+
+Each move follows [Board moves](board-mapping.md#board-moves). The evidence is what the agent checks before proposing the move:
+
+| Event | Evidence | Spec state |
+|-------|----------|-----------|
+| The maintainer asks to track an idea | The idea in `docs/product/ideas/` on the default branch | Idea |
+| The idea moves to shaping | `docs/product/shaping/{feature}--{change}/` on the default branch | Shaping |
+| The promotion PR opens or reopens | `gh pr view <n> --json state` says `OPEN` | In review |
+| The promotion PR closes without merging | `gh pr view <n> --json state` says `CLOSED`; the change is still in `shaping/` | Shaping |
+| The promotion PR merges | `gh pr view <n> --json state` says `MERGED`; the change is in `features/{feature}/changes/{change}/` | Ratified |
+| The Shipped entry lands | A `Shipped: {change}` entry in `features/{feature}/log.md` on the default branch | Shipped |
+| The canonization PR merges | The change is in `features/{feature}/changes/archive/YYYY-MM-DD-{change}/` | Canonized |
+| The drop lands | The change's directory is gone, and `features/log.md` has its `Dropped change` entry | Dropped |
+
+Then propose the write, and on approval run, for example:
+
+```sh
+set_spec_state "$(item_id shared-calendars/invite-expiry)" "Ratified"
+```
+
+## Correcting drift
+
+Run a drift check when the maintainer asks, before a planning or review session, or whenever an item's Spec state looks wrong.
+
+1. List the board:
+
+   ```sh
+   gh project item-list "$PROJECT" --owner "$OWNER" --limit 1000 --format json \
+     --jq '.items[] | [.content.type, .content.title, (."spec state" // "none")] | @tsv'
+   ```
+
+2. Derive each change's state from the repository: paths under `docs/product/ideas/`, `shaping/` and each feature's `changes/` and `changes/archive/`, the Shipped entries in each feature log, and the lineage log. Find the open promotion PRs, those that add files under a feature's `changes/` and remove a `shaping/` directory, and check that none closes an issue:
+
+   ```sh
+   gh pr list --state open --limit 200 --json number,title,files,closingIssuesReferences \
+     --jq '.[] | select(any(.files[].path; startswith("docs/product/shaping/"))
+                    and any(.files[].path; test("^docs/product/features/[^/]+/changes/")))
+               | [.number, .title, ([.closingIssuesReferences[].number] | join(","))] | @tsv'
+   ```
+
+   A promotion PR with a closing reference would close the change's issue at ratification; ask the maintainer to change it to a plain reference.
+
+3. Compare. Drift is any of: an item whose Spec state differs from the repository's state; a change with no item; an item that matches no change; a change with two items; a pull request on the board as a change's item.
+
+4. Report each drift as a table (item, board value, repository value, evidence) and propose one write per row. Run no `gh project` write until the maintainer approves. Then apply the approved rows only:
+
+   ```sh
+   set_spec_state "$(item_id shared-calendars/decline-with-note)" "Ratified"
+   ```
+
+   To take a pull request off the board, after approval:
+
+   ```sh
+   gh project item-delete "$PROJECT" --owner "$OWNER" --id <item-id>
+   ```
+
+5. List the board again and confirm each corrected item now matches the repository.
+
+## Walkthrough
+
+The example product is a shared calendar. Its board, project 7 owned by `example-org`, holds one item per change. The walkthrough follows the change `shared-calendars/invite-expiry`, tracked by issue #210 (invitation expiry), from idea to canonization, then a dropped change and a drift check. Before it starts, the board reads:
+
+| Item | Content | Spec state |
+|------|---------|-----------|
+| `shared-calendars/decline-with-note` | Issue #198 (decline with a note) | Ratified |
+| `shared-calendars/recurring-invitations` | Issue #201 (recurring invitations) | Ratified |
+
+Each step names the evidence, the move the agent proposes, and the command it runs once the maintainer approves.
+
+### Idea
+
+The maintainer records `docs/product/ideas/invite-expiry.md` and asks to track it. The agent opens issue #210 titled `invite-expiry` with the maintainer's approval, then proposes adding it to the board at Idea:
+
+```sh
+gh project item-add 7 --owner example-org --url https://github.com/example-org/calendar/issues/210
+set_spec_state "$(item_id invite-expiry)" "Idea"
+```
+
+### Shaping
+
+The maintainer moves the idea to `docs/product/shaping/shared-calendars--invite-expiry/`, and that commit lands on the default branch. The item becomes a change: the agent proposes retitling issue #210 to `shared-calendars/invite-expiry` and moving it to Shaping.
+
+```sh
+gh issue edit 210 --title "shared-calendars/invite-expiry"
+set_spec_state "$(item_id shared-calendars/invite-expiry)" "Shaping"
+```
+
+### In review
+
+The promotion PR #214 (promote invite-expiry) opens. Its body says `Refs #210`, with no closing keyword. `gh pr view 214 --json state` says `OPEN`. The agent proposes In review.
+
+### Promotion PR closed without merging
+
+The maintainer closes #214 without merging: the expiry window needs more work. The change is still in `shaping/`, so the agent proposes Shaping. The next commit to the default branch that touches `docs/product/` adds to `features/log.md`:
+
+```markdown
+## 2026-11-03 Promotion PR closed without merging: shared-calendars/invite-expiry
+
+- Reason: The expiry window was undecided; organizers asked for a per-calendar setting.
+- PR: #214
+- Outcome: Returned to shaping
+```
+
+### In review again
+
+The reworked change opens as promotion PR #219 (promote invite-expiry, per-calendar window), again with `Refs #210`. The agent proposes In review.
+
+### Ratified
+
+#219 merges, and the change is in `features/shared-calendars/changes/invite-expiry/`. The agent proposes Ratified. The pull request merged workflow fires but touches only **Status**, and issue #210 stays open because #219 does not close it.
+
+### Shipped
+
+The project's ship signal is a release reaching all users. Release 2.4.0 does, with the implementation from PR #231 (build invitation expiry). Nothing moves yet: the repository still says Ratified. PR #236 (record invite-expiry shipped) adds the Shipped entry to `features/shared-calendars/log.md`:
+
+```markdown
+## 2026-11-24 Shipped: invite-expiry
+
+- Change: invite-expiry
+- Ship signal: Release 2.4.0 reached all users.
+- Evidence: https://github.com/example-org/calendar/releases/tag/v2.4.0
+```
+
+Once #236 merges, the agent proposes Shipped. Canonization is now due.
+
+### Canonized
+
+The canonization PR #240 (canonize invite-expiry) merges. The change is in `features/shared-calendars/changes/archive/2026-12-01-invite-expiry/`, and the feature log has its Canonized entry. The agent proposes Canonized, and closing issue #210, now that the change is done:
+
+```sh
+set_spec_state "$(item_id shared-calendars/invite-expiry)" "Canonized"
+gh issue close 210 --reason completed
+```
+
+### Dropped
+
+The maintainer withdraws `shared-calendars/recurring-invitations` while it is Ratified. PR #244 (drop recurring-invitations) deletes `features/shared-calendars/changes/recurring-invitations/` and adds its `Dropped change` entry to `features/log.md`. Once #244 merges, the agent proposes Dropped and closing issue #201 as not planned:
+
+```sh
+set_spec_state "$(item_id shared-calendars/recurring-invitations)" "Dropped"
+gh issue close 201 --reason "not planned"
+```
+
+### Drift
+
+A teammate drags `shared-calendars/decline-with-note` to Shipped after its implementation PR merges. The drift check finds no Shipped entry for `decline-with-note` in the feature log, so the repository says Ratified. The agent reports:
+
+| Item | Board | Repository | Evidence |
+|------|-------|------------|----------|
+| `shared-calendars/decline-with-note` | Shipped | Ratified | `features/shared-calendars/changes/decline-with-note/`; no `Shipped: decline-with-note` entry in `features/shared-calendars/log.md` |
+
+It proposes setting the item back to Ratified, and asks whether the project's ship signal has fired. If it has, recording the Shipped entry is repository work, through the Ship Signal and Canonization workflow; the item moves to Shipped once that entry lands. The maintainer approves the correction:
+
+```sh
+set_spec_state "$(item_id shared-calendars/decline-with-note)" "Ratified"
+```
+
+The board now reads:
+
+| Item | Content | Spec state |
+|------|---------|-----------|
+| `shared-calendars/decline-with-note` | Issue #198 (decline with a note) | Ratified |
+| `shared-calendars/recurring-invitations` | Issue #201 (recurring invitations) | Dropped |
+| `shared-calendars/invite-expiry` | Issue #210 (invitation expiry) | Canonized |
