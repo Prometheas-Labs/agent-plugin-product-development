@@ -107,12 +107,12 @@ Write an entry for each of these events:
 
 | Event | Written by | Records |
 |-------|-----------|---------|
-| Ratified | The promotion PR | The change, why it is being made, and a link to the promotion PR and its merge commit |
+| Ratified | The promotion PR | The change, why it is being made, and a link to the promotion PR |
 | Shipped | The commit or PR that records the ship signal | The ship signal and a link to its evidence, such as a release, a merged implementation PR or a flag reaching everyone |
 | Canonized | The canonization PR | A link to the archived change, what was applied, what changed in meaning with the maintainer's approval, what was deferred and where it went, any rebased delta |
 | Decision | Whoever records it | A decision about the feature that no change record holds, such as a spike finding |
 
-Link each entry to something that outlives canonization. `changes/{change}/` is deleted when the change is archived, so a Ratified entry links the promotion PR and its merge commit, a Shipped entry links its evidence, and the Canonized entry links the archive path.
+Link each entry to something that outlives canonization. `changes/{change}/` is deleted when the change is archived, so a Ratified entry links the promotion PR, a Shipped entry links its evidence, and the Canonized entry links the archive path. A Ratified entry links the promotion PR only: the PR writes the entry, so it can't hold its own merge commit. Resolve the merge commit from the PR when you need it.
 
 A Shipped entry is how a reader tells a Shipped change from a Ratified one: both sit in `changes/{change}/` (ADR 0001). A decision that is hard to reverse, surprising and the result of a real trade-off also gets an ADR; the log entry links it.
 

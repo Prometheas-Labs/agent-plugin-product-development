@@ -106,12 +106,16 @@ joined() {
   refute_grep -qE '\]\(changes/[^/)]+/\)' "$tmpl" "$SCRIPT_DIR/references/feature-bundles.md" \
     "$FIXTURE"/*/shared-calendars/log.md
   entry=$(sed -n '/^## <YYYY-MM-DD> Ratified/,/^## /p' "$tmpl")
-  grep -q 'Promotion PR: #<n>, merge commit <sha>' <<< "$entry"
+  grep -q '^- Links: Promotion PR #<n>$' <<< "$entry"
+  # The promotion PR writes the Ratified entry, so it can't hold its own merge commit.
+  refute_grep -q 'merge commit' "$tmpl" "$SCRIPT_DIR/docs/METHODOLOGY.md"
+  refute_grep -rq 'Promotion PR.*merge commit' "$SCRIPT_DIR/tests/fixtures"
+  grep -q "A Ratified entry links the promotion PR only" <<< "$(joined "$SCRIPT_DIR/references/feature-bundles.md")"
   entry=$(sed -n '/^## <YYYY-MM-DD> Shipped/,/^## /p' "$tmpl")
   grep -q '^- Evidence: ' <<< "$entry"
   entry=$(sed -n '/^## <YYYY-MM-DD> Canonized/,$p' "$tmpl")
   grep -q '](changes/archive/<YYYY-MM-DD>-<change>/)' <<< "$entry"
-  grep -qE '^\| Ratified \| .*merge commit' "$SCRIPT_DIR/references/feature-bundles.md"
+  grep -qE '^\| Ratified \| .*a link to the promotion PR \|$' "$SCRIPT_DIR/references/feature-bundles.md"
 }
 
 @test "lineage log records splits, merges, drops, dropped changes and closed promotion PRs without stubs" {

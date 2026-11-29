@@ -6,7 +6,7 @@ Dated history of the shared-calendars feature and the reasons behind each change
 
 - Change: event-invitations
 - Reason: Groups planning events together had no shared place to invite people and track responses.
-- Links: Promotion PR: #87, merge commit 0a9f4c2
+- Links: Promotion PR #87
 
 ## 2026-09-08 Shipped: event-invitations
 

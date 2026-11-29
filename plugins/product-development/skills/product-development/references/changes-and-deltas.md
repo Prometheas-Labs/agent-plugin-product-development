@@ -180,7 +180,7 @@ The overlap check reads the pair as the change's own move. It reports the unit o
 
 ### App-local scenario files
 
-Surface-specific scenarios stay with their app, under `apps/{surface}/docs/features/{feature}/scenarios/`, and are written before promotion. The change lists each app-local scenario file it adds or changes in a `## App-local scenario files` section of the relevant delta, one path per line. The promotion PR edits those files in place, so canonization does not move them. Read an app-local scenario as it stood at the promotion PR's merge commit (`git show <merge-sha>:<path>`), because a later change may already be editing the working copy. The overlap check compares these paths too.
+Surface-specific scenarios stay with their app, under `apps/{surface}/docs/features/{feature}/scenarios/`, and are written before promotion. The change lists each app-local scenario file it adds or changes in a `## App-local scenario files` section of the relevant delta, one path per line. The promotion PR edits those files in place, so canonization does not move them. Read an app-local scenario as it stood at the promotion PR's merge commit, resolved from the PR (`git show <merge-sha>:<path>`), because a later change may already be editing the working copy. The overlap check compares these paths too.
 
 ## A change's stories and scenarios
 
