@@ -117,6 +117,7 @@ The specification is tied to automated tests. When behavior changes, the specifi
 The feature log replaces the changelog tables PRDs and TRDs used to end with. Each feature's `log.md` holds dated entries, oldest first, for each change's ratification, ship signal and canonization, and for decisions no change record holds.
 
 - Record the date, the change, the reason and links
+- Link records that outlive canonization: the promotion PR and its merge commit for Ratified, the ship evidence for Shipped, the archive path for Canonized. `changes/{change}/` is deleted when the change is archived
 - The reason matters more than the description: git diff shows *what* changed, but not *why*
 - Change events ("replaces X", "added Y") go here, never in spec prose
 - Consequential decisions also get an ADR, linked from the entry

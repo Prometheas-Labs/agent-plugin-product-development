@@ -8,19 +8,25 @@ Dated history of the shared-calendars feature and the reasons behind each change
 
 ## 2026-11-02 Ratified: invite-expiry
 
-- Change: [invite-expiry](changes/invite-expiry/)
+- Change: invite-expiry
 - Reason: Invitees left invitations unanswered for weeks, so organizers could not plan.
+- Links: Promotion PR: #101, merge commit 3c41d0e
 
 ## 2026-11-09 Ratified: decline-with-note
 
-- Change: [decline-with-note](changes/decline-with-note/)
+- Change: decline-with-note
 - Reason: Organizers asked why people declined; a note saves a follow-up message.
 - Overlap: FR-03 is also modified by invite-expiry. The maintainer ordered invite-expiry first. FR-12 was renumbered to FR-13.
+- Links: Promotion PR: #104, merge commit 8e2b7f5
 
 ## 2026-11-24 Shipped: invite-expiry
 
+- Change: invite-expiry
 - Ship signal: release 3.4 reached all users.
+- Evidence: [release 3.4](https://example.com/releases/3.4)
 
 ## 2026-11-28 Shipped: decline-with-note
 
+- Change: decline-with-note
 - Ship signal: release 3.5 reached all users.
+- Evidence: [release 3.5](https://example.com/releases/3.5)

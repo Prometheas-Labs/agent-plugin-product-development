@@ -99,6 +99,20 @@ joined() {
   done
 }
 
+@test "feature-log links outlive canonization: promotion PR, ship evidence, archive" {
+  local tmpl="$SCRIPT_DIR/templates/documents/feature-log.md.tmpl" entry
+  # changes/<change>/ is gone once the change is canonized, so no entry links it.
+  refute_grep -qE '\]\(changes/[^/)]+/\)' "$tmpl" "$SCRIPT_DIR/references/feature-bundles.md" \
+    "$FIXTURE"/*/shared-calendars/log.md
+  entry=$(sed -n '/^## <YYYY-MM-DD> Ratified/,/^## /p' "$tmpl")
+  grep -q 'Promotion PR: #<n>, merge commit <sha>' <<< "$entry"
+  entry=$(sed -n '/^## <YYYY-MM-DD> Shipped/,/^## /p' "$tmpl")
+  grep -q '^- Evidence: ' <<< "$entry"
+  entry=$(sed -n '/^## <YYYY-MM-DD> Canonized/,$p' "$tmpl")
+  grep -q '](changes/archive/<YYYY-MM-DD>-<change>/)' <<< "$entry"
+  grep -qE '^\| Ratified \| .*merge commit' "$SCRIPT_DIR/references/feature-bundles.md"
+}
+
 @test "lineage log records splits, merges, drops, dropped changes and closed promotion PRs without stubs" {
   local ref="$SCRIPT_DIR/references/feature-bundles.md"
   grep -q '`docs/product/features/log.md` is the lineage log' "$ref"
