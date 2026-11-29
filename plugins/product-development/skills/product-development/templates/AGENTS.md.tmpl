@@ -14,7 +14,8 @@ The maintainer moves an idea to `shaping/` when they start shaping it. A PRD is 
 
 ## Key rules
 
-- **PRDs, TRDs, user stories, and platform-level scenarios** are drafted under `docs/product/shaping/{feature}/` and live under `docs/product/features/{feature}/` once ratified.
+- **Every PRD and TRD describes a change**, including a feature's first version. A change's PRD, TRD, deltas, user stories and platform-level scenarios are drafted under `docs/product/shaping/{feature}--{change}/` and live under `docs/product/features/{feature}/changes/{change}/` once ratified.
+- **The feature spec** (`docs/product/features/{feature}/{feature}-spec.md` plus its facet specs) and the stories and scenarios at the feature root describe shipped behavior only, in durable tense. Only canonization of a shipped change changes their meaning.
 - **Surface-specific scenarios** (those whose Given/When/Then language references a specific interaction model) belong under `apps/{surface}/docs/features/{feature}/scenarios/`.
 - **Step definitions** (test automation) always belong under each app's test directory, never in `docs/`.
 - Before creating the first feature PRD, confirm `docs/product/constitution.md` exists, is approved, and has version metadata.
@@ -32,14 +33,16 @@ The maintainer moves an idea to `shaping/` when they start shaping it. A PRD is 
 ## When adding a new feature
 
 1. Run idea discovery: a subagent reads `docs/product/ideas/` and reports ideas that bear on the work.
-2. Save the approved design as the shaping document in `docs/product/shaping/{feature}/`.
-3. Confirm the Foundation Gate has passed before Requirements.
-4. Draft `PRD.md`, then `TRD.md`, in `docs/product/shaping/{feature}/`.
-5. Add user stories under `docs/product/shaping/{feature}/stories/` and platform-level scenarios under `docs/product/shaping/{feature}/scenarios/`.
-6. Write surface-specific scenarios under `apps/{surface}/docs/features/{feature}/scenarios/` before promotion.
-7. Open a promotion PR that moves the approved change into `docs/product/features/{feature}/` and lists each app-local scenario file it adds or changes. Its merge ratifies the change. If the destination already holds a document with the same name, stop and ask instead of overwriting.
-8. Step definitions are created during implementation under the relevant app.
+2. Classify the work: a new feature, an incremental amendment, an evolution or migration of an existing feature, or a fundamental change. Work on an existing feature is a change to that feature, never a competing feature directory.
+3. Save the approved design as the shaping document in `docs/product/shaping/{feature}--{change}/`.
+4. Confirm the Foundation Gate has passed before Requirements.
+5. Draft `PRD.md`, then `TRD.md`, then the deltas under `deltas/`, in `docs/product/shaping/{feature}--{change}/`.
+6. Add user stories under `docs/product/shaping/{feature}--{change}/stories/` and platform-level scenarios under `docs/product/shaping/{feature}--{change}/scenarios/`.
+7. Write surface-specific scenarios under `apps/{surface}/docs/features/{feature}/scenarios/` before promotion.
+8. Run the overlap check, then open a promotion PR that moves the approved change into `docs/product/features/{feature}/changes/{change}/` and lists each app-local scenario file it adds or changes. Run the overlap check again just before it merges. Its merge ratifies the change. If the destination already exists, stop and ask instead of overwriting.
+9. Step definitions are created during implementation under the relevant app.
+10. When the project's ship signal fires, record it in the feature log, then canonize the change: run the base check, apply its deltas to the feature spec, move the story and scenario files its reconciled deltas list to the feature root and archive it under `changes/archive/`.
 
 ## Specification evolution
 
-Once ratified, PRDs and TRDs are living documents with a changelog section (date, change, rationale). A change to requirements, stories or scenarios is drafted in `docs/product/shaping/{feature}/` and ratified by a promotion PR, like a new feature. Only edits that don't change meaning (typos, links, clarifications) go directly into ratified documents. For evolution strategies per artifact type, consult the product-development methodology documentation (installed at `.agents/local-skills/product-development/docs/METHODOLOGY.md` or `.agents/skills/product-development/docs/METHODOLOGY.md`).
+A change to requirements, stories or scenarios is drafted in `docs/product/shaping/{feature}--{change}/` and ratified by a promotion PR, like a new feature. Only edits that don't change meaning (typos, links, clarifications) go directly into ratified documents. PRDs and TRDs have no changelog: each feature's `log.md` records its history and reasons, and `features/log.md` records feature splits, merges and drops, dropped changes, and promotion PRs closed without merging. For evolution strategies per artifact type, consult the product-development methodology documentation (installed at `.agents/local-skills/product-development/docs/METHODOLOGY.md` or `.agents/skills/product-development/docs/METHODOLOGY.md`).

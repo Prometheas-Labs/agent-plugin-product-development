@@ -1,0 +1,21 @@
+---
+type: feature-spec-facet
+title: Invitations
+description: How an organizer invites people to an event and how invitees respond.
+status: stable
+tags: [workflow]
+---
+
+# Invitations
+
+An organizer invites people to an event on a shared calendar. Each invitee responds, and the organizer sees the responses.
+
+## Requirements
+
+### FR-01 Invitation responses
+
+An invitee can accept or decline an invitation. An accepted invitation adds the event to the invitee's calendar.
+
+### FR-02 Invitation delivery
+
+An invitation is delivered to the invitee by email and in the app.

@@ -69,7 +69,7 @@ The current-state documents of a feature bundle, describing the feature's shippe
 _Avoid_: Living spec, PRD
 
 **Feature overview**:
-The document that opens a feature spec, summarizes the feature and links to its facet specs.
+The document that opens a feature spec, summarizes the feature and links to its facet specs. Until the feature's first change is canonized, it is metadata-only: front matter, title and History, with no behavior claims, even after that change has shipped.
 _Avoid_: Entry document, main spec
 
 **Facet spec**:
