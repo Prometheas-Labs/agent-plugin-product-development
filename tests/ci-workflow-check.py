@@ -371,9 +371,47 @@ def check_matrix(workflow, args):
     return problems
 
 
+PINNED_ACTION = re.compile(r"[\w.-]+/[\w./-]+@[0-9a-f]{40}")
+
+
+def action_references(node):
+    """Yields every value of a `uses` key anywhere in the parsed workflow."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key == "uses":
+                yield value
+            else:
+                yield from action_references(value)
+    elif isinstance(node, list):
+        for item in node:
+            yield from action_references(item)
+
+
+def check_pins(workflow, args):
+    """Checks that each action is pinned to a full commit SHA with the
+    release tag in a trailing `# v<version>` comment on the same line.
+
+    References come from the parsed workflow, so flow-style steps and
+    quoted keys count. Comments are not part of the YAML data, so the
+    version comment is matched in the raw text.
+    """
+    text = pathlib.Path(args.workflow).read_text(encoding="utf-8")
+    references = list(action_references(workflow))
+    if not references:
+        return ["no action references (uses) found"]
+    problems = []
+    for reference in references:
+        if not isinstance(reference, str) or not PINNED_ACTION.fullmatch(reference):
+            problems.append("not pinned to a full commit SHA: %s" % reference)
+        elif not re.search(re.escape(reference) + r"(?![\w.-])[^#\n]*#\s*v\d", text):
+            problems.append("no '# v<version>' comment after %s" % reference)
+    return problems
+
+
 CHECKS = {
     "concurrency": check_concurrency,
     "matrix": check_matrix,
+    "pins": check_pins,
     "suites": check_suites,
     "triggers": check_triggers,
 }

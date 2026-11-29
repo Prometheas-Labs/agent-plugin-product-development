@@ -236,13 +236,37 @@ nix develop -c bats tests/missing.bats")"
 }
 
 @test "third-party actions are pinned to full commit SHAs with a version comment" {
-  run grep -nE '^[[:space:]]*-?[[:space:]]*uses:' "$WORKFLOW"
-  [ "$status" -eq 0 ] || { echo "no uses: lines found" >&2; return 1; }
-  local unpinned
-  unpinned="$(printf '%s\n' "$output" | grep -vE 'uses: [^@[:space:]]+@[0-9a-f]{40} # v[0-9][^[:space:]]*$' || true)"
-  [ -z "$unpinned" ] || {
-    echo "actions not pinned to a SHA with a # vX comment:" >&2
-    echo "$unpinned" >&2
-    return 1
-  }
+  assert_check_passes pins
+}
+
+@test "pins check rejects a tag-pinned action in a flow-style step" {
+  local workflow
+  workflow="$(broken_copy "$WORKFLOW" tests.yml "      - name: Run suite
+" "      - {uses: actions/setup-python@v5}
+      - name: Run suite
+")"
+  assert_check_rejects "not pinned to a full commit SHA: actions/setup-python@v5" pins "$workflow"
+}
+
+@test "pins check rejects a tag-pinned action under a quoted uses key" {
+  local workflow
+  workflow="$(broken_copy "$WORKFLOW" tests.yml "      - name: Run suite
+" "      - \"uses\": actions/setup-python@v5
+      - name: Run suite
+")"
+  assert_check_rejects "not pinned to a full commit SHA: actions/setup-python@v5" pins "$workflow"
+}
+
+@test "pins check rejects a SHA pin without a version comment" {
+  local workflow
+  workflow="$(broken_copy "$WORKFLOW" tests.yml " # v7.0.1" "")"
+  assert_check_rejects "no '# v<version>' comment" pins "$workflow"
+}
+
+@test "pins check rejects a short SHA" {
+  local workflow
+  workflow="$(broken_copy "$WORKFLOW" tests.yml \
+    "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1" \
+    "actions/checkout@3d3c42e")"
+  assert_check_rejects "not pinned to a full commit SHA: actions/checkout@3d3c42e" pins "$workflow"
 }
