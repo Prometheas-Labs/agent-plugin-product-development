@@ -146,7 +146,9 @@ so CI uses the flake's pinned tool versions and a failing job names its suite.
 `git diff --check` runs locally only.
 
 When you add a suite, add it to both the list above and the `suite` matrix in
-the workflow. `tests/ci-workflow.bats` fails when the two differ.
+the workflow. `tests/ci-workflow.bats` fails when the two differ, and when the
+block holds a command other than `nix develop -c bats <path>` or
+`git diff --check`. Its checks live in `tests/ci-workflow-check.py`.
 
 Third-party actions in the workflow are pinned to full commit SHAs, with the
 release tag in a trailing comment. To update one, look up the new release's
@@ -163,6 +165,7 @@ agent-plugins/
 ├── .github/workflows/tests.yml
 ├── docs/
 ├── tests/
+│   ├── ci-workflow-check.py
 │   ├── ci-workflow.bats
 │   └── marketplace-package.bats
 └── plugins/

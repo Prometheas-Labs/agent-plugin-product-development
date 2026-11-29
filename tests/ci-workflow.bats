@@ -3,6 +3,7 @@
 REPO_ROOT="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)"
 WORKFLOW="$REPO_ROOT/.github/workflows/tests.yml"
 DEV_DOC="$REPO_ROOT/docs/development.md"
+CHECK="$REPO_ROOT/tests/ci-workflow-check.py"
 
 # Runs a Python snippet against the parsed workflow, bound to `workflow`.
 # PyYAML reads the bare `on` key as boolean true, so `triggers` is provided.
@@ -18,24 +19,48 @@ exec(sys.argv[2])
 PY
 }
 
-# Prints the bats suite paths from the "Running Tests" block of
-# docs/development.md, one per line, sorted.
-documented_suites() {
-  awk '
-    /^## Running Tests/ { in_section = 1; next }
-    in_section && /^## / { exit }
-    in_section && /^```/ { in_block = !in_block; next }
-    in_section && in_block && /^nix develop -c bats / { print $5 }
-  ' "$DEV_DOC" | sort
+# Runs one check from tests/ci-workflow-check.py. Optional second and
+# third arguments replace the workflow and docs paths.
+check() {
+  python3 "$CHECK" "$1" --workflow "${2:-$WORKFLOW}" --doc "${3:-$DEV_DOC}"
 }
 
-# Prints the suite paths from the workflow matrix, one per line, sorted.
-workflow_suites() {
-  workflow_py '
-for job in workflow["jobs"].values():
-    for suite in job.get("strategy", {}).get("matrix", {}).get("suite", []):
-        print(suite)
-' | sort
+# Copies <source> to $BATS_TEST_TMPDIR/<name> with the first <old>
+# replaced by <new>, and prints the copy's path. Fails when <old> is
+# absent, so a stale fixture cannot pass silently.
+broken_copy() {
+  python3 - "$1" "$BATS_TEST_TMPDIR/$2" "$3" "$4" <<'PY'
+import sys
+
+source, target, old, new = sys.argv[1:]
+with open(source, encoding="utf-8") as handle:
+    text = handle.read()
+if old not in text:
+    sys.exit("broken_copy: text not found in %s: %r" % (source, old))
+with open(target, "w", encoding="utf-8") as handle:
+    handle.write(text.replace(old, new, 1))
+print(target)
+PY
+}
+
+# Passes when the check passes; prints its output otherwise.
+assert_check_passes() {
+  run check "$@"
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+}
+
+# Passes when the check exits 1 with output containing <expected>.
+# Usage: assert_check_rejects <expected> <check> [workflow] [doc]
+assert_check_rejects() {
+  local expected="$1"
+  shift
+  run check "$@"
+  [ "$status" -eq 1 ] || { echo "check $1 exited $status, expected 1: $output" >&2; return 1; }
+  [[ "$output" == *"$expected"* ]] || {
+    echo "check $1 failed without mentioning '$expected':" >&2
+    echo "$output" >&2
+    return 1
+  }
 }
 
 @test "workflow file exists" {
@@ -61,19 +86,52 @@ if push.get("branches") != ["main"]:
   [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
 }
 
-@test "documented suites are found" {
-  run documented_suites
-  [ "$status" -eq 0 ]
-  [ -n "$output" ] || { echo "no suites found under Running Tests" >&2; return 1; }
+@test "workflow runs exactly the suites listed in docs/development.md" {
+  assert_check_passes suites
 }
 
-@test "workflow runs exactly the suites listed in docs/development.md" {
-  run diff <(documented_suites) <(workflow_suites)
-  [ "$status" -eq 0 ] || {
-    echo "suites differ (< docs, > workflow):" >&2
-    echo "$output" >&2
-    return 1
-  }
+@test "suites check rejects a documented suite missing from the matrix" {
+  local doc
+  doc="$(broken_copy "$DEV_DOC" development.md \
+    "nix develop -c bats tests/ci-workflow.bats" \
+    "nix develop -c bats tests/ci-workflow.bats
+nix develop -c bats tests/missing.bats")"
+  assert_check_rejects "in docs but not in the workflow matrix: tests/missing.bats" \
+    suites "$WORKFLOW" "$doc"
+}
+
+@test "suites check reads indented suite lines in the docs block" {
+  local doc
+  doc="$(broken_copy "$DEV_DOC" development.md \
+    "nix develop -c bats tests/ci-workflow.bats" \
+    "nix develop -c bats tests/ci-workflow.bats
+  nix develop -c bats tests/indented.bats")"
+  assert_check_rejects "in docs but not in the workflow matrix: tests/indented.bats" \
+    suites "$WORKFLOW" "$doc"
+}
+
+@test "suites check rejects an unrecognized command in the docs block" {
+  local doc
+  doc="$(broken_copy "$DEV_DOC" development.md \
+    "nix develop -c bats tests/ci-workflow.bats" \
+    "nix develop --command bats tests/ci-workflow.bats")"
+  assert_check_rejects "unrecognized command in Running Tests" suites "$WORKFLOW" "$doc"
+}
+
+@test "suites check rejects a matrix suite missing from docs" {
+  local workflow
+  workflow="$(broken_copy "$WORKFLOW" tests.yml \
+    "          - tests/ci-workflow.bats" \
+    "          - tests/ci-workflow.bats
+          - tests/undocumented.bats")"
+  assert_check_rejects "in the workflow matrix but not in docs: tests/undocumented.bats" \
+    suites "$workflow"
+}
+
+@test "suites check fails when docs have no Running Tests section" {
+  local doc
+  doc="$(broken_copy "$DEV_DOC" development.md "## Running Tests" "## Tests")"
+  assert_check_rejects "no '## Running Tests' section" suites "$WORKFLOW" "$doc"
 }
 
 @test "each suite job runs bats through the flake dev shell" {
