@@ -542,3 +542,9 @@ copy_skill() {
   grep -q "lists each app-local scenario file" "$SCRIPT_DIR/SKILL.md"
   grep -q "before promotion" "$SCRIPT_DIR/references/bdd-scenarios.md"
 }
+
+@test "every spike ledger decision lands in one of four destinations before the ledger is deleted" {
+  grep -q "every recorded decision moves to one of four destinations" "$SCRIPT_DIR/references/idea-discovery-and-spikes.md"
+  grep -q "Delete the ledger only after every entry has landed" "$SCRIPT_DIR/references/idea-discovery-and-spikes.md"
+  refute_grep -q "Dropped, with the maintainer" "$SCRIPT_DIR/references/idea-discovery-and-spikes.md"
+}

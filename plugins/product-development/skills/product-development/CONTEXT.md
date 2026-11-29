@@ -41,7 +41,7 @@ _Avoid_: Shaping spec, draft spec
 A disposable prototype that answers a shaping question. Its code never admits a spec.
 
 **Decision ledger**:
-An append-only record of the decisions an agent makes during an unattended spike, kept for the maintainer's review. Its entries are absorbed into lasting documents when the spike ends.
+An append-only record of the decisions an agent makes during an unattended spike, kept for the maintainer's review. When the spike ends, every entry is absorbed into a lasting document before the ledger is deleted.
 
 **Open question**:
 An unchecked assumption or an undecided choice, recorded in the one document it concerns, together with what it blocks and how it will be resolved.

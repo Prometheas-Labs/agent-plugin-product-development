@@ -69,7 +69,7 @@ Entry format:
 - Reversible: Yes. An inbox can be added later as a projection.
 ```
 
-When the spike ends, the maintainer reviews the ledger and each entry moves to where it lasts:
+When the spike ends, the maintainer reviews the ledger and every recorded decision moves to one of four destinations:
 
 | The entry is | It moves to |
 |--------------|-------------|
@@ -77,6 +77,5 @@ When the spike ends, the maintainer reviews the ledger and each entry moves to w
 | Hard to reverse, surprising, and the result of a real trade-off | An ADR |
 | History or reasoning about a ratified feature | That feature's log |
 | A new possibility outside the spike's question | An idea in `ideas/` |
-| None of these | Dropped, with the maintainer's agreement |
 
-Delete the ledger once every entry has moved.
+No entry is dropped. A decision the maintainer rejects or reverses still lands, recorded with its reason, usually in the shaping document. Delete the ledger only after every entry has landed in one of these destinations.
