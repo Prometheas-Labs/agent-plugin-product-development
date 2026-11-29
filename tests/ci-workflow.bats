@@ -29,6 +29,30 @@ print(target)
 PY
 }
 
+# Loads the real workflow with the checker's loader, runs the Python
+# statements in <code> on it as the dict `w`, writes the result to
+# $BATS_TEST_TMPDIR/tests.yml and prints that path. Fixtures change parsed
+# data, not text, so routine edits to the workflow cannot break them. YAML
+# comments do not survive, so the pins check needs its own fixtures.
+mutated_workflow() {
+  python3 - "$CHECK" "$WORKFLOW" "$BATS_TEST_TMPDIR/tests.yml" "$1" <<'PY'
+import importlib.util
+import sys
+
+import yaml
+
+check_path, source, target, code = sys.argv[1:]
+spec = importlib.util.spec_from_file_location("ci_workflow_check", check_path)
+checker = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(checker)
+w = checker.load_workflow(source)
+exec(code, {"w": w})
+with open(target, "w", encoding="utf-8") as handle:
+    yaml.safe_dump(w, handle, sort_keys=False)
+print(target)
+PY
+}
+
 # Passes when the check passes; prints its output otherwise.
 assert_check_passes() {
   run check "$@"
@@ -53,78 +77,139 @@ assert_check_rejects() {
   [ -f "$WORKFLOW" ]
 }
 
-@test "every pull request and each push to main trigger the workflow" {
-  assert_check_passes triggers
+@test "workflow matches the expected shape" {
+  assert_check_passes shape
 }
 
-@test "triggers check rejects a pull_request branch filter" {
+@test "an unchanged round trip of the workflow passes the shape check" {
   local workflow
-  workflow="$(broken_copy "$WORKFLOW" tests.yml "  pull_request:
-" "  pull_request:
-    branches: [main]
-")"
-  assert_check_rejects "pull_request has filters: branches" triggers "$workflow"
+  workflow="$(mutated_workflow 'pass')"
+  assert_check_passes shape "$workflow"
 }
 
-@test "triggers check rejects pull_request types without synchronize and reopened" {
+@test "shape check rejects a pull_request branch filter" {
   local workflow
-  workflow="$(broken_copy "$WORKFLOW" tests.yml "  pull_request:
-" "  pull_request:
-    types: [opened]
-")"
-  assert_check_rejects "pull_request types must include opened, reopened, synchronize" triggers "$workflow"
+  workflow="$(mutated_workflow 'w["on"]["pull_request"] = {"branches": ["main"]}')"
+  assert_check_rejects "on.pull_request: expected None" shape "$workflow"
 }
 
-@test "triggers check accepts explicit pull_request types that include the defaults" {
+@test "shape check rejects pull_request activity types" {
   local workflow
-  workflow="$(broken_copy "$WORKFLOW" tests.yml "  pull_request:
-" "  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-")"
-  assert_check_passes triggers "$workflow"
+  workflow="$(mutated_workflow 'w["on"]["pull_request"] = {"types": ["opened"]}')"
+  assert_check_rejects "on.pull_request: expected None" shape "$workflow"
 }
 
-@test "triggers check rejects a push trigger on another branch" {
+@test "shape check rejects a push trigger on another branch" {
   local workflow
-  workflow="$(broken_copy "$WORKFLOW" tests.yml "branches: [main]" "branches: [develop]")"
-  assert_check_rejects "push branches are ['develop'], expected ['main']" triggers "$workflow"
+  workflow="$(mutated_workflow 'w["on"]["push"]["branches"] = ["develop"]')"
+  assert_check_rejects "on.push.branches[0]: expected 'main', found 'develop'" shape "$workflow"
 }
 
-@test "triggers check rejects a push path filter" {
+@test "shape check rejects a push path filter" {
   local workflow
-  workflow="$(broken_copy "$WORKFLOW" tests.yml "    branches: [main]
-" "    branches: [main]
-    paths: [plugins/**]
-")"
-  assert_check_rejects "push has filters: paths" triggers "$workflow"
+  workflow="$(mutated_workflow 'w["on"]["push"]["paths"] = ["plugins/**"]')"
+  assert_check_rejects "on.push.paths: unexpected key" shape "$workflow"
 }
 
-@test "push runs never cancel each other; pull request runs cancel superseded ones" {
-  assert_check_passes concurrency
-}
-
-@test "concurrency check rejects one group shared by all pushes to main" {
+@test "shape check rejects a literal true key in place of on" {
   local workflow
-  workflow="$(broken_copy "$WORKFLOW" tests.yml \
-    "github.event_name == 'pull_request' && github.ref || github.run_id" \
-    "github.ref")"
-  assert_check_rejects "two pushes to main share concurrency group" concurrency "$workflow"
+  workflow="$(mutated_workflow 'w[True] = w.pop("on")')"
+  grep -q '^true:' "$workflow"
+  assert_check_rejects "on: missing" shape "$workflow"
 }
 
-@test "concurrency check rejects pull request runs that do not cancel" {
-  local workflow
-  workflow="$(broken_copy "$WORKFLOW" tests.yml \
-    "cancel-in-progress: \${{ github.event_name == 'pull_request' }}" \
-    "cancel-in-progress: false")"
-  assert_check_rejects "pull request runs must set cancel-in-progress" concurrency "$workflow"
+@test "shape check rejects a duplicate key" {
+  local workflow="$BATS_TEST_TMPDIR/tests.yml"
+  printf 'name: Tests\nname: Other\n' >"$workflow"
+  assert_check_rejects "duplicate key 'name'" shape "$workflow"
 }
 
-@test "concurrency check rejects a group per pull request commit" {
+@test "shape check rejects one concurrency group shared by all pushes to main" {
   local workflow
-  workflow="$(broken_copy "$WORKFLOW" tests.yml \
-    "github.event_name == 'pull_request' && github.ref || github.run_id" \
-    "github.run_id")"
-  assert_check_rejects "commits on one pull request get different groups" concurrency "$workflow"
+  workflow="$(mutated_workflow 'w["concurrency"]["group"] = "${{ github.workflow }}-${{ github.ref }}"')"
+  assert_check_rejects "concurrency.group: expected" shape "$workflow"
+}
+
+@test "shape check rejects an event name compared in another case" {
+  local workflow
+  workflow="$(mutated_workflow 'w["concurrency"]["group"] = "${{ github.workflow }}-${{ github.event_name == '"'pull_request'"' && github.ref || github.event_name == '"'PUSH'"' && github.ref || github.run_id }}"')"
+  assert_check_rejects "concurrency.group: expected" shape "$workflow"
+}
+
+@test "shape check rejects pull request runs that do not cancel" {
+  local workflow
+  workflow="$(mutated_workflow 'w["concurrency"]["cancel-in-progress"] = False')"
+  assert_check_rejects "concurrency.cancel-in-progress: expected" shape "$workflow"
+}
+
+@test "shape check rejects a suite dropped by matrix.exclude" {
+  local workflow
+  workflow="$(mutated_workflow 'w["jobs"]["bats"]["strategy"]["matrix"]["exclude"] = [{"suite": "tests/ci-workflow.bats"}]')"
+  assert_check_rejects "jobs.bats.strategy.matrix.exclude: unexpected key" shape "$workflow"
+}
+
+@test "shape check rejects fail-fast" {
+  local workflow
+  workflow="$(mutated_workflow 'w["jobs"]["bats"]["strategy"]["fail-fast"] = True')"
+  assert_check_rejects "jobs.bats.strategy.fail-fast: expected False, found True" shape "$workflow"
+}
+
+@test "shape check rejects continue-on-error on the suite job" {
+  local workflow
+  workflow="$(mutated_workflow 'w["jobs"]["bats"]["continue-on-error"] = True')"
+  assert_check_rejects "jobs.bats.continue-on-error: unexpected key" shape "$workflow"
+}
+
+@test "shape check rejects continue-on-error on the run step" {
+  local workflow
+  workflow="$(mutated_workflow 'w["jobs"]["bats"]["steps"][-1]["continue-on-error"] = True')"
+  assert_check_rejects "jobs.bats.steps[2].continue-on-error: unexpected key" shape "$workflow"
+}
+
+@test "shape check rejects a hardcoded suite path in the run step" {
+  local workflow
+  workflow="$(mutated_workflow 'w["jobs"]["bats"]["steps"][-1]["run"] = "nix develop -c bats tests/ci-workflow.bats"')"
+  assert_check_rejects "jobs.bats.steps[2].run: expected" shape "$workflow"
+}
+
+@test "shape check rejects a run step that swallows failures" {
+  local workflow
+  workflow="$(mutated_workflow 'w["jobs"]["bats"]["steps"][-1]["run"] += " || true"')"
+  assert_check_rejects "jobs.bats.steps[2].run: expected" shape "$workflow"
+}
+
+@test "shape check rejects a step-level SUITE override of a job-level binding" {
+  local workflow
+  workflow="$(mutated_workflow '
+job = w["jobs"]["bats"]
+job["env"] = {"SUITE": "${{ matrix.suite }}"}
+job["steps"][-1]["env"] = {"SUITE": "tests/ci-workflow.bats"}
+')"
+  assert_check_rejects "jobs.bats.steps[2].env.SUITE: expected" shape "$workflow"
+}
+
+@test "shape check rejects a workflow-level env" {
+  local workflow
+  workflow="$(mutated_workflow 'w["env"] = {"SUITE": "tests/ci-workflow.bats"}')"
+  assert_check_rejects "env: unexpected key" shape "$workflow"
+}
+
+@test "shape check rejects an extra step" {
+  local workflow
+  workflow="$(mutated_workflow 'w["jobs"]["bats"]["steps"].append({"run": "true"})')"
+  assert_check_rejects "jobs.bats.steps: expected 3 items" shape "$workflow"
+}
+
+@test "shape check rejects wider permissions" {
+  local workflow
+  workflow="$(mutated_workflow 'w["permissions"]["contents"] = "write"')"
+  assert_check_rejects "permissions.contents: expected 'read', found 'write'" shape "$workflow"
+}
+
+@test "shape check rejects a tag-pinned action" {
+  local workflow
+  workflow="$(mutated_workflow 'w["jobs"]["bats"]["steps"][0]["uses"] = "actions/checkout@v7"')"
+  assert_check_rejects "jobs.bats.steps[0].uses: expected actions/checkout@<full commit SHA>" shape "$workflow"
 }
 
 @test "workflow runs exactly the suites listed in docs/development.md" {
@@ -161,10 +246,7 @@ nix develop -c bats tests/missing.bats")"
 
 @test "suites check rejects a matrix suite missing from docs" {
   local workflow
-  workflow="$(broken_copy "$WORKFLOW" tests.yml \
-    "          - tests/ci-workflow.bats" \
-    "          - tests/ci-workflow.bats
-          - tests/undocumented.bats")"
+  workflow="$(mutated_workflow 'w["jobs"]["bats"]["strategy"]["matrix"]["suite"].append("tests/undocumented.bats")')"
   assert_check_rejects "in the workflow matrix but not in docs: tests/undocumented.bats" \
     suites "$workflow"
 }
@@ -173,66 +255,6 @@ nix develop -c bats tests/missing.bats")"
   local doc
   doc="$(broken_copy "$DEV_DOC" development.md "## Running Tests" "## Tests")"
   assert_check_rejects "no '## Running Tests' section" suites "$WORKFLOW" "$doc"
-}
-
-@test "each matrix suite runs through the flake dev shell and can fail the job" {
-  assert_check_passes matrix
-}
-
-@test "matrix check rejects a suite dropped by matrix.exclude" {
-  local workflow
-  workflow="$(broken_copy "$WORKFLOW" tests.yml \
-    "          - plugins/branch-guard/tests
-" \
-    "          - plugins/branch-guard/tests
-        exclude:
-          - suite: plugins/branch-guard/tests
-")"
-  assert_check_rejects "matrix may only define suite" matrix "$workflow"
-}
-
-@test "matrix check rejects a hardcoded suite path in the run step" {
-  local workflow
-  workflow="$(broken_copy "$WORKFLOW" tests.yml \
-    'run: nix develop -c bats "$SUITE"' \
-    'run: nix develop -c bats tests/ci-workflow.bats')"
-  assert_check_rejects "must run exactly" matrix "$workflow"
-}
-
-@test "matrix check rejects a run step that swallows failures" {
-  local workflow
-  workflow="$(broken_copy "$WORKFLOW" tests.yml \
-    'run: nix develop -c bats "$SUITE"' \
-    'run: nix develop -c bats "$SUITE" || true')"
-  assert_check_rejects "must run exactly" matrix "$workflow"
-}
-
-@test "matrix check rejects continue-on-error on the suite job" {
-  local workflow
-  workflow="$(broken_copy "$WORKFLOW" tests.yml \
-    "    runs-on: ubuntu-latest
-" \
-    "    runs-on: ubuntu-latest
-    continue-on-error: true
-")"
-  assert_check_rejects "continue-on-error" matrix "$workflow"
-}
-
-@test "matrix check rejects continue-on-error on the run step" {
-  local workflow
-  workflow="$(broken_copy "$WORKFLOW" tests.yml \
-    "      - name: Run suite
-" \
-    "      - name: Run suite
-        continue-on-error: true
-")"
-  assert_check_rejects "continue-on-error" matrix "$workflow"
-}
-
-@test "matrix check rejects fail-fast" {
-  local workflow
-  workflow="$(broken_copy "$WORKFLOW" tests.yml "fail-fast: false" "fail-fast: true")"
-  assert_check_rejects "fail-fast: false" matrix "$workflow"
 }
 
 @test "third-party actions are pinned to full commit SHAs with a version comment" {

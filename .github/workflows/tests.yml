@@ -2,7 +2,10 @@ name: Tests
 
 # Runs every bats suite listed under "Running Tests" in docs/development.md.
 # Adding a suite means adding it to both that list and the matrix below;
-# tests/ci-workflow.bats fails when they differ.
+# tests/ci-workflow.bats fails when they differ. That suite also requires
+# this file to match EXPECTED in tests/ci-workflow-check.py, apart from the
+# suite list and the action commit SHAs. Any other change to this file needs
+# the same change there.
 
 on:
   # No branch filter: pull requests into any base branch run the suites.

@@ -152,6 +152,13 @@ the workflow. `tests/ci-workflow.bats` fails when the two differ, and when the
 block holds a command other than `nix develop -c bats <path>` or
 `git diff --check`. Its checks live in `tests/ci-workflow-check.py`.
 
+The guard also requires the workflow to match `EXPECTED` in
+`tests/ci-workflow-check.py` exactly, apart from the suite list and the action
+commit SHAs. It compares triggers, concurrency, permissions, the job and its
+steps as written instead of interpreting them. Any other change to the
+workflow, such as a new trigger setting or step, needs the same change to
+`EXPECTED`.
+
 Third-party actions in the workflow are pinned to full commit SHAs, with the
 release tag in a trailing comment. To update one, look up the new release's
 commit with `gh api repos/<owner>/<action>/commits/<tag> --jq .sha`.
