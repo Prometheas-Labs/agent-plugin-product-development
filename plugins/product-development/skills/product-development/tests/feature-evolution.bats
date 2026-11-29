@@ -852,7 +852,7 @@ stage_app_local() {
   fi
   git -C "$WORK" init -q
   git -C "$WORK" add -A
-  git -C "$WORK" -c user.name=t -c user.email=t@example.invalid commit -qm "before promotion"
+  git -C "$WORK" -c user.name=t -c user.email=t@example.invalid commit --no-gpg-sign -qm "before promotion"
   mkdir -p "$FEATURE/changes/c/deltas" "$WORK/reconciled"
   printf '%s\n' "$BASE" '' '  Scenario: Reply with an emoji' '    When I reply with an emoji' '    Then the emoji is sent' > "$WORK/$APP/quick-reply.feature"
   printf '%s\n' 'Feature: Drag to reschedule' '' '  Scenario: Drag an event' '    When I drag an event to another day' '    Then it moves to that day' > "$WORK/$APP/drag-reschedule.feature"
@@ -867,7 +867,7 @@ stage_app_local() {
     printf '%s\n' "$added" > "$WORK/reconciled/a.delta.md"
   fi
   git -C "$WORK" add -A
-  git -C "$WORK" -c user.name=t -c user.email=t@example.invalid commit -qm promote
+  git -C "$WORK" -c user.name=t -c user.email=t@example.invalid commit --no-gpg-sign -qm promote
   PROMOTED="$(git -C "$WORK" rev-parse HEAD)"
 }
 
@@ -896,7 +896,7 @@ stage_app_local() {
 @test "helper: a deferred app-local scenario file another change has edited is refused" {
   stage_app_local none
   printf '%s\n' '' '  Scenario: Reply offline' '    When I reply while offline' '    Then the reply is sent when I reconnect' >> "$WORK/$APP/quick-reply.feature"
-  git -C "$WORK" -c user.name=t -c user.email=t@example.invalid commit -qam "another change"
+  git -C "$WORK" -c user.name=t -c user.email=t@example.invalid commit --no-gpg-sign -qam "another change"
   local before
   before="$(snapshot "$WORK/docs"; snapshot "$WORK/apps")"
   run python3 "$DELTAS" canonize "$FEATURE" c --date 2026-12-01 --deltas "$WORK/reconciled" --repo "$WORK" --promoted "$PROMOTED"
