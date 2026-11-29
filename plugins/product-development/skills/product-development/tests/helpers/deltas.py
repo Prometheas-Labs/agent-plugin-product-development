@@ -582,25 +582,19 @@ def dangling_links(feature, trial, deltas, deleted=()):
     return out
 
 
-def emptied_bundles(feature, deltas):
-    """The other features whose bundles canonization would leave with no
-    spec units and no stories or scenarios."""
+def emptied_bundles(trial, deltas):
+    """The other features whose bundles canonization leaves with no spec
+    units and no stories or scenarios. `trial` is the change's feature in a
+    trial canonization, so the bundles are read as the applied deltas left
+    them: a unit moved within a bundle stays, and a rewrite that drops the
+    last unit empties it."""
     out = []
-    for q in sorted({q for _, q in deltas if q and q != feature.name}):
-        fdir = feature_of(feature, q)
+    for q in sorted({q for _, q in deltas if q and q != trial.name}):
+        fdir = feature_of(trial, q)
         if not fdir.is_dir():
             continue
-        units = set(all_unit_ids(fdir))
-        files = {f"{sub}/{f.name}" for sub in ("stories", "scenarios") for f in (fdir / sub).glob("*") if f.is_file()}
-        for delta, dq in deltas:
-            if dq != q:
-                continue
-            for e in parse_delta(delta):
-                if e["kind"] in ("doc", "app"):
-                    continue
-                pool = units if e["kind"] == "id" else files
-                (pool.discard if e["section"] == "REMOVED" else pool.add)(e["unit"])
-        if not units and not files:
+        files = [f for sub in ("stories", "scenarios") for f in (fdir / sub).glob("*") if f.is_file()]
+        if not all_unit_ids(fdir) and not files:
             out.append(q)
     return out
 
@@ -736,25 +730,27 @@ def canonize(feature_dir, change, date, deltas_dir=None, repo=None, promoted=Non
         print("\n".join(app_problems))
         return 1
 
-    # A lineage change that empties another feature's bundle deletes it, so
-    # it waits until that bundle holds no other change and no other
-    # feature's change targets it.
+    # The rest is checked against a trial canonization in a copy of the
+    # features directory, so it reads the bundles as they will be: written
+    # documents present, removed and deferred ones gone, emptied bundles
+    # deleted, app-local files the deferral deletes included.
     deltas = delta_files(change_dir, deltas_dir)
-    emptied = emptied_bundles(feature, deltas)
-    if refuse_deletion(feature, change_dir, emptied):
-        return 1
-
-    # DOCUMENT links are checked against a trial canonization in a copy of
-    # the features directory, so they resolve against the bundle as it will
-    # be: written documents present, removed and deferred ones gone,
-    # app-local files the deferral deletes included.
     with tempfile.TemporaryDirectory() as tmp:
         trial = Path(tmp) / feature.parent.name
         shutil.copytree(feature.parent, trial, symlinks=True)
-        apply_canonization(trial / feature.name, change, date, deltas, reconciled, writes, emptied)
+        apply_canonization(trial / feature.name, change, date, deltas, reconciled, writes, [])
+        emptied = emptied_bundles(trial / feature.name, deltas)
         duplicates = duplicate_ids(trial / feature.name, [None] + sorted({q for _, q in deltas if q and q != feature.name}))
+        for q in emptied:
+            shutil.rmtree(feature_of(trial / feature.name, q))
         deleted = [Path(repo) / path for path, text, _ in app_actions if text is None]
         dangling = dangling_links(feature, trial / feature.name, deltas, deleted)
+
+    # A lineage change that empties another feature's bundle deletes it, so
+    # it waits until that bundle holds no other change and no other
+    # feature's change targets it.
+    if refuse_deletion(feature, change_dir, emptied):
+        return 1
     if duplicates or dangling:
         print("\n".join(duplicates + dangling))
         return 1

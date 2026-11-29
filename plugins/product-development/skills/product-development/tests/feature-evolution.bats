@@ -563,6 +563,27 @@ stage_merge() {
     <<< "$(joined "$SCRIPT_DIR/references/changes-and-deltas.md")"
 }
 
+@test "helper: a unit moved within a sibling bundle keeps that bundle" {
+  local work q
+  work="$(mktemp -d)"
+  mkdir -p "$work/f/changes/c/deltas/g" "$work/g"
+  q="$work/f/changes/c/deltas/g"
+  printf '%s\n' '---' 'type: feature-spec-overview' '---' '' '# G' > "$work/g/g-spec.md"
+  printf '%s\n' '# G log' > "$work/g/log.md"
+  printf '%s\n' '# A' '' '## Requirements' > "$work/g/a.md"
+  printf '%s\n' '# Z' '' '## Requirements' '' '### FR-01 One' '' 'One.' > "$work/g/z.md"
+  # The addition to a.md sorts before the removal from z.md; FR-01 is the
+  # bundle's only unit before and after.
+  printf '%s\n' '# Delta: g/a.md' '' '## ADDED' '' '### FR-01' '' 'Section: Requirements' '' 'Text:' '' '~~~markdown' '### FR-01 One' '' 'One.' '~~~' > "$q/a.delta.md"
+  printf '%s\n' '# Delta: g/z.md' '' '## REMOVED' '' '### FR-01' '' 'Base text:' '' '~~~markdown' '### FR-01 One' '' 'One.' '~~~' > "$q/z.delta.md"
+  run python3 "$DELTAS" canonize "$work/f" c --date 2026-12-01
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+  refute_grep -q "deleted g" <<< "$output"
+  grep -qx "### FR-01 One" "$work/g/a.md"
+  refute_grep -q "FR-01" "$work/g/z.md"
+  rm -rf "$work"
+}
+
 # --- Fixture: a feature split ---
 
 SPLIT="$SCRIPT_DIR/tests/fixtures/feature-split"
