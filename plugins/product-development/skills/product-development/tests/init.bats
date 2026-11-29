@@ -145,37 +145,99 @@ copy_skill() {
   rm -rf "$SKILL_COPY"
 }
 
-@test "never replaces a file that appears while it renders" {
-  copy_skill
+# Waits up to 5 seconds for a background job and returns its status. On
+# timeout it kills the job and the job's children, reaps it, and returns 124.
+wait_bounded() {
+  local pid="$1" tries=0
+  while kill -0 "$pid" 2>/dev/null; do
+    tries=$((tries + 1))
+    if [ "$tries" -ge 100 ]; then
+      pkill -P "$pid" 2>/dev/null || true
+      kill "$pid" 2>/dev/null || true
+      wait "$pid" 2>/dev/null || true
+      return 124
+    fi
+    sleep 0.05
+  done
+  wait "$pid"
+}
+
+# Runs init in the background with README.md.tmpl replaced by a FIFO, so the
+# script stops mid-render after its existence check. Once the temp file exists,
+# runs the command in "$@" to put something at the target, then releases the
+# render. Uses SKILL_COPY if the test already made one. Sets RACE_STATUS and
+# RACE_OUT. Every wait is bounded, so a regression fails the test instead of
+# hanging it.
+race_readme() {
+  [ -n "${SKILL_COPY:-}" ] || copy_skill
   local template="$SKILL_COPY/templates/README.md.tmpl"
-  mv "$template" "$SKILL_COPY/README.md.tmpl.real"
+  local real="$SKILL_COPY/README.md.tmpl.real"
+  mv "$template" "$real"
   mkfifo "$template"
+  RACE_OUT="$SKILL_COPY/out"
 
   "$SKILL_COPY/scripts/init.sh" "$TEST_PROJECT" --non-interactive --project-name "X" \
-    > "$SKILL_COPY/out" 2>&1 3>&- &
+    > "$RACE_OUT" 2>&1 3>&- &
   local pid=$!
 
-  # Wait until the script has passed the existence check and opened its temp file.
-  # On timeout, feed the FIFO so the script exits, then fail.
   local tries=0
   until [ -n "$(find "$TEST_PROJECT/docs/product" -maxdepth 1 -name '.README.md.tmp.*' 2>/dev/null)" ]; do
     tries=$((tries + 1))
     if [ "$tries" -ge 100 ]; then
-      cat "$SKILL_COPY/README.md.tmpl.real" > "$template"
-      wait "$pid" || true
+      wait_bounded "$pid" || true
       echo "no temp file appeared before rendering" >&2
       return 1
     fi
     sleep 0.05
   done
 
-  echo "written by another run" > "$TEST_PROJECT/docs/product/README.md"
-  cat "$SKILL_COPY/README.md.tmpl.real" > "$template"
-  wait "$pid"
+  "$@"
 
+  # The writer blocks until the script opens the FIFO. If the script never
+  # does, the writer is killed rather than left blocking.
+  ( exec cat "$real" > "$template" ) 3>&- &
+  local writer=$!
+  RACE_STATUS=0
+  wait_bounded "$pid" || RACE_STATUS=$?
+  kill "$writer" 2>/dev/null || true
+  wait "$writer" 2>/dev/null || true
+  [ "$RACE_STATUS" -ne 124 ] || { echo "init did not finish" >&2; return 1; }
+}
+
+@test "never replaces a file that appears while it renders" {
+  race_readme sh -c 'echo "written by another run" > "$1"' _ "$TEST_PROJECT/docs/product/README.md"
+
+  [ "$RACE_STATUS" -eq 0 ]
   [ "$(cat "$TEST_PROJECT/docs/product/README.md")" = "written by another run" ]
-  grep -q "SKIP  $TEST_PROJECT/docs/product/README.md" "$SKILL_COPY/out"
+  grep -q "SKIP  $TEST_PROJECT/docs/product/README.md" "$RACE_OUT"
   [ -z "$(find "$TEST_PROJECT/docs/product" -name '.*.tmp.*')" ]
+  rm -rf "$SKILL_COPY"
+}
+
+@test "the race harness fails fast when init exits before creating its temp file" {
+  copy_skill
+  printf '#!/usr/bin/env bash\nexit 0\n' > "$SKILL_COPY/scripts/init.sh"
+  local start=$SECONDS
+  run race_readme true
+  [ "$status" -ne 0 ]
+  [ $((SECONDS - start)) -lt 15 ]
+  rm -rf "$SKILL_COPY"
+}
+
+@test "the race harness never blocks on the FIFO when init exits without reading it" {
+  copy_skill
+  # Creates the temp file the harness waits for, then exits without opening the FIFO.
+  cat > "$SKILL_COPY/scripts/init.sh" <<'EOF'
+#!/usr/bin/env bash
+mkdir -p "$1/docs/product"
+touch "$1/docs/product/.README.md.tmp.stub"
+sleep 0.2
+exit 3
+EOF
+  local start=$SECONDS
+  race_readme true
+  [ "$RACE_STATUS" -eq 3 ]
+  [ $((SECONDS - start)) -lt 15 ]
   rm -rf "$SKILL_COPY"
 }
 
