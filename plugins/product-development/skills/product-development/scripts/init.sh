@@ -208,8 +208,10 @@ generate() {
     return
   fi
 
-  # Render to a temp file beside the target, then publish it with a hard link,
-  # which fails if the target exists. A concurrent run or a file created
+  # Render to a temp file beside the target, then publish it with link(1),
+  # which makes a hard link at exactly the target path and fails if anything
+  # exists there. Unlike ln, it never links into a directory (or a symlink to
+  # one) that appeared at the target. A concurrent run or a file created
   # meanwhile is never replaced, and a failed render leaves no target behind.
   local dir
   dir="$(dirname "$target")"
@@ -223,7 +225,7 @@ generate() {
   fi
   # mktemp creates the file 0600; give it the mode a plain redirect would.
   chmod "$(printf '%o' $(( 0666 & ~0$(umask) )))" "$PENDING_TMP"
-  if ln "$PENDING_TMP" "$target" 2>/dev/null; then
+  if link "$PENDING_TMP" "$target" 2>/dev/null; then
     echo "  CREATE  $target"
   elif [[ -e "$target" || -L "$target" ]]; then
     echo "  SKIP  $target (already exists)"

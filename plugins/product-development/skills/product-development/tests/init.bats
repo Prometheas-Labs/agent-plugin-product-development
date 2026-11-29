@@ -214,6 +214,29 @@ race_readme() {
   rm -rf "$SKILL_COPY"
 }
 
+@test "never links into a directory that appears at the target while it renders" {
+  race_readme mkdir "$TEST_PROJECT/docs/product/README.md"
+
+  [ -d "$TEST_PROJECT/docs/product/README.md" ]
+  [ -z "$(ls -A "$TEST_PROJECT/docs/product/README.md")" ]
+  refute_grep -q "CREATE  $TEST_PROJECT/docs/product/README.md" "$RACE_OUT"
+  grep -qE "(SKIP|ERROR)  $TEST_PROJECT/docs/product/README.md" "$RACE_OUT"
+  [ -z "$(find "$TEST_PROJECT/docs/product" -name '.*.tmp.*')" ]
+  rm -rf "$SKILL_COPY"
+}
+
+@test "never links through a symlink to a directory that appears at the target" {
+  local elsewhere="$TEST_PROJECT/elsewhere"
+  mkdir "$elsewhere"
+  race_readme ln -s "$elsewhere" "$TEST_PROJECT/docs/product/README.md"
+
+  [ -L "$TEST_PROJECT/docs/product/README.md" ]
+  [ -z "$(ls -A "$elsewhere")" ]
+  refute_grep -q "CREATE  $TEST_PROJECT/docs/product/README.md" "$RACE_OUT"
+  grep -qE "(SKIP|ERROR)  $TEST_PROJECT/docs/product/README.md" "$RACE_OUT"
+  rm -rf "$SKILL_COPY"
+}
+
 @test "the race harness fails fast when init exits before creating its temp file" {
   copy_skill
   printf '#!/usr/bin/env bash\nexit 0\n' > "$SKILL_COPY/scripts/init.sh"
