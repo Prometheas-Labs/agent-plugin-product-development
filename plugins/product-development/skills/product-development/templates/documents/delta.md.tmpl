@@ -1,0 +1,100 @@
+---
+type: delta
+title: <Facet name> delta for <change>
+description: Spec units the <change> change adds, modifies or removes in <facet>.md.
+status: draft
+---
+
+# Delta: <facet>.md
+
+<!-- Payload fences follow CommonMark: when a unit contains a fenced block, make the outer fence longer than any fence inside it, such as ~~~~markdown around a unit that contains ~~~. A delta against another feature is saved as deltas/<feature-id>/<facet>.delta.md and headed # Delta: <feature-id>/<facet>.md. -->
+
+## DOCUMENT
+
+<!-- Only in a delta that writes its whole document; otherwise leave this section out. Text: for a facet spec the change writes (front matter, title and summary; the ADDED units follow). For a rewrite of the feature overview, Base text: and New text: with the whole document instead, and no other entries. -->
+
+Text:
+
+~~~markdown
+---
+type: feature-spec-facet
+title: <Facet name>
+description: <One sentence: the user type, workflow or contract this facet covers.>
+status: stable
+tags: [<facet subject>]
+---
+
+# <Facet name>
+
+<What this face of the feature does, in present tense.>
+~~~
+
+## ADDED
+
+### <UNIT-ID>
+
+Section: <Heading of the feature spec section the unit joins; give its heading path, such as Guests > Requirements, when the title is not unique>
+
+Text:
+
+~~~markdown
+### <UNIT-ID> <Short name>
+
+<The unit as it will read in the feature spec.>
+~~~
+
+### scenarios/<behavior>.feature
+
+### stories/US-<NNN>-<short-name>.md
+
+## MODIFIED
+
+### <UNIT-ID>
+
+Base text:
+
+~~~markdown
+### <UNIT-ID> <Short name>
+
+<The unit exactly as it reads in the feature spec today.>
+~~~
+
+New text:
+
+~~~markdown
+### <UNIT-ID> <Short name>
+
+<The unit as it will read in the feature spec.>
+~~~
+
+### scenarios/<behavior>.feature
+
+Base text:
+
+~~~gherkin
+<The scenario file exactly as it reads at the feature root today. The new version is the file in this change's scenarios/.>
+~~~
+
+## REMOVED
+
+### <UNIT-ID>
+
+Base text:
+
+~~~markdown
+### <UNIT-ID> <Short name>
+
+<The unit exactly as it reads in the feature spec today.>
+~~~
+
+## App-local scenario files
+
+<!-- One entry per app-local scenario file the change adds or changes, headed by its path from the repository root. A revised file records Base text: with the file as it read before this change; an added file holds nothing more. -->
+
+### apps/<surface>/docs/features/<feature-id>/scenarios/<interaction>.feature
+
+Base text:
+
+~~~gherkin
+<The file exactly as it read before this change.>
+~~~

@@ -609,7 +609,7 @@ EOF
 # --- Workflow hand-offs ---
 
 @test "brainstorming saves the design to shaping and returns control before ratification" {
-  grep -q 'save the approved design as the change.s shaping document in `docs/product/shaping/{feature}/`, then return control to this skill' "$SCRIPT_DIR/SKILL.md"
+  grep -q 'save the approved design as the change.s shaping document in `docs/product/shaping/{feature}--{change}/`, then return control to this skill' "$SCRIPT_DIR/SKILL.md"
   grep -q 'Do not invoke `writing-plans` or plan implementation before the change is ratified' "$SCRIPT_DIR/SKILL.md"
 }
 
@@ -618,10 +618,13 @@ EOF
   grep -q "The user asks to create, update or approve product-anchor docs" "$SCRIPT_DIR/SKILL.md"
 }
 
-@test "promotion marks its layout provisional and stops on a name collision" {
-  grep -q "The feature-root destination is provisional" "$SCRIPT_DIR/SKILL.md"
-  grep -q "issue #23" "$SCRIPT_DIR/SKILL.md"
-  grep -q "stop and ask the maintainer. Never overwrite a ratified document during promotion" "$SCRIPT_DIR/SKILL.md"
+@test "promotion moves each change into its own directory and stops on a collision" {
+  local promotion
+  promotion=$(sed -n '/^### Promotion/,/^### Implementation Planning/p' "$SCRIPT_DIR/SKILL.md")
+  grep -q 'moves the change.s approved documents from `docs/product/shaping/{feature}--{change}/` into `docs/product/features/{feature}/changes/{change}/`' <<< "$promotion"
+  grep -q 'if `features/{feature}/changes/{change}/` already exists' <<< "$promotion"
+  grep -q "stop and ask the maintainer. Never overwrite a ratified document during promotion" <<< "$promotion"
+  refute_grep -q "provisional" <<< "$promotion"
 }
 
 @test "surface-specific scenarios are written before promotion and listed in the promotion PR" {
@@ -685,13 +688,13 @@ EOF
   refute_grep -q "updated in place with a changelog" "$REPO_ROOT/plugins/product-development/README.md"
   refute_grep -q "^Update in place when" "$SCRIPT_DIR/docs/METHODOLOGY.md"
   refute_grep -q "Edit the document directly" "$SCRIPT_DIR/docs/METHODOLOGY.md"
-  grep -q "issue #23" "$SCRIPT_DIR/docs/METHODOLOGY.md"
 }
 
 @test "implementation planning loads ratified platform and app-local scenarios" {
   local planning
   planning=$(sed -n '/^### Implementation Planning/,/^## /p' "$SCRIPT_DIR/SKILL.md")
-  grep -q 'ratified platform scenarios from `docs/product/features/{feature}/scenarios/`' <<< "$planning"
+  grep -q 'its platform scenarios from `docs/product/features/{feature}/changes/{change}/scenarios/`' <<< "$planning"
+  grep -q 'the feature spec and shipped scenarios at the feature root' <<< "$planning"
   grep -q 'ratified app-local scenarios under `apps/{surface}/docs/features/{feature}/scenarios/` that the merged promotion PR listed' <<< "$planning"
 }
 

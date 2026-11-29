@@ -4,7 +4,7 @@ Product specifications are living artifacts that evolve alongside the product. D
 
 ## Core Principle
 
-**Traceability over format.** Whether a specification is updated in place or superseded by a new document, the requirement is that any current specification can be traced back to the decision that created it. Git history provides this for living documents. Explicit supersession headers provide this for immutable documents.
+**Traceability over format.** Whether a specification is updated in place or superseded by a new document, the requirement is that any current specification can be traced back to the decision that created it. Git history and the change archive provide this for feature specs and changes. Explicit supersession headers provide this for immutable documents.
 
 ## Stages Carry Authority
 
@@ -24,7 +24,35 @@ A product document's authority comes from the stage directory it sits in, not fr
 - Code alone never admits a spec to `features/`. Behavior found only in code enters through `ideas/` or `shaping/` and is promoted like any other change.
 - A spike's code never admits a spec either. Its decision ledger lives with the spike, never in `docs/product/`, and its entries move into lasting documents when the spike ends.
 
-The evolution strategies below apply once a document has the authority of its stage: foundation documents once approved, PRDs, TRDs, stories and scenarios once ratified into `features/`. Ideas and shaping documents are drafts and change freely.
+The evolution strategies below apply once a document has the authority of its stage: foundation documents once approved, changes once ratified into `features/`, and feature specs always. Ideas and shaping documents are drafts and change freely.
+
+## The Change Model
+
+A feature lives in its own feature bundle, `docs/product/features/{feature}/`, inside the product's OKF bundle at `docs/product/`. The bundle separates what the feature does now from the changes that got it there. ADR 0002 (deltas with base text, canonized at ship) and ADR 0003 (product documents form one OKF bundle) record the decisions. `references/feature-bundles.md` and `references/changes-and-deltas.md` hold the details.
+
+- The **feature spec**, a feature overview plus facet specs, describes shipped behavior only, in durable tense.
+- A **change** is one bounded addition to or revision of a feature, including its first version. Every PRD and TRD describes a change. Its **deltas** list the spec units it adds, modifies or removes; each modified or removed unit records its base text.
+- A **spec unit** is an independently changeable section of the feature spec with a stable ID, such as `FR-12` invitation expiry or `MEM-02` membership status transitions, or a whole scenario file.
+- **Canonization** makes a shipped change part of the feature spec: it accounts for each requirement and scenario as shipped, changed or deferred, applies the deltas as reconciled with that accounting, moves the story and scenario files the reconciled deltas list to the feature root, archives the change, and logs the outcome. Every story and scenario file a change adds or revises is a whole-file unit in its deltas, so a deferred one never reaches the feature root.
+- The **feature log** records each feature's dated history and reasons. The **lineage log** records feature splits, merges and drops, dropped changes, and promotion PRs closed without merging.
+
+### Lifecycle of a change
+
+1. **Shaping.** The change is drafted in `shaping/{feature}--{change}/`. The shaping document and the PRD hold the change's provenance: affected consumers, compatibility constraints, who decided what and when, evidence with the claim each source supports, rejected alternatives, and non-goals and boundaries for the delivery team (`references/changes-and-deltas.md`, Provenance). A change to an existing feature names it with `x-amends: {feature}`; the ratified feature spec stays in force while the change is worked out.
+2. **Ratification.** The maintainer merges the promotion PR, after the overlap check. The change moves to `features/{feature}/changes/{change}/`. The merge is the approval record.
+3. **Shipped.** Each project names its ship signal, the event that makes a change live. When it fires, a feature-log entry records the evidence. The change stays in `changes/{change}/`.
+4. **Canonization.** After the base check, the deltas are applied to the feature spec, the story and scenario files the reconciled deltas list move to the feature root, the change moves to `changes/archive/YYYY-MM-DD-{change}/` with its ratified deltas' content intact and its documents' `status` set to `deprecated`, and a feature-log entry records the outcome. Deferred requirements become shaping items. The change is now Canonized. The step-by-step workflow comes with #21 (canonize shipped changes into the feature spec).
+
+A change withdrawn before it ships is Dropped: its directory is deleted and the lineage log records why.
+
+### Parallel changes
+
+Two changes to one feature can be in flight together. Two checks keep the second from silently overwriting the first:
+
+- The **overlap check**, when a promotion PR is prepared and again just before it merges, finds other in-flight changes that touch the same spec units or add a unit with the same ID. The maintainer orders or combines them.
+- The **base check**, at canonization and again just before the canonization PR merges, compares each recorded base text with the latest feature spec. If the spec has drifted, the delta is rebased first, and the maintainer confirms any change in meaning.
+
+`references/changes-and-deltas.md` walks through two parallel changes, and the skill's test fixture runs them.
 
 ## Evolution Strategies
 
@@ -45,24 +73,21 @@ The document is never modified after approval. When the specification must chang
 
 **Use for:** Governance documents where changes are rare, consequential, and require deliberate review. A quiet edit to the constitution undermines its authority.
 
-### Living Document
+### Change Record
 
-The document keeps one current version. A changelog section at the bottom records significant changes with date, description, and rationale.
+A change's PRD, TRD, deltas, stories and scenarios are the dated record of one bounded change. They are written before the change ships, so planning tense is correct in the PRD and TRD. They are not re-tensed after it ships: canonization moves the change to the change archive, where the same text reads as history.
 
-**Mechanism:** Once the document is ratified, a change to its meaning is drafted in `shaping/{feature}/` and ratified by a promotion PR (see [When to Supersede vs. Update](#when-to-supersede-vs-update)). Append to the changelog. Git history provides the full diff.
+**Mechanism:** Draft in `shaping/{feature}--{change}/`, ratify by a promotion PR, canonize at ship, archive. A later revision of the feature is a new change, not an edit to an earlier one.
 
-```markdown
-## Changelog
+**Use for:** PRDs, TRDs, deltas, and the stories and scenarios a change adds or revises.
 
-| Date | Change | Rationale |
-|------|--------|-----------|
-| 2026-03-15 | Added accepting a recurring series in one step | Invitees declined weekly events rather than accept each occurrence |
-| 2026-03-01 | Initial version | — |
-```
+### Current State, Canonized at Ship
 
-**Use for:** Specifications that evolve incrementally. Adding a new analytics event, refining acceptance criteria, updating a dependency version.
+The document describes what the product does now, in durable tense, and changes only when a shipped change is canonized into it.
 
-**When to supersede instead:** If the changes are so extensive that the document is no longer recognizable from its original form — a major pivot, a complete rearchitecture, or a fundamental change in approach — create a new document and supersede the old one rather than editing it beyond recognition.
+**Mechanism:** Canonization applies a change's deltas unit by unit, after the base check. Change events go in the feature log, never in the document. Edits that don't change meaning (typos, links, clarifications) may go in directly.
+
+**Use for:** The feature spec, and the stories and scenarios at the feature root.
 
 ### Living + Self-Verifying
 
@@ -78,52 +103,49 @@ The specification is tied to automated tests. When behavior changes, the specifi
 |----------|----------|----------|-----------|
 | Constitution | Immutable + supersede (semver) | `docs/product/` | Governance changes are rare and consequential |
 | Vision | Immutable + supersede (semver) | `docs/product/` | Strategic direction changes are deliberate |
-| Idea | Draft, no changelog | `docs/product/ideas/` | No requirements authority; moves to `shaping/` when shaping starts |
-| Shaping document | Draft, no changelog | `docs/product/shaping/{feature}/` | Tentative design; moves with its change on promotion |
-| PRD | Living document with changelog | `docs/product/shaping/{feature}/` while shaped, `docs/product/features/{feature}/` once ratified | Requirements evolve incrementally |
-| TRD | Living document with changelog | `docs/product/shaping/{feature}/` while shaped, `docs/product/features/{feature}/` once ratified | Architecture tracks requirements |
-| User Stories | Living — add, complete, archive | `stories/` under the change's stage directory | Stories are transient work items |
-| Platform Scenarios | Living + self-verifying | `scenarios/` under the change's stage directory | Executable behavioral contracts |
+| Idea | Draft | `docs/product/ideas/` | No requirements authority; moves to `shaping/` when shaping starts |
+| Shaping document | Draft | `docs/product/shaping/{feature}--{change}/` | Tentative design; moves with its change on promotion, or is absorbed into the PRD |
+| PRD, TRD, deltas | Change record | `shaping/{feature}--{change}/`, then `features/{feature}/changes/{change}/`, then `changes/archive/` | One change, written before it ships |
+| Feature spec | Current state, canonized at ship | `docs/product/features/{feature}/` | Shipped behavior only |
+| User Stories | Change record, then current state | The change's `stories/`, then the feature root's `stories/` at canonization | Unshipped stories never sit beside shipped ones |
+| Platform Scenarios | Living + self-verifying | The change's `scenarios/`, then the feature root's `scenarios/` at canonization | Executable behavioral contracts |
 | Surface Scenarios | Living + self-verifying | `apps/{surface}/docs/features/{feature}/scenarios/` | Surface-specific executable contracts |
+| Feature log, lineage log | Append-only | `features/{feature}/log.md`, `features/log.md` | History and reasons |
 
-## User Story Lifecycle
+## Feature Log Conventions
 
-Stories have a status field that tracks their progress:
+The feature log replaces the changelog tables PRDs and TRDs used to end with. Each feature's `log.md` holds dated entries, oldest first, for each change's ratification, ship signal and canonization, and for decisions no change record holds.
 
-- **Draft** — story is being written, acceptance criteria may be incomplete
-- **Ready** — story is approved and ready for scenario writing or implementation
-- **In Progress** — story is being implemented
-- **Done** — story is implemented, scenarios pass
-- **Archived** — story has been superseded or is no longer relevant
+- Record the date, the change, the reason and links
+- Link records that outlive canonization: the promotion PR for Ratified, the ship evidence for Shipped, the archive path for Canonized. `changes/{change}/` is deleted when the change is archived
+- The reason matters more than the description: git diff shows *what* changed, but not *why*
+- Change events ("replaces X", "added Y") go here, never in spec prose
+- Consequential decisions also get an ADR, linked from the entry
+- Minor corrections (typos, formatting) do not need entries
 
-Done and archived stories remain in the `stories/` directory for traceability. If the directory becomes noisy, completed stories may be moved to `stories/archive/`.
+The lineage log, `features/log.md`, records events that span features: splits, merges and drops, dropped changes, and promotion PRs closed without merging. A bundle or change that is removed is deleted, not left as a stub; its lineage entry links the last commit that had it.
 
-## Changelog Conventions
+## Classifying a Change
 
-For living documents (PRDs, TRDs), the changelog section is the last section in the document.
+A change to requirements, stories or scenarios is drafted in `shaping/{feature}--{change}/` and ratified by a promotion PR, like a new feature. Only edits that don't change meaning (typos, links, clarifications) go directly into ratified documents.
 
-- Record the date, a brief description of the change, and the rationale
-- The rationale matters more than the description — git diff shows *what* changed, but not *why*
-- The initial version entry has no rationale (it's self-evident)
-- Minor corrections (typos, formatting) do not need changelog entries
-- Changes to requirements, architecture, or acceptance criteria always get entries
+When discovery finds that proposed work may touch an existing feature, classify it before shaping:
 
-## When to Supersede vs. Update
+| Classification | Path |
+|----------------|------|
+| Independent new feature | A change in `shaping/` that creates a new feature bundle when ratified |
+| Incremental amendment | A small change, with deltas against the existing feature spec |
+| Evolution or migration | A change in `shaping/` that names its target feature with `x-amends: {feature}`. The ratified feature spec stays in force while the change is worked out. |
+| Fundamental change | A change whose deltas replace most spec units, or a lineage event (split, merge or drop) recorded in the lineage log |
 
-A change to requirements, stories or scenarios is drafted in `shaping/{feature}/` and ratified by a promotion PR, like a new feature. Only edits that don't change meaning (typos, links, clarifications) go directly into ratified documents.
+Work on an existing feature is a change to that feature's bundle, so the feature keeps one lineage. Discovery is not approval: nothing changes the feature spec until a change is ratified and ships.
 
-The feature-evolution pathway (issue #23) will replace these strategies with a full change model. Until then, promotion's collision rule holds: if an amended document would replace a ratified one with the same name, the promotion stops and the maintainer decides.
-
-Amend through shaping and promotion when:
-- Adding a new requirement or event to an existing feature
-- Refining acceptance criteria based on implementation learnings
-- Updating dependency versions or technical details
-- Correcting errors discovered during implementation
-
-Supersede with a new document when:
+A fundamental change is the right path when:
 - Replacing the underlying technology (e.g., migrating from PostHog to another vendor)
 - Fundamentally changing the privacy or consent model
-- Rearchitecting a feature to the point where the original PRD/TRD is unrecognizable
-- Changing governance principles (constitution, vision)
+- Rearchitecting a feature to the point where most of its spec units would be rewritten
+- Splitting one feature into several, or merging several into one
 
-The threshold is judgment-based: if someone reading the document would be confused by the volume of changes relative to the original intent, it's time for a new version.
+The threshold is judgment-based: if someone reading the deltas would be confused by the volume of changes relative to the feature's current spec, treat it as a fundamental change and say so in the PRD.
+
+Constitution and vision changes follow Immutable + Supersede instead.

@@ -2,18 +2,18 @@
 
 ## Inputs
 
-- Approved PRD at `docs/product/shaping/{feature}/PRD.md` while the change is drafted
-- TRD at `docs/product/shaping/{feature}/TRD.md` (for technical feasibility context)
-- For a feature that already has ratified documents, also read the baseline in `docs/product/features/{feature}/`: its PRD, TRD and existing stories
+- Approved PRD at `docs/product/shaping/{feature}--{change}/PRD.md` while the change is drafted
+- TRD at `docs/product/shaping/{feature}--{change}/TRD.md` (for technical feasibility context)
+- For an existing feature, also read its feature spec and the stories of shipped behavior in `docs/product/features/{feature}/stories/`
 - Approved, versioned product constitution at `docs/product/constitution.md`
 - Approved, versioned product vision at `docs/product/vision.md`
 
 ## Output Location
 
-Stories are drafted with their change in `shaping/` and move into `docs/product/features/{feature}/stories/` when the promotion PR merges.
+Stories are drafted with their change in `shaping/` and move with it into `docs/product/features/{feature}/changes/{change}/stories/` when the promotion PR merges. They stay in the change until it is canonized, which moves them to `docs/product/features/{feature}/stories/` at the feature root, beside the stories of other shipped behavior.
 
 ```
-docs/product/shaping/{feature}/stories/
+docs/product/shaping/{feature}--{change}/stories/
 ├── US-001-<short-name>.md
 ├── US-002-<short-name>.md
 └── ...
@@ -21,12 +21,18 @@ docs/product/shaping/{feature}/stories/
 
 ## Story Format
 
-Each story is a separate markdown file. Stories are **living artifacts** that progress through a lifecycle (see `docs/METHODOLOGY.md`).
+Each story is a separate markdown file. Story numbers are unique within the feature, like spec-unit IDs: a new story takes the next free number.
 
 ```markdown
+---
+type: story
+title: "US-{NNN}: {Short title}"
+description: {One sentence: who wants what.}
+status: draft
+---
+
 # US-{NNN}: {Short title}
 
-**Status:** Draft | Ready | In Progress | Done | Archived
 **PRD Requirement:** FR-{N}, NFR-{N}
 
 ## Story
@@ -86,15 +92,13 @@ If a story can only apply to one surface, note the surface in the story's metada
 
 ## Story Lifecycle
 
-Stories progress through statuses:
+A story has no status field of its own. Its OKF `status` follows from its path, and its place follows its change's state:
 
-- **Draft** — story is being written, acceptance criteria may be incomplete
-- **Ready** — story is approved and ready for scenario writing or implementation
-- **In Progress** — story is being implemented
-- **Done** — story is implemented, scenarios pass
-- **Archived** — story has been superseded or is no longer relevant
+- In `shaping/{feature}--{change}/stories/` while the change is Shaping or In review
+- In `features/{feature}/changes/{change}/stories/` while the change is Ratified or Shipped
+- In `features/{feature}/stories/` at the feature root once the change is Canonized
 
-Done and archived stories remain in `stories/` for traceability. If the directory becomes noisy, completed stories may be moved to `stories/archive/`.
+To revise a shipped story, a change carries the new version in its own `stories/` and lists the story in its deltas as a modified whole-file unit, with the shipped file as base text. To withdraw one, the change lists it as a removed whole-file unit. See `references/changes-and-deltas.md`.
 
 ## Quality Criteria
 

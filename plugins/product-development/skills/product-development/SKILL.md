@@ -1,11 +1,11 @@
 ---
 name: product-development
-description: "Use when the user asks to create a feature, write a PRD or TRD, add user stories, write scenarios, create acceptance criteria, capture an idea, shape a change, run a spike, promote a change, plan implementation, initialize product docs, set up product documentation, create, approve, amend, or validate a Product Constitution, run the Constitution Grill, create or maintain Product Vision, run a Vision Grill, or work anywhere in the product development lifecycle from project setup through implementation planning."
+description: "Use when the user asks to create a feature, write a PRD or TRD, add user stories, write scenarios, create acceptance criteria, capture an idea, shape a change, run a spike, promote a change, plan implementation, record a ship signal, canonize a shipped change, initialize product docs, set up product documentation, create, approve, amend, or validate a Product Constitution, run the Constitution Grill, create or maintain Product Vision, run a Vision Grill, or work anywhere in the product development lifecycle from project setup through implementation planning."
 ---
 
 # Product Development Lifecycle
 
-Guide features through the product development lifecycle from idea to implementation plan. Each workflow produces specific artifacts that feed into the next. Workflow transitions are gated by human review, with optional automated review passes.
+Guide features through the product development lifecycle from idea to implementation plan, and keep each feature spec true once its changes ship. Each workflow produces specific artifacts that feed into the next. Workflow transitions are gated by human review, with optional automated review passes.
 
 The skill's glossary is [CONTEXT.md](CONTEXT.md). Use its terms exactly, in conversation and in the documents you write. A word listed under _Avoid_ must not be used as a name for that entry's concept; it stays correct when it names something else, such as the PRD or an implementation plan.
 
@@ -30,9 +30,11 @@ User Stories                          ← drafted in shaping/
   ↓  [human approves stories]         → optional review pass
 BDD Scenarios                         ← drafted in shaping/
   ↓  [human approves scenarios]       → optional review pass
-Promotion                             ← promotion PR moves the change into features/
+Promotion                             ← overlap check; promotion PR moves the change to features/{feature}/changes/{change}/
   ↓  [maintainer merges = ratification]
-Implementation Planning               ← idea discovery first; plans from features/
+Implementation Planning               ← idea discovery first; plans from the ratified change
+  ↓  [project's ship signal fires]    → Shipped entry in the feature log
+Canonization                          ← base check; deltas applied to the feature spec; change archived
 ```
 
 The Foundation Gate blocks drafting a PRD, not ideas or shaping. The default order is still to establish the foundation documents first. Later PRDs must check constitution and vision alignment before proceeding.
@@ -56,6 +58,18 @@ Rules:
 - Each stage directory has an `AGENTS.md` that says when agents read it and when they stay out.
 
 Before a design or plan, run idea discovery: a subagent reads `ideas/` and reports any idea that enables, conflicts with or overlaps the work. Spikes answer shaping questions and keep a decision ledger when run unattended. Consult `references/idea-discovery-and-spikes.md` for both.
+
+## Feature Bundles and Changes
+
+Each feature has a feature bundle, `docs/product/features/{feature}/`, inside the product's OKF bundle at `docs/product/`. It separates what the feature does now from the changes that got it there:
+
+- The **feature spec**, `{feature}-spec.md` (the feature overview) plus one facet spec per user type, workflow or contract, describes shipped behavior only, in durable tense. Only canonization changes its meaning.
+- A **change** is one bounded addition to or revision of the feature, including its first version. Every PRD and TRD describes a change. The change's **deltas** list the spec units it adds, modifies or removes, with base text for each modified or removed unit. The change keeps its own stories and scenarios until it is canonized.
+- The **feature log**, `log.md`, records the feature's history and reasons. The **lineage log**, `features/log.md`, records feature splits, merges and drops, dropped changes, and promotion PRs closed without merging.
+
+A change's state comes from its path plus two recorded signals: Idea, Shaping, In review (promotion PR open), Ratified (in `changes/{change}/`), Shipped (still in `changes/{change}/`, with a Shipped entry in the feature log), Canonized (in `changes/archive/`) or Dropped (deleted, with a lineage-log entry).
+
+Consult `references/feature-bundles.md` for the bundle layout, spec units, the OKF `status` mapping and both logs, and `references/changes-and-deltas.md` for the change and delta contract, the overlap and base checks, and worked examples.
 
 ## Workflows
 
@@ -96,13 +110,13 @@ A missing foundation document does not trigger this workflow during ideas, disco
 
 **Trigger:** An idea, feature request, or problem statement arrives, or the maintainer moves an idea to `shaping/`.
 
-**Process:** Run idea discovery first (`references/idea-discovery-and-spikes.md`) and bring its questions to the brainstorming session. Then invoke the `brainstorming` skill. It handles collaborative exploration, approach proposals, and design approval. When a shaping question needs a prototype, run a spike.
+**Process:** Run idea discovery first (`references/idea-discovery-and-spikes.md`) and bring its questions to the brainstorming session. Classify the work as a new feature, an incremental amendment, an evolution or migration, or a fundamental change (`references/changes-and-deltas.md`); work on an existing feature is a change to that feature, never a competing feature directory. Then invoke the `brainstorming` skill. It handles collaborative exploration, approach proposals, and design approval. When a shaping question needs a prototype, run a spike.
 
-Override the brainstorming skill's own hand-off. It saves its design under `docs/superpowers/specs/` and then invokes `writing-plans`. Here, save the approved design as the change's shaping document in `docs/product/shaping/{feature}/`, then return control to this skill. Do not invoke `writing-plans` or plan implementation before the change is ratified.
+Override the brainstorming skill's own hand-off. It saves its design under `docs/superpowers/specs/` and then invokes `writing-plans`. Here, save the approved design as the change's shaping document in `docs/product/shaping/{feature}--{change}/`, then return control to this skill. The shaping document includes the change's provenance record (`references/changes-and-deltas.md`, Provenance). A change to an existing feature names it in the shaping document's front matter: `x-amends: {feature}`. Do not invoke `writing-plans` or plan implementation before the change is ratified.
 
 An early idea that nobody is shaping yet goes to `docs/product/ideas/` instead, with no gate.
 
-**Output:** Approved design, saved as the change's shaping document in `docs/product/shaping/{feature}/`.
+**Output:** Approved design, saved as the change's shaping document in `docs/product/shaping/{feature}--{change}/`.
 
 **Gate:** Do not proceed to Requirements until the design is approved.
 
@@ -112,13 +126,14 @@ An early idea that nobody is shaping yet goes to `docs/product/ideas/` instead, 
 
 **Required inputs:** Approved design document, approved, versioned `docs/product/constitution.md`, and approved, versioned `docs/product/vision.md`. Missing, unapproved, or unversioned foundation documents block first-PRD requirements work.
 
-**Process:** Create product and technical requirements documents. Consult `references/requirements.md` for structure, conventions, constitution alignment, and vision alignment.
+**Process:** Create the change's product and technical requirements documents and its deltas. The PRD and TRD describe this change, even when it is the feature's first version; for a feature that already exists, read its feature spec first. Consult `references/requirements.md` for structure, conventions, constitution alignment, and vision alignment, and `references/changes-and-deltas.md` for the delta format.
 
 **Gate:** The PRD defines *what*; the TRD defines *how*. Present the PRD for human approval before writing the TRD. This prevents wasted architectural work if the requirements shift.
 
 **Output:**
-- `docs/product/shaping/{feature}/PRD.md`
-- `docs/product/shaping/{feature}/TRD.md`
+- `docs/product/shaping/{feature}--{change}/PRD.md`
+- `docs/product/shaping/{feature}--{change}/TRD.md`
+- `docs/product/shaping/{feature}--{change}/deltas/{facet}.delta.md`, one per feature spec document the change touches
 
 **Gate:** Both documents reviewed and approved before proceeding. Run configured review passes (see Configuration).
 
@@ -130,7 +145,7 @@ An early idea that nobody is shaping yet goes to `docs/product/ideas/` instead, 
 
 **Process:** Decompose PRD requirements into user-facing narratives. Consult `references/user-stories.md` for format, sizing guidance, and acceptance criteria conventions.
 
-**Output:** Story files at `docs/product/shaping/{feature}/stories/`.
+**Output:** Story files at `docs/product/shaping/{feature}--{change}/stories/`. A revised story is listed in the change's deltas as a whole-file unit.
 
 **Gate:** Stories reviewed and approved. Run configured review passes.
 
@@ -143,7 +158,7 @@ An early idea that nobody is shaping yet goes to `docs/product/ideas/` instead, 
 **Process:** Express acceptance criteria as Gherkin scenarios. Consult `references/bdd-scenarios.md` for the boundary rule, file placement, and writing conventions.
 
 **Output:**
-- Platform-level scenarios: `docs/product/shaping/{feature}/scenarios/*.feature`
+- Platform-level scenarios: `docs/product/shaping/{feature}--{change}/scenarios/*.feature`, each revised scenario file listed in the change's deltas as a whole-file unit
 - Surface-specific scenarios: `apps/{surface}/docs/features/{feature}/scenarios/*.feature`, written now, before promotion
 
 **Gate:** Scenarios reviewed and approved. Run configured review passes.
@@ -154,13 +169,13 @@ An early idea that nobody is shaping yet goes to `docs/product/ideas/` instead, 
 
 **Trigger:** Scenarios are reviewed and cover the acceptance criteria.
 
-**Process:** Open a promotion PR that moves the change's approved documents from `docs/product/shaping/{feature}/` into `docs/product/features/{feature}/`. The maintainer reviews it. Merging the promotion PR ratifies the change; the merge is the approval record. Code alone never admits a spec, so a change whose code has already shipped still goes through promotion.
+**Process:** Run the overlap check (`references/changes-and-deltas.md`) and put its report in the promotion PR. Open a promotion PR that moves the change's approved documents from `docs/product/shaping/{feature}--{change}/` into `docs/product/features/{feature}/changes/{change}/`, sets their OKF `status` to `stable`, and adds a Ratified entry to the feature log. For a new feature, the PR also creates the feature bundle: a metadata-only feature overview that claims no behavior, `log.md` and `changes/`. The first canonization writes the complete overview and the facet specs (`references/feature-bundles.md`). The maintainer reviews it and orders or combines any overlapping changes. Run the overlap check again just before the PR merges. Merging the promotion PR ratifies the change; the merge is the approval record. Code alone never admits a spec, so a change whose code has already shipped still goes through promotion.
 
 The promotion PR also lists each app-local scenario file under `apps/{surface}/docs/features/{feature}/scenarios/` that it adds or changes, so the maintainer ratifies surface-specific scenarios with the rest of the change.
 
-The feature-root destination is provisional. It holds until the feature-evolution pathway (issue #23) gives each change its own directory. Until then, check for collisions before moving anything: if the destination already holds a PRD, TRD, story or scenario with the same name as one being promoted, stop and ask the maintainer. Never overwrite a ratified document during promotion.
+Check for collisions before moving anything: if `features/{feature}/changes/{change}/` already exists, the change name is already used in the change archive, or a new feature's bundle already exists, stop and ask the maintainer. Never overwrite a ratified document during promotion.
 
-**Output:** The ratified change in `docs/product/features/{feature}/`.
+**Output:** The ratified change in `docs/product/features/{feature}/changes/{change}/`.
 
 **Gate:** Do not plan implementation until the promotion PR has merged.
 
@@ -168,9 +183,19 @@ The feature-root destination is provisional. It holds until the feature-evolutio
 
 **Trigger:** The change's promotion PR has merged.
 
-**Process:** Run idea discovery first. Load the approved constitution and approved vision with the ratified platform scenarios from `docs/product/features/{feature}/scenarios/` and the ratified app-local scenarios under `apps/{surface}/docs/features/{feature}/scenarios/` that the merged promotion PR listed. Read each app-local scenario as it stood at that PR's merge commit (`git show <merge-sha>:<path>`), because a later change may already be editing the working copy. Then invoke the `writing-plans` skill. It creates a detailed, task-by-task implementation plan with TDD steps, file paths, and verification criteria. Stop before planning if the plan would violate `MUST NOT` language, weaken a constitutional principle, conflict with the approved vision, or exceed clear authority.
+**Process:** Run idea discovery first. Load the approved constitution and approved vision, the ratified change in `docs/product/features/{feature}/changes/{change}/` with its platform scenarios from `docs/product/features/{feature}/changes/{change}/scenarios/`, the feature spec and shipped scenarios at the feature root, and the ratified app-local scenarios under `apps/{surface}/docs/features/{feature}/scenarios/` that the merged promotion PR listed. Read each app-local scenario as it stood at that PR's merge commit, resolved from the PR (`git show <merge-sha>:<path>`), because a later change may already be editing the working copy. Then invoke the `writing-plans` skill. It creates a detailed, task-by-task implementation plan with TDD steps, file paths, and verification criteria. Stop before planning if the plan would violate `MUST NOT` language, weaken a constitutional principle, conflict with the approved vision, or exceed clear authority.
 
 **Output:** Implementation plan at `docs/plans/YYYY-MM-DD-<topic>.md`.
+
+### Ship Signal and Canonization
+
+**Trigger:** The project's ship signal fires for a ratified change: the event the project names as making a change live, such as the implementation PR merging, a release, or a feature flag reaching everyone.
+
+**Process:** Record a Shipped entry in the feature log with the evidence. The change stays in `docs/product/features/{feature}/changes/{change}/`; it is now Shipped. Canonization follows: account for each requirement and scenario as shipped, changed or deferred, run the base check, apply the deltas as reconciled with that accounting, move the story and scenario files the reconciled deltas list to the feature root (a deferred file stays with the archived change), archive the change to `changes/archive/YYYY-MM-DD-{change}/`, and write a Canonized entry in the feature log. Consult `references/changes-and-deltas.md` for the contract and the base check. The step-by-step canonization workflow comes with #21 (canonize shipped changes into the feature spec).
+
+**Output:** The updated feature spec, stories and scenarios at the feature root; the archived change; feature-log entries for Shipped and Canonized.
+
+**Gate:** The maintainer confirms any change in meaning, any deferred unit and any rebased delta before the canonization PR merges. Run the base check again just before it merges.
 
 ## Gates and Review Passes
 
@@ -250,8 +275,9 @@ For each writing workflow, dispatch a sub-agent with only the inputs it needs:
 
 | Workflow | Sub-agent receives | Sub-agent returns |
 |----------|-------------------|-------------------|
-| Requirements PRD | Shaping document, constitution, vision, `references/requirements.md`, ratified features in `features/` as examples, if any | PRD written to disk |
-| Requirements TRD | Approved PRD, constitution, vision, `references/requirements.md`, ratified features in `features/` as examples, if any | TRD written to disk |
+| Requirements PRD | Shaping document, constitution, vision, `references/requirements.md`, the feature spec of the feature it amends, if any | PRD written to disk |
+| Requirements TRD | Approved PRD, constitution, vision, `references/requirements.md`, the feature spec of the feature it amends, if any | TRD written to disk |
+| Deltas | Approved PRD and TRD, the feature spec, `references/changes-and-deltas.md` | Delta files written to disk |
 | Idea discovery | Summary of the work, `docs/product/ideas/`, report format from `references/idea-discovery-and-spikes.md` | Report of relevant ideas, nothing else |
 | User Stories | Approved PRD, TRD, constitution, vision, `references/user-stories.md` | Story files written to disk |
 | BDD Scenarios | User stories, TRD, constitution, vision, `references/bdd-scenarios.md` | `.feature` files written to disk |
@@ -288,8 +314,10 @@ Not every feature starts at the beginning. Match the entry point to the current 
 | Clear requirements, needs documentation | Requirements after Foundation Gate |
 | PRD exists, needs decomposition | User Stories |
 | Stories exist, needs testable criteria | BDD Scenarios |
+| Discovery suggests the work may evolve an existing feature | Discovery and Design: classify the work first |
 | Approved change in `shaping/`, not yet ratified | Promotion |
-| Ratified change in `features/`, needs implementation | Implementation Planning |
+| Ratified change in `features/{feature}/changes/`, needs implementation | Implementation Planning |
+| Ship signal fired for a ratified change | Ship Signal and Canonization |
 | Code exists with no spec | Discovery and Design (code alone never admits a spec) |
 
 Clear requirements may skip brainstorming only after Foundation Gate passes. If this is the first PRD and `docs/product/constitution.md` or `docs/product/vision.md` is missing, unapproved, or unversioned, run the Foundation workflow before Requirements.
@@ -304,18 +332,18 @@ This skill orchestrates the lifecycle but delegates to specialized skills for bo
 
 ## Specification Evolution
 
-Product specifications are living artifacts. Different artifact types evolve at different rates. Consult `docs/METHODOLOGY.md` for the full methodology. Summary:
+Product specifications are living artifacts, and each kind changes in its own way. Consult `docs/METHODOLOGY.md` for the full methodology. Summary:
 
 | Artifact | Strategy |
 |----------|----------|
 | Constitution, Vision | Immutable + supersede (semver) |
 | Idea, shaping document | Draft; authority comes from the stage directory |
-| PRD, TRD | Living document with changelog |
-| User Stories | Living — add, complete, archive |
-| Platform Scenarios | Living + self-verifying |
-| Surface Scenarios | Living + self-verifying |
+| Change: PRD, TRD, deltas, its stories and scenarios | Dated record of one change; archived at canonization |
+| Feature spec, feature-root stories and scenarios | Current state; changed only by canonization |
+| Platform and surface scenarios | Self-verifying |
+| Feature log, lineage log | Append-only history |
 
-A change to requirements, stories or scenarios is drafted in `shaping/{feature}/` and ratified by a promotion PR, like a new feature. Only edits that don't change meaning (typos, links, clarifications) go directly into ratified documents. When updating an existing spec, append to its changelog with date, change, and rationale. When changes are so extensive the document is unrecognizable from its original form, supersede with a new document instead.
+A change to requirements, stories or scenarios is drafted in `shaping/{feature}--{change}/` and ratified by a promotion PR, like a new feature. Only edits that don't change meaning (typos, links, clarifications) go directly into ratified documents. Change events and their reasons go in the feature log, never in spec prose. A fundamental change replaces most of a feature's spec units through its deltas, or is a lineage event recorded in the lineage log.
 
 ## Reference Files
 
@@ -325,10 +353,12 @@ Detailed guidance for each workflow lives in reference files to keep context tar
 - **`references/product-constitution.md`** — Product Constitution workflow, Foundation Gate, Constitution Grill, versioning, amendment behavior, and alignment checks
 - **`references/product-vision.md`** — Product Vision workflow, Foundation Gate, Vision Grill, versioning, and context/ADR coordination
 - **`references/idea-discovery-and-spikes.md`** — Idea discovery before a design or plan, spikes, and the decision ledger
+- **`references/feature-bundles.md`** — Feature bundle layout, feature spec and spec units, OKF `status` mapping, feature log and lineage log
+- **`references/changes-and-deltas.md`** — The change and delta contract, change states, overlap and base checks, worked examples
 - **`references/requirements.md`** — PRD and TRD structure, conventions, constitution and vision checks
 - **`references/user-stories.md`** — Story format, acceptance criteria, sizing
 - **`references/bdd-scenarios.md`** — Gherkin conventions, boundary rule, file placement
-- **`docs/METHODOLOGY.md`** — Specification evolution strategies, changelog conventions, supersession rules
+- **`docs/METHODOLOGY.md`** — Specification evolution strategies, the change model, feature log conventions
 
 Load `references/source/product-constitution-guide.md` only through `references/product-constitution.md` when exact source detail is needed. Load `references/source/vision-document-guide.md` only through `references/product-vision.md` when exact source detail is needed.
 
@@ -341,3 +371,4 @@ Load `references/source/product-constitution-guide.md` only through `references/
 - **`templates/README.md.tmpl`** — Documentation hierarchy template
 - **`templates/AGENTS.md.tmpl`** — Agent guidance template
 - **`templates/ideas/AGENTS.md.tmpl`**, **`templates/shaping/AGENTS.md.tmpl`**, **`templates/features/AGENTS.md.tmpl`** — Stage guidance: each stage's authority, and when agents read it or stay out
+- **`templates/documents/`** — Document templates the agent copies: feature spec overview and facet, delta, feature log and lineage log

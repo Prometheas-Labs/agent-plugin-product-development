@@ -2,7 +2,8 @@
 
 ## Inputs
 
-- Approved shaping document from Discovery and Design, in `docs/product/shaping/{feature}/`
+- Approved shaping document from Discovery and Design, in `docs/product/shaping/{feature}--{change}/`
+- For a change to an existing feature, its feature spec in `docs/product/features/{feature}/`: the feature overview `{feature}-spec.md` and the facet specs the change touches
 - `docs/product/constitution.md` - approved governance principles with version metadata. Required before the first PRD.
 - `docs/product/vision.md` - approved, versioned product north star. Required before the first PRD.
 
@@ -15,12 +16,22 @@ If the PRD would change strategic direction, stop and supersede the vision befor
 ## Output Location
 
 ```
-docs/product/shaping/{feature}/
+docs/product/shaping/{feature}--{change}/
 ├── PRD.md
-└── TRD.md
+├── TRD.md
+└── deltas/
+    └── {facet}.delta.md
 ```
 
-Draft both documents in `shaping/`. They are tentative until the change's promotion PR merges, which ratifies the change and moves it into `docs/product/features/{feature}/`. Code alone never admits a spec: a PRD written for behavior that already exists in code is still drafted here and promoted.
+Draft the PRD, the TRD and the deltas in `shaping/`. They are tentative until the change's promotion PR merges, which ratifies the change and moves it into `docs/product/features/{feature}/changes/{change}/`. Code alone never admits a spec: a PRD written for behavior that already exists in code is still drafted here and promoted.
+
+Every PRD and TRD describes a change, including a feature's first version. They describe that change only, never the whole feature: the feature spec holds what the feature does. See `references/changes-and-deltas.md`.
+
+## Tense
+
+A PRD and a TRD are the dated record of one change. They describe work that has not shipped when they are written, so planning tense is correct in them: "Invitations will expire after 14 days", "Create `src/invitations/expire-invitations.ts`". They are not re-tensed after the change ships. Canonization moves the change to the change archive, where the same text reads as history.
+
+The feature spec and the delta text that canonization applies to it use durable tense instead (`references/feature-bundles.md`). Change events, such as "replaces X" or "added Y", go in the feature log, never in spec prose.
 
 ## PRD Structure
 
@@ -28,16 +39,17 @@ The Product Requirements Document describes **what** and **why**.
 
 ### Required sections
 
-1. **Header** — feature name, status, created date, implementation service
+1. **Header** — front matter (`type: prd`, `title`, `description`, and the OKF `status` that follows from the path), then the feature ID, the change name, created date, implementation service
 2. **Problem** — what problem this solves, why it matters now
 3. **Goal** — one-sentence summary of the desired outcome
-4. **User Stories** — numbered (US-1, US-2, ...) with acceptance criteria per story
-5. **Requirements** — functional (FR-*) and non-functional (NFR-*) in table format with priority (Must/Should/Could)
-6. **Privacy Model** — what data is collected, what is never collected, consent model
-7. **Success Metrics** — measurable criteria with pass/fail or target values
-8. **Constitution Alignment** — table checking every current constitutional principle or standard with PASS/RISK/FAIL/N/A
-9. **Vision Alignment** — explicit check that target users, value proposition, platform principles, and relevant surface vision match approved `docs/product/vision.md`
-10. **Open Questions** — unresolved decisions to address during implementation
+4. **Provenance** — the shaping document's provenance record, carried forward: current artifacts, affected consumers, compatibility constraints, decisions (who decided what, and when), evidence with the claim each source supports, rejected alternatives, and non-goals and boundaries (the scope and refactors the delivery team must leave out). See `references/changes-and-deltas.md`
+5. **User Stories** — numbered (US-1, US-2, ...) with acceptance criteria per story
+6. **Requirements** — functional (FR-*) and non-functional (NFR-*) in table format with priority (Must/Should/Could). These are the requirements this change adds or revises. Their IDs are the feature's spec-unit IDs: a revised requirement keeps its ID, and a new one takes the next free number for its prefix, so each requirement traces to the unit its delta writes
+7. **Privacy Model** — what data is collected, what is never collected, consent model
+8. **Success Metrics** — measurable criteria with pass/fail or target values
+9. **Constitution Alignment** — table checking every current constitutional principle or standard with PASS/RISK/FAIL/N/A
+10. **Vision Alignment** — explicit check that target users, value proposition, platform principles, and relevant surface vision match approved `docs/product/vision.md`
+11. **Open Questions** — unresolved decisions to address during implementation
 
 ### Constitution alignment check
 
@@ -66,17 +78,19 @@ The Technical Requirements Document describes **how**, architecturally.
 
 ### Required sections
 
-1. **Header** — feature name, status, created date, implementation service/library
+1. **Header** — front matter (`type: trd`, `title`, `description`, and the OKF `status` that follows from the path), then the feature ID, the change name, a link to the change's PRD, created date, implementation service/library
 2. **Architecture Overview** — ASCII diagram showing component relationships and data flow
-3. **Directory Structure** — exact file tree showing where new code lives
+3. **Directory Structure** — exact file tree showing where this change's code lives
 4. **Design Rationale** — why this architecture (vendor-agnostic facades, shared instances, etc.)
-5. **Dependencies** — packages to add and remove, with versions and purpose
-6. **Files** — tables for Create, Modify, and Remove with file paths and purpose/change description
+5. **Dependencies** (change-scoped plan) — packages this change adds and removes, with versions and purpose, and dependencies it deliberately leaves out
+6. **Files** (change-scoped plan) — tables for Create, Modify, and Remove with file paths and purpose/change description for this change
 7. **Public API** — TypeScript signatures for the feature's public interface, with usage examples
 8. **Data Storage** — database keys, schemas, defaults (if applicable)
 9. **Vendor Configuration** — SDK configuration, API keys, options (if applicable)
 10. **Testing Strategy** — unit tests (with specific test cases) and manual verification steps
 11. **Risks and Mitigations** — table with likelihood, impact, and mitigation per risk
+
+Dependencies and Files are change-scoped plans. They say what this change will add, remove, create and modify, and they stay in the change's TRD as that change's plan. Once the change ships, the manifest and the code are the source of truth, and the archived TRD reads as the record of what the change planned. The feature spec holds no file lists and no add-and-remove dependency tables. A current dependency or footprint map, where a project wants one, belongs in engineering documentation outside `docs/product/`.
 
 ### Design principles
 
@@ -94,6 +108,14 @@ A PRD is ready for User Stories when:
 - User stories have clear acceptance criteria
 - Functional requirements are prioritized
 - Privacy model is explicit about what is and isn't collected
+- Provenance names the affected consumers, compatibility constraints, decisions with who made them and when, evidence with the claim each source supports, rejected alternatives, and non-goals and boundaries for the delivery team
+
+Deltas are ready when:
+- Every requirement the PRD adds, revises or removes has a delta entry with the same ID
+- Every story and scenario file the change adds or revises in the feature bundle has a whole-file entry
+- Every app-local scenario file the change adds or changes is listed by path under `## App-local scenario files`, with its base text when the file existed before the change, matching the file as it will stand just before the promotion PR merges
+- Every modified or removed unit records base text copied from the current feature spec
+- Added and new text is in durable tense
 
 A TRD is ready for User Stories when:
 - Architecture diagram is clear and matches the file structure
@@ -101,36 +123,17 @@ A TRD is ready for User Stories when:
 - Dependencies are listed
 - Testing strategy covers the acceptance criteria
 
+## Deltas
+
+Draft the change's deltas once the PRD and TRD are approved, and present them for approval with the TRD or right after it. Write one delta per feature spec document the change touches, listing each spec unit it adds, modifies or removes. For a feature's first version, every unit is added. Consult `references/changes-and-deltas.md` for the format and `templates/documents/delta.md.tmpl` for the template.
+
 ## Evolution Strategy
 
-PRDs and TRDs are **living documents**. A change to requirements, stories or scenarios is drafted in `shaping/{feature}/` and ratified by a promotion PR, like a new feature. Record it in the changelog. Only edits that don't change meaning (typos, links, clarifications) go directly into ratified documents. See `docs/METHODOLOGY.md` for full conventions.
+A PRD and a TRD are the record of one change, not living documents. A change to requirements, stories or scenarios is drafted in `shaping/{feature}--{change}/` and ratified by a promotion PR, like a new feature. Only edits that don't change meaning (typos, links, clarifications) go directly into ratified documents. See `docs/METHODOLOGY.md` for full conventions.
 
-### Changelog section
-
-Every PRD and TRD ends with a changelog:
-
-```markdown
-## Changelog
-
-| Date | Change | Rationale |
-|------|--------|-----------|
-| 2026-03-15 | Added accepting a recurring series in one step | Invitees declined weekly events rather than accept each occurrence |
-| 2026-03-01 | Initial version | — |
-```
-
-- Record date, brief description, and **rationale** (git diff shows *what* changed, the changelog captures *why*)
-- The initial version entry has no rationale (self-evident)
-- Minor corrections (typos, formatting) do not need changelog entries
-- Changes to requirements, architecture, or acceptance criteria always get entries
-
-### When to supersede instead
-
-Supersede with a new document (rather than editing) when:
-- Replacing the underlying technology (e.g., migrating analytics vendors)
-- Fundamentally changing the privacy or consent model
-- Rearchitecting a feature to the point where the original PRD/TRD is unrecognizable
-
-The threshold is judgment-based: if the volume of changes would confuse someone reading the document relative to its original intent, create a new version.
+- A later revision of the feature is a new change with its own PRD, TRD and deltas, not an edit to an earlier change's documents.
+- PRDs and TRDs have no changelog section. The reason for each change is in the PRD, and the feature log (`references/feature-bundles.md`) records when it was ratified, shipped and canonized.
+- When a change would replace most of a feature's spec units, it is a fundamental change: its deltas replace them, or it is a lineage event (split, merge or drop) recorded in the lineage log. Fundamentally changing the privacy or consent model, or replacing the underlying technology, usually lands here.
 
 ## Templates
 
