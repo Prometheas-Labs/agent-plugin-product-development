@@ -79,7 +79,7 @@ A spec unit is an independently changeable section of a feature spec with a stab
 
 ### Stories and scenarios at the feature root
 
-`stories/` and `scenarios/` at the feature root hold the stories and platform-level scenarios of shipped behavior. Canonization moves a change's stories and scenarios here. Scenarios at the feature root describe shipped behavior, so a failing one means the implementation and the spec have diverged.
+`stories/` and `scenarios/` at the feature root hold the stories and platform-level scenarios of shipped behavior. Canonization moves here the story and scenario files a change's reconciled deltas list; a deferred file stays with the archived change. Scenarios at the feature root describe shipped behavior, so a failing one means the implementation and the spec have diverged.
 
 Surface-specific scenarios stay with their app, under `apps/{surface}/docs/features/{feature}/scenarios/`. A change lists the app-local scenario files it adds or changes (see [changes-and-deltas.md](changes-and-deltas.md#app-local-scenario-files)).
 

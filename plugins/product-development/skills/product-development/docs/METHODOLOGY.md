@@ -33,7 +33,7 @@ A feature lives in its own feature bundle, `docs/product/features/{feature}/`, i
 - The **feature spec**, a feature overview plus facet specs, describes shipped behavior only, in durable tense.
 - A **change** is one bounded addition to or revision of a feature, including its first version. Every PRD and TRD describes a change. Its **deltas** list the spec units it adds, modifies or removes; each modified or removed unit records its base text.
 - A **spec unit** is an independently changeable section of the feature spec with a stable ID, such as `FR-12` invitation expiry or `MEM-02` membership status transitions, or a whole scenario file.
-- **Canonization** makes a shipped change part of the feature spec: it accounts for each requirement and scenario as shipped, changed or deferred, applies the deltas as reconciled with that accounting, moves the change's stories and scenarios to the feature root, archives the change, and logs the outcome.
+- **Canonization** makes a shipped change part of the feature spec: it accounts for each requirement and scenario as shipped, changed or deferred, applies the deltas as reconciled with that accounting, moves the story and scenario files the reconciled deltas list to the feature root, archives the change, and logs the outcome. Every story and scenario file a change adds or revises is a whole-file unit in its deltas, so a deferred one never reaches the feature root.
 - The **feature log** records each feature's dated history and reasons. The **lineage log** records feature splits, merges and drops, dropped changes, and promotion PRs closed without merging.
 
 ### Lifecycle of a change
@@ -41,7 +41,7 @@ A feature lives in its own feature bundle, `docs/product/features/{feature}/`, i
 1. **Shaping.** The change is drafted in `shaping/{feature}--{change}/`. The shaping document and the PRD hold the evidence and the rejected alternatives. A change to an existing feature names it with `x-amends: {feature}`; the ratified feature spec stays in force while the change is worked out.
 2. **Ratification.** The maintainer merges the promotion PR, after the overlap check. The change moves to `features/{feature}/changes/{change}/`. The merge is the approval record.
 3. **Shipped.** Each project names its ship signal, the event that makes a change live. When it fires, a feature-log entry records the evidence. The change stays in `changes/{change}/`.
-4. **Canonization.** After the base check, the deltas are applied to the feature spec, the change's stories and scenarios move to the feature root, the change moves to `changes/archive/YYYY-MM-DD-{change}/` with its ratified deltas intact, and a feature-log entry records the outcome. Deferred requirements become shaping items. The change is now Canonized. The step-by-step workflow comes with #21 (canonize shipped changes into the feature spec).
+4. **Canonization.** After the base check, the deltas are applied to the feature spec, the story and scenario files the reconciled deltas list move to the feature root, the change moves to `changes/archive/YYYY-MM-DD-{change}/` with its ratified deltas intact, and a feature-log entry records the outcome. Deferred requirements become shaping items. The change is now Canonized. The step-by-step workflow comes with #21 (canonize shipped changes into the feature spec).
 
 A change withdrawn before it ships is Dropped: its directory is deleted and the lineage log records why.
 

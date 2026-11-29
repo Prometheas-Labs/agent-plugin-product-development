@@ -74,7 +74,7 @@ A delta lists the spec units a change adds, modifies or removes in one feature s
 - `deltas/{feature}-spec.delta.md` targets the feature overview.
 - A delta that creates a new facet spec targets a document that does not exist yet; canonization creates it from the delta's added units.
 
-List a scenario or story file in the delta of the facet whose behavior it covers. Template: `templates/documents/delta.md.tmpl`.
+List each story and scenario file the change adds or revises in the delta of the facet whose behavior it covers. Template: `templates/documents/delta.md.tmpl`.
 
 ### Format
 
@@ -86,8 +86,8 @@ Fences follow CommonMark. The outer fence is a run of three or more tildes (or b
 
 | Section | Entry holds |
 |---------|-------------|
-| `ADDED` | `Section:` the heading, or heading path, of the feature spec section the unit joins, then `Text:` and the unit. A whole-file unit holds nothing more: its content is the file in the change's `stories/` or `scenarios/`. |
-| `MODIFIED` | `Base text:` and the unit as it stood when the delta was written, then `New text:` and the unit as the change leaves it. A whole-file unit holds only the base text; the new version is the file in the change. |
+| `ADDED` | `Section:` the heading, or heading path, of the feature spec section the unit joins, then `Text:` and the unit. A whole-file unit holds nothing more: its content is the file in the change's `stories/` or `scenarios/`. A reconciled entry for a split file carries `Text:` with the shipped part (see [Deferred stories and scenarios](#deferred-stories-and-scenarios)). |
+| `MODIFIED` | `Base text:` and the unit as it stood when the delta was written, then `New text:` and the unit as the change leaves it. A whole-file unit holds only the base text; the new version is the file in the change. A reconciled entry for a split file adds `New text:` with the shipped part. |
 | `REMOVED` | `Base text:` and the unit as it stood when the delta was written. |
 
 ```markdown
@@ -116,6 +116,8 @@ An invitation that has no response 14 days after it was sent expires. The organi
 
 ### scenarios/invitation-expiry.feature
 
+### stories/US-007-invitation-expiry.md
+
 ## MODIFIED
 
 ### FR-03
@@ -143,7 +145,7 @@ Rules:
 - Copy base text from the current feature spec when the delta is written, without editing it. Base text is the record the base check compares against.
 - A new unit takes the next free number for its prefix (see [feature-bundles.md](feature-bundles.md#spec-units)). The PRD uses the same IDs for the requirements it adds or revises, so each PRD requirement traces to the unit it becomes.
 - Write `Text:` and `New text:` in durable tense. Words such as "will", "now", "no longer" or "new" do not belong in delta text, because they would land in the feature spec.
-- A revised story or scenario file is a `MODIFIED` whole-file unit, so the overlap and base checks cover it. An added story needs no entry; it is new by its ID.
+- Every story and scenario file the change adds or revises is a whole-file unit with its own entry: `ADDED` for a file new to the feature root, `MODIFIED` for a revised one. The overlap and base checks cover it, and canonization moves only the files the reconciled deltas list, so each file follows the coverage accounting. A change that holds a file its deltas don't list cannot be canonized.
 
 ### App-local scenario files
 
@@ -167,7 +169,15 @@ features/shared-calendars/
     scenarios/invitation-responses.feature       the change's revised version
 ```
 
-`decline-with-note`'s delta lists `scenarios/invitation-responses.feature` under `MODIFIED`, with the shipped file as its base text. Until `decline-with-note` is canonized, the shipped version stays at the feature root. At canonization the revised file replaces the shipped one and the added stories and scenarios move to the feature root. The archived change keeps its PRD, TRD and deltas.
+`decline-with-note`'s delta lists `scenarios/invitation-responses.feature` under `MODIFIED`, with the shipped file as its base text. Until `decline-with-note` is canonized, the shipped version stays at the feature root. At canonization the revised file replaces the shipped one and the added story moves to the feature root, because the reconciled deltas list each of them. The archived change keeps its PRD, TRD and deltas, and any story or scenario file the accounting deferred.
+
+### Deferred stories and scenarios
+
+Canonization's accounting decides each story and scenario file, as it decides each requirement:
+
+- **Shipped or changed:** the reconciled delta keeps the file's entry, and canonization moves the file to the feature root.
+- **Deferred:** the reconciled delta drops the file's entry. The file stays in the archived change, and the shaping item the deferral creates starts from a copy of it. A deferred file never reaches the feature root.
+- **Partly shipped:** a file that holds both shipped and deferred scenarios is split. The reconciled entry carries the shipped scenarios as its text, `Text:` for an added file or `New text:` for a revised one, and canonization writes that text at the feature root. The change's own file, with the deferred scenarios, stays in the archived change for the shaping item. A story whose acceptance criteria shipped only in part is split the same way.
 
 ## Overlap check
 
@@ -252,7 +262,7 @@ The skill's test fixture, `tests/fixtures/two-canonizations/`, runs exactly thes
 
 Each project names its **ship signal**, the event that makes a change live: a merge to the default branch, a release, a feature flag reaching everyone. When it fires, a Shipped entry in the feature log records the evidence. The change stays in `changes/{change}/`; it is now Shipped, and canonization is due.
 
-**Canonization** makes the shipped change part of the feature spec. It accounts for each requirement and scenario in the change as shipped, changed or deferred, runs the base check, applies the deltas as reconciled with that accounting, moves the change's stories and scenarios to the feature root, archives the change to `changes/archive/YYYY-MM-DD-{change}/` dated the day of canonization, and writes a Canonized entry in the feature log. Deferred units are left out of the spec and become shaping items; changed units carry the text the maintainer approved. The archive keeps the ratified deltas unchanged.
+**Canonization** makes the shipped change part of the feature spec. It accounts for each requirement and scenario in the change as shipped, changed or deferred, runs the base check, applies the deltas as reconciled with that accounting, moves the story and scenario files the reconciled deltas list to the feature root, archives the change to `changes/archive/YYYY-MM-DD-{change}/` dated the day of canonization, and writes a Canonized entry in the feature log. Deferred units, including deferred story and scenario files, are left out of the spec and become shaping items; changed units carry the text the maintainer approved. The archive keeps the ratified deltas unchanged.
 
 The step-by-step canonization workflow comes with #21 (canonize shipped changes into the feature spec). This reference defines the contract it consumes.
 

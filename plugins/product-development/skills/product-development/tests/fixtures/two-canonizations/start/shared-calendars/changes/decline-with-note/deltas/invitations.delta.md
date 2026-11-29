@@ -21,6 +21,8 @@ Text:
 Only the organizer sees a decline note.
 ~~~
 
+### stories/US-008-decline-with-note.md
+
 ## MODIFIED
 
 ### FR-03

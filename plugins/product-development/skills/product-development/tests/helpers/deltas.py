@@ -142,6 +142,17 @@ def parse_delta(path):
     return entries
 
 
+def file_units(deltas):
+    """Map each whole-file unit's path to (section, text), where text is the
+    Text or New text a reconciled entry carries for a split file, or None."""
+    units = {}
+    for delta in deltas:
+        for e in parse_delta(delta):
+            if e["kind"] == "file":
+                units[e["unit"]] = (e["section"], e["fields"].get("Text", e["fields"].get("New text")))
+    return units
+
+
 def delta_files(change_dir, deltas_dir=None):
     d = Path(deltas_dir) if deltas_dir else Path(change_dir) / "deltas"
     files = sorted(d.glob("*.delta.md"))
@@ -343,30 +354,46 @@ def canonize(feature_dir, change, date, deltas_dir=None):
         print(f"base check failed: rebase the deltas of {change} before canonizing")
         return 1
 
-    files = {}
-    for delta in delta_files(change_dir, deltas_dir):
-        for e in parse_delta(delta):
-            if e["kind"] == "file":
-                files[e["unit"]] = e["section"]
-    # A revised story or scenario must be named in the deltas.
-    moves = []
+    # Every story and scenario file the change holds is a whole-file unit
+    # of its ratified deltas. Canonization moves only the files its
+    # reconciled deltas list; a file the accounting deferred stays with the
+    # archived change.
+    ratified = file_units(delta_files(change_dir))
+    reconciled = file_units(delta_files(change_dir, deltas_dir))
+    held = []
     for sub in ("stories", "scenarios"):
-        for src in sorted((change_dir / sub).glob("*")) if (change_dir / sub).is_dir() else []:
-            rel = f"{sub}/{src.name}"
-            dest = feature / rel
-            if dest.exists() and files.get(rel) != "MODIFIED":
-                print(f"{rel}: the change revises a feature-root file its deltas do not list")
-                return 1
-            moves.append((src, dest))
+        d = change_dir / sub
+        held += [f"{sub}/{f.name}" for f in sorted(d.iterdir())] if d.is_dir() else []
+    for rel in held:
+        if ratified.get(rel, ("",))[0] not in ("ADDED", "MODIFIED"):
+            print(f"{rel}: the change holds this file, but its deltas do not list it")
+            return 1
+    writes, deferred = [], []
+    for rel, (section, text) in reconciled.items():
+        if section == "REMOVED":
+            continue
+        if text is None and rel not in held:
+            print(f"{rel}: the deltas list this file, but the change does not hold it")
+            return 1
+        writes.append((rel, text))
+    for rel in held:
+        if rel not in reconciled:
+            deferred.append(rel)
 
     for delta in delta_files(change_dir, deltas_dir):
         apply_delta(feature / target_name(delta), parse_delta(delta))
-    for rel, section in files.items():
+    for rel, (section, _) in reconciled.items():
         if section == "REMOVED":
             (feature / rel).unlink()
-    for src, dest in moves:
+    for rel, text in writes:
+        dest = feature / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(str(src), str(dest))
+        if text is None:
+            shutil.move(str(change_dir / rel), str(dest))
+        else:
+            # A split file: the reconciled entry carries the shipped part, and
+            # the change's file, with the deferred part, is archived.
+            dest.write_text(text.rstrip("\n") + "\n")
     for sub in ("stories", "scenarios"):
         d = change_dir / sub
         if d.is_dir() and not any(d.iterdir()):
@@ -378,6 +405,8 @@ def canonize(feature_dir, change, date, deltas_dir=None):
         front, body = split_front_matter(doc.read_text())
         if front:
             doc.write_text(front.replace("\nstatus: stable\n", "\nstatus: deprecated\n") + body)
+    for rel in deferred:
+        print(f"deferred: {rel} stays in {archive.relative_to(feature)}")
     print(f"canonized {change} into {feature.name}; archived as {archive.relative_to(feature)}")
     return 0
 

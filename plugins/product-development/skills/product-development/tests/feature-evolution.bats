@@ -205,6 +205,9 @@ joined() {
   grep -q "A change carries its own stories and scenarios until it is canonized" "$ref"
   grep -q "changes/decline-with-note/" "$ref"
   grep -q "scenarios/invitation-responses.feature       the change's revised version" "$ref"
+  grep -q "### Deferred stories and scenarios" "$ref"
+  grep -q "Every story and scenario file the change adds or revises is a whole-file unit with its own entry" "$ref"
+  refute_grep -q "An added story needs no entry" "$ref"
 }
 
 @test "canonization is summarized and its workflow reference is left to issue #21" {
@@ -416,13 +419,74 @@ stage_fixture() {
   rm -rf "$work"
 }
 
+# Writes invite-expiry's deltas as reconciled at canonization, through a
+# sed script, to $WORK/reconciled.
+reconcile_invite_expiry() {
+  mkdir -p "$WORK/reconciled"
+  sed "$1" "$FEATURE/changes/invite-expiry/deltas/invitations.delta.md" > "$WORK/reconciled/invitations.delta.md"
+}
+
+@test "helper: a deferred scenario file stays out of the feature root" {
+  stage_fixture
+  # The accounting defers the expiry scenarios: the reconciled delta drops the file.
+  reconcile_invite_expiry '/^### scenarios\/invitation-expiry.feature$/d'
+  run python3 "$DELTAS" canonize "$FEATURE" invite-expiry --date 2026-12-01 --deltas "$WORK/reconciled"
+  [ "$status" -eq 0 ]
+  grep -qx "deferred: scenarios/invitation-expiry.feature stays in changes/archive/2026-12-01-invite-expiry" <<< "$output"
+  [ ! -e "$FEATURE/scenarios/invitation-expiry.feature" ]
+  [ -f "$FEATURE/changes/archive/2026-12-01-invite-expiry/scenarios/invitation-expiry.feature" ]
+  [ -f "$FEATURE/stories/US-007-invitation-expiry.md" ]
+  rm -rf "$WORK"
+}
+
+@test "helper: a file with shipped and deferred scenarios is split at canonization" {
+  stage_fixture
+  # Only the first scenario shipped. The reconciled entry carries the shipped part.
+  reconcile_invite_expiry '/^### scenarios\/invitation-expiry.feature$/a\
+\
+Text:\
+\
+~~~gherkin\
+# Traces: US-007\
+Feature: Invitation expiry\
+  An unanswered invitation expires after 14 days.\
+\
+  Scenario: An unanswered invitation expires after 14 days\
+    Given an organizer invited me to an event 14 days ago\
+    And I have not responded\
+    When the invitation expires\
+    Then the organizer is told that my invitation expired\
+~~~
+'
+  run python3 "$DELTAS" canonize "$FEATURE" invite-expiry --date 2026-12-01 --deltas "$WORK/reconciled"
+  [ "$status" -eq 0 ]
+  grep -q "An unanswered invitation expires after 14 days" "$FEATURE/scenarios/invitation-expiry.feature"
+  refute_grep -q "An expired invitation can't be accepted" "$FEATURE/scenarios/invitation-expiry.feature"
+  # The change's file, with the deferred scenario, stays in the archive.
+  grep -q "An expired invitation can't be accepted" "$FEATURE/changes/archive/2026-12-01-invite-expiry/scenarios/invitation-expiry.feature"
+  rm -rf "$WORK"
+}
+
+@test "helper: an added story its deltas don't list is refused" {
+  stage_fixture
+  printf '%s\n' '---' 'type: story' 'title: "US-009: Extra"' 'description: Extra.' 'status: stable' '---' '' '# US-009: Extra' \
+    > "$FEATURE/changes/invite-expiry/stories/US-009-extra.md"
+  local before
+  before="$(snapshot "$WORK")"
+  run python3 "$DELTAS" canonize "$FEATURE" invite-expiry --date 2026-12-01
+  [ "$status" -eq 1 ]
+  grep -qx "stories/US-009-extra.md: the change holds this file, but its deltas do not list it" <<< "$output"
+  [ "$(snapshot "$WORK")" = "$before" ]
+  rm -rf "$WORK"
+}
+
 @test "helper: a change that revises a feature-root story its deltas don't list is refused" {
   stage_fixture
   cp "$FEATURE/stories/US-001-respond-to-invitation.md" "$FEATURE/changes/invite-expiry/stories/"
   echo "- [ ] An extra criterion" >> "$FEATURE/changes/invite-expiry/stories/US-001-respond-to-invitation.md"
   run python3 "$DELTAS" canonize "$FEATURE" invite-expiry --date 2026-12-01
   [ "$status" -eq 1 ]
-  grep -q "stories/US-001-respond-to-invitation.md: the change revises a feature-root file its deltas do not list" <<< "$output"
+  grep -qx "stories/US-001-respond-to-invitation.md: the change holds this file, but its deltas do not list it" <<< "$output"
   [ -d "$FEATURE/changes/invite-expiry" ]
   rm -rf "$WORK"
 }

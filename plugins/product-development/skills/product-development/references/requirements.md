@@ -110,6 +110,7 @@ A PRD is ready for User Stories when:
 
 Deltas are ready when:
 - Every requirement the PRD adds, revises or removes has a delta entry with the same ID
+- Every story and scenario file the change adds or revises has a whole-file entry
 - Every modified or removed unit records base text copied from the current feature spec
 - Added and new text is in durable tense
 

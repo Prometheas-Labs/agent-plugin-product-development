@@ -161,7 +161,8 @@ Product specs evolve through ratified changes:
   them. They have no changelog: each feature's `log.md` records its history and
   reasons, and `features/log.md` records feature splits, merges and drops.
 - A change keeps its own stories and scenarios until canonization moves them to
-  the feature root.
+  the feature root. Each file is a unit in the change's deltas, so a deferred
+  one stays with the archived change.
 - BDD scenarios are living and self-verifying; when behavior changes, scenarios
   update and the test suite validates the spec.
 - Governance docs such as constitution and vision are never edited after

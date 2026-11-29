@@ -23,6 +23,8 @@ An invitation that has no response 14 days after it was sent expires. The organi
 
 ### scenarios/invitation-expiry.feature
 
+### stories/US-007-invitation-expiry.md
+
 ## MODIFIED
 
 ### FR-03
