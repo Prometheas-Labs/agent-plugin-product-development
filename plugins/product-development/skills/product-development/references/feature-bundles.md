@@ -32,7 +32,7 @@ docs/product/features/
   {feature}/
     index.md                     OKF listing, generated
     log.md                       feature log: dated history and reasons
-    {feature}-spec.md         feature overview
+    {feature}-spec.md            feature overview
     {facet}.md                   facet specs: one user type, workflow or contract each
     stories/                     stories for shipped behavior
     scenarios/*.feature          scenarios for shipped behavior

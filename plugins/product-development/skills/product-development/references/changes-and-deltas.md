@@ -52,15 +52,15 @@ Ratified and Shipped share a path. Read the feature log to tell them apart: a Sh
 ## Change directory
 
 ```
-shaping/{feature}--{change}/          while shaped and in review
-  {change}.md                            shaping document (type: shaping)
-  PRD.md                                 type: prd
-  TRD.md                                 type: trd
-  deltas/{facet}.delta.md                type: delta
-  stories/US-<NNN>-<short-name>.md       type: story
+shaping/{feature}--{change}/           while shaped and in review
+  {change}.md                          shaping document (type: shaping)
+  PRD.md                               type: prd
+  TRD.md                               type: trd
+  deltas/{facet}.delta.md              type: delta
+  stories/US-<NNN>-<short-name>.md     type: story
   scenarios/*.feature
 
-features/{feature}/changes/{change}/  once ratified, until canonized
+features/{feature}/changes/{change}/   once ratified, until canonized
   (the same files)
 ```
 
