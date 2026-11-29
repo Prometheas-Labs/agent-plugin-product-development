@@ -148,9 +148,10 @@ that pull request's running checks; runs for pushes to `main` never cancel or
 replace each other.
 
 When you add a suite, add it to both the list above and the `suite` matrix in
-the workflow. `tests/ci-workflow.bats` fails when the two differ, and when the
-block holds a command other than `nix develop -c bats <path>` or
-`git diff --check`. Its checks live in `tests/ci-workflow-check.py`.
+the workflow. `tests/ci-workflow.bats` fails when the two differ, when this
+section holds more than one code block, and when the block holds a command
+other than `nix develop -c bats <path>` or `git diff --check`. Its checks live
+in `tests/ci-workflow-check.py`.
 
 The guard also requires the workflow to match `EXPECTED` in
 `tests/ci-workflow-check.py` exactly, apart from the suite list and the action

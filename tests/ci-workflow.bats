@@ -53,6 +53,28 @@ print(target)
 PY
 }
 
+# Prints the workflow matrix as `nix develop -c bats <suite>` lines.
+matrix_commands() {
+  python3 - "$WORKFLOW" <<'PY'
+import sys
+
+import yaml
+
+with open(sys.argv[1], encoding="utf-8") as handle:
+    workflow = yaml.safe_load(handle)
+for suite in workflow["jobs"]["bats"]["strategy"]["matrix"]["suite"]:
+    print("nix develop -c bats " + suite)
+PY
+}
+
+# Writes $BATS_TEST_TMPDIR/development.md with <body> as the whole
+# "Running Tests" section and prints its path.
+doc_with() {
+  local doc="$BATS_TEST_TMPDIR/development.md"
+  printf '# Development\n\n## Running Tests\n\n%s\n\n## Repository Structure\n\n```text\nagent-plugins/\n```\n' "$1" >"$doc"
+  echo "$doc"
+}
+
 # Passes when the check passes; prints its output otherwise.
 assert_check_passes() {
   run check "$@"
@@ -216,32 +238,67 @@ job["steps"][-1]["env"] = {"SUITE": "tests/ci-workflow.bats"}
   assert_check_passes suites
 }
 
+@test "suites check passes on a docs block built from the matrix" {
+  local doc
+  doc="$(doc_with "$(printf '```bash\n%s\ngit diff --check\n```' "$(matrix_commands)")")"
+  assert_check_passes suites "$WORKFLOW" "$doc"
+}
+
+@test "suites check reads a tilde-fenced docs block" {
+  local doc
+  doc="$(doc_with "$(printf '~~~bash\n%s\n~~~' "$(matrix_commands)")")"
+  assert_check_passes suites "$WORKFLOW" "$doc"
+}
+
+@test "suites check rejects a second backtick-fenced block" {
+  local doc
+  doc="$(doc_with "$(printf '```bash\n%s\n```\n\n```bash\nnix develop -c bats tests/not-in-ci.bats\n```' "$(matrix_commands)")")"
+  assert_check_rejects "exactly one code block, found 2" suites "$WORKFLOW" "$doc"
+}
+
+@test "suites check rejects a second tilde-fenced block" {
+  local doc
+  doc="$(doc_with "$(printf '```bash\n%s\n```\n\n~~~bash\nnix develop -c bats tests/not-in-ci.bats\n~~~' "$(matrix_commands)")")"
+  assert_check_rejects "exactly one code block, found 2" suites "$WORKFLOW" "$doc"
+}
+
+@test "suites check rejects a second block in a subsection" {
+  local doc
+  doc="$(doc_with "$(printf '```bash\n%s\n```\n\n### More\n\n```bash\nnix develop -c bats tests/not-in-ci.bats\n```' "$(matrix_commands)")")"
+  assert_check_rejects "exactly one code block, found 2" suites "$WORKFLOW" "$doc"
+}
+
+@test "suites check closes a fence only with the same delimiter" {
+  local doc
+  doc="$(doc_with "$(printf '~~~bash\n%s\n```\nnix develop -c bats tests/not-in-ci.bats\n~~~' "$(matrix_commands)")")"
+  assert_check_rejects "unrecognized command in Running Tests: '\`\`\`'" suites "$WORKFLOW" "$doc"
+}
+
+@test "suites check rejects an unclosed fence" {
+  local doc
+  doc="$(doc_with "$(printf '~~~bash\n%s' "$(matrix_commands)")")"
+  assert_check_rejects "unclosed code fence" suites "$WORKFLOW" "$doc"
+}
+
 @test "suites check rejects a documented suite missing from the matrix" {
   local doc
-  doc="$(broken_copy "$DEV_DOC" development.md \
-    "nix develop -c bats tests/ci-workflow.bats" \
-    "nix develop -c bats tests/ci-workflow.bats
-nix develop -c bats tests/missing.bats")"
+  doc="$(doc_with "$(printf '```bash\n%s\nnix develop -c bats tests/missing.bats\n```' "$(matrix_commands)")")"
   assert_check_rejects "in docs but not in the workflow matrix: tests/missing.bats" \
     suites "$WORKFLOW" "$doc"
 }
 
 @test "suites check reads indented suite lines in the docs block" {
   local doc
-  doc="$(broken_copy "$DEV_DOC" development.md \
-    "nix develop -c bats tests/ci-workflow.bats" \
-    "nix develop -c bats tests/ci-workflow.bats
-  nix develop -c bats tests/indented.bats")"
+  doc="$(doc_with "$(printf '```bash\n%s\n  nix develop -c bats tests/indented.bats\n```' "$(matrix_commands)")")"
   assert_check_rejects "in docs but not in the workflow matrix: tests/indented.bats" \
     suites "$WORKFLOW" "$doc"
 }
 
 @test "suites check rejects an unrecognized command in the docs block" {
   local doc
-  doc="$(broken_copy "$DEV_DOC" development.md \
-    "nix develop -c bats tests/ci-workflow.bats" \
-    "nix develop --command bats tests/ci-workflow.bats")"
-  assert_check_rejects "unrecognized command in Running Tests" suites "$WORKFLOW" "$doc"
+  doc="$(doc_with "$(printf '```bash\n%s\nnix develop --command bats tests/other.bats\n```' "$(matrix_commands)")")"
+  assert_check_rejects "unrecognized command in Running Tests: 'nix develop --command bats tests/other.bats'" \
+    suites "$WORKFLOW" "$doc"
 }
 
 @test "suites check rejects a matrix suite missing from docs" {
@@ -252,8 +309,8 @@ nix develop -c bats tests/missing.bats")"
 }
 
 @test "suites check fails when docs have no Running Tests section" {
-  local doc
-  doc="$(broken_copy "$DEV_DOC" development.md "## Running Tests" "## Tests")"
+  local doc="$BATS_TEST_TMPDIR/development.md"
+  printf '# Development\n\n## Tests\n\n```bash\nnix develop -c bats tests/ci-workflow.bats\n```\n' >"$doc"
   assert_check_rejects "no '## Running Tests' section" suites "$WORKFLOW" "$doc"
 }
 

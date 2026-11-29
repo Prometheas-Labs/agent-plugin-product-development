@@ -165,14 +165,18 @@ def check_shape(workflow, args):
 NON_SUITE_COMMANDS = {"git diff --check"}
 
 SUITE_COMMAND = re.compile(r"nix develop -c bats (\S+)")
+FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
 
 
 def documented_suites(doc_path):
     """Returns the suite paths in the "Running Tests" block, in order.
 
-    The section runs from "## Running Tests" to the next level-2 heading
-    and must hold exactly one fenced block. Every command in it must be a
-    `nix develop -c bats <path>` line or one of NON_SUITE_COMMANDS.
+    The section runs from "## Running Tests" to the next level-1 or level-2
+    heading outside a code block, and must hold exactly one fenced code
+    block. A fence is three or more backticks or tildes; it closes only on
+    a line of the same character, at least as long, with nothing after it.
+    Every command in the block must be a `nix develop -c bats <path>` line
+    or one of NON_SUITE_COMMANDS.
     """
     lines = pathlib.Path(doc_path).read_text(encoding="utf-8").splitlines()
     try:
@@ -180,21 +184,19 @@ def documented_suites(doc_path):
     except StopIteration:
         raise CheckFailed("%s has no '## Running Tests' section" % doc_path)
 
-    section = []
+    blocks, block, fence = [], None, None
     for line in lines[start + 1 :]:
-        if re.match(r"##\s", line):
-            break
-        section.append(line)
-
-    blocks, block = [], None
-    for line in section:
-        if line.strip().startswith("```"):
-            if block is None:
-                block = []
-            else:
-                blocks.append(block)
-                block = None
-        elif block is not None:
+        if block is None:
+            if re.match(r"#{1,2}\s", line):
+                break
+            match = FENCE.fullmatch(line)
+            # A backtick fence's info string cannot hold a backtick.
+            if match and not (match.group(1)[0] == "`" and "`" in match.group(2)):
+                block, fence = [], match.group(1)
+        elif re.fullmatch(r" {0,3}%s{%d,}\s*" % (re.escape(fence[0]), len(fence)), line):
+            blocks.append(block)
+            block = None
+        else:
             block.append(line)
     if block is not None:
         raise CheckFailed("Running Tests has an unclosed code fence")
