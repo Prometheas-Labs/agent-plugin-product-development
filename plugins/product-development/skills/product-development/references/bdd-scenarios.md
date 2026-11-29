@@ -1,7 +1,5 @@
 # BDD Scenarios
 
-This file keeps its `phase-4-scenarios.md` name as a legacy compatibility path. The public workflow name is BDD Scenarios.
-
 Scenarios are **living + self-verifying** artifacts (see `docs/METHODOLOGY.md`). They are tied to automated tests via step definitions. When behavior changes, the scenario is updated and the test suite validates that the specification matches reality. A failing scenario means the spec and the implementation have diverged.
 
 ## Inputs

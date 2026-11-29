@@ -17,15 +17,15 @@ This plugin guides agents through product artifacts in a deliberate sequence,
 with human review gates between each workflow:
 
 ```text
-Project Setup  ->  Foundation Stage  ->  Discovery and Design  ->  Requirements  ->  User Stories  ->  BDD Scenarios  ->  Implementation Planning
-                         |                       |                    |                |                |
-                  Foundation Gate          Design Approval       PRD/TRD Approval  Story Approval  Scenario Approval
+Project Setup  ->  Foundation workflow  ->  Discovery and Design  ->  Requirements  ->  User Stories  ->  BDD Scenarios  ->  Implementation Planning
+                            |                       |                    |                |                |
+                     Foundation Gate          Design Approval       PRD/TRD Approval  Story Approval  Scenario Approval
 ```
 
-Foundation Stage contains Product Constitution approval and the Product Vision
-workflow. Foundation Gate blocks the first PRD until constitution is approved
-and versioned, and vision is approved and versioned. Discovery and Design can
-still happen before the gate passes. Each approval point pauses for review
+The Foundation workflow contains Product Constitution approval and the Product
+Vision workflow. Foundation Gate blocks the first PRD until constitution is
+approved and versioned, and vision is approved and versioned. Discovery and
+Design can still happen before the gate passes. Each approval point pauses for review
 before the agent proceeds.
 
 ## Start A Product Workflow
@@ -63,8 +63,8 @@ At each gate, you can:
 | Workflow | Artifact | Location |
 | --- | --- | --- |
 | Project Setup | Documentation structure | `docs/product/README.md`, `docs/product/AGENTS.md` |
-| Foundation Stage | Constitution | `docs/product/constitution.md`, `docs/product/constitutions/constitution-vX.Y.Z.md` |
-| Foundation Stage | Product vision | `docs/product/vision.md`, `docs/product/visions/vision-vX.Y.Z.md` |
+| Foundation workflow | Constitution | `docs/product/constitution.md`, `docs/product/constitutions/constitution-vX.Y.Z.md` |
+| Foundation workflow | Product vision | `docs/product/vision.md`, `docs/product/visions/vision-vX.Y.Z.md` |
 | Discovery and Design | Design document | `docs/plans/YYYY-MM-DD-<topic>-design.md` |
 | Requirements | PRD | `docs/product/features/{feature}/PRD.md` |
 | Requirements | TRD | `docs/product/features/{feature}/TRD.md` |

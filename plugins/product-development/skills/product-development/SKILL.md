@@ -12,7 +12,7 @@ Guide features through the product development lifecycle from idea to implementa
 ```
 [Project Setup]                              ← one-time setup (scripts/init.sh)
   ↓
-Foundation Stage
+Foundation workflow
   ├─ Product Constitution approval
   ├─ Product Vision workflow (Vision Grill)
   ├─ additional product-anchor workflows (planned extension point)
@@ -31,7 +31,7 @@ BDD Scenarios
 Implementation Planning
 ```
 
-Foundation Stage does not block brainstorming or design exploration. Foundation Gate blocks creation of the first PRD. Later PRDs must check constitution and vision alignment before proceeding.
+The Foundation workflow does not block brainstorming or design exploration. Foundation Gate blocks creation of the first PRD. Later PRDs must check constitution and vision alignment before proceeding.
 
 ## Workflows
 
@@ -48,7 +48,7 @@ Foundation Stage does not block brainstorming or design exploration. Foundation 
 
 **This workflow runs once per project.** Skip if `docs/product/README.md` already exists.
 
-### Foundation Stage
+### Foundation workflow
 
 **Trigger:** `docs/product/constitution.md` or `docs/product/vision.md` is missing, the user asks to create or update product-anchor docs, or the agent is preparing to start the first feature PRD and must verify Foundation Gate before drafting.
 
@@ -79,7 +79,7 @@ Foundation Stage does not block brainstorming or design exploration. Foundation 
 
 **Required inputs:** Approved design document, approved, versioned `docs/product/constitution.md`, and approved, versioned `docs/product/vision.md`. Missing, unapproved, or unversioned foundation documents block first-PRD requirements work.
 
-**Process:** Create product and technical requirements documents. Consult `references/phase-2-requirements.md` for structure, conventions, constitution alignment, and vision alignment.
+**Process:** Create product and technical requirements documents. Consult `references/requirements.md` for structure, conventions, constitution alignment, and vision alignment.
 
 **Gate:** The PRD defines *what*; the TRD defines *how*. Present the PRD for human approval before writing the TRD. This prevents wasted architectural work if the requirements shift.
 
@@ -95,7 +95,7 @@ Foundation Stage does not block brainstorming or design exploration. Foundation 
 
 **Trigger:** PRD and TRD are reviewed and stable.
 
-**Process:** Decompose PRD requirements into user-facing narratives. Consult `references/phase-3-user-stories.md` for format, sizing guidance, and acceptance criteria conventions.
+**Process:** Decompose PRD requirements into user-facing narratives. Consult `references/user-stories.md` for format, sizing guidance, and acceptance criteria conventions.
 
 **Output:** Story files at `docs/product/features/{feature}/stories/`.
 
@@ -107,7 +107,7 @@ Foundation Stage does not block brainstorming or design exploration. Foundation 
 
 **Trigger:** User stories have acceptance criteria defined.
 
-**Process:** Express acceptance criteria as Gherkin scenarios. Consult `references/phase-4-scenarios.md` for the boundary rule, file placement, and writing conventions.
+**Process:** Express acceptance criteria as Gherkin scenarios. Consult `references/bdd-scenarios.md` for the boundary rule, file placement, and writing conventions.
 
 **Output:**
 - Platform-level scenarios: `docs/product/features/{feature}/scenarios/*.feature`
@@ -203,10 +203,10 @@ For each writing workflow, dispatch a sub-agent with only the inputs it needs:
 
 | Workflow | Sub-agent receives | Sub-agent returns |
 |----------|-------------------|-------------------|
-| Requirements PRD | Design doc, constitution, vision, `references/phase-2-requirements.md`, example features | PRD written to disk |
-| Requirements TRD | Approved PRD, constitution, vision, `references/phase-2-requirements.md`, example features | TRD written to disk |
-| User Stories | Approved PRD, TRD, constitution, vision, `references/phase-3-user-stories.md` | Story files written to disk |
-| BDD Scenarios | User stories, TRD, constitution, vision, `references/phase-4-scenarios.md` | `.feature` files written to disk |
+| Requirements PRD | Design doc, constitution, vision, `references/requirements.md`, example features | PRD written to disk |
+| Requirements TRD | Approved PRD, constitution, vision, `references/requirements.md`, example features | TRD written to disk |
+| User Stories | Approved PRD, TRD, constitution, vision, `references/user-stories.md` | Story files written to disk |
+| BDD Scenarios | User stories, TRD, constitution, vision, `references/bdd-scenarios.md` | `.feature` files written to disk |
 
 The main context reviews sub-agent output with the human and iterates if needed.
 
@@ -234,14 +234,14 @@ Not every feature starts at the beginning. Match the entry point to the current 
 | Starting point | Enter at |
 |---------------|----------|
 | No `docs/product/` directory | Project Setup |
-| Missing, unapproved, or unversioned constitution or vision before first PRD | Foundation Stage |
+| Missing, unapproved, or unversioned constitution or vision before first PRD | Foundation workflow |
 | Vague idea, no clarity on approach | Discovery and Design |
 | Clear requirements, needs documentation | Requirements after Foundation Gate |
 | PRD exists, needs decomposition | User Stories |
 | Stories exist, needs testable criteria | BDD Scenarios |
 | Scenarios exist, needs implementation | Implementation Planning |
 
-Clear requirements may skip brainstorming only after Foundation Gate passes. If this is the first PRD and `docs/product/constitution.md` or `docs/product/vision.md` is missing, unapproved, or unversioned, run Foundation Stage before Requirements.
+Clear requirements may skip brainstorming only after Foundation Gate passes. If this is the first PRD and `docs/product/constitution.md` or `docs/product/vision.md` is missing, unapproved, or unversioned, run the Foundation workflow before Requirements.
 
 ## Skill Delegation
 
@@ -267,14 +267,14 @@ When updating an existing spec, append to its changelog with date, change, and r
 
 ## Reference Files
 
-Detailed guidance for each workflow lives in reference files to keep context targeted. The `phase-*` filenames are legacy compatibility paths; load them by the workflow names below:
+Detailed guidance for each workflow lives in reference files to keep context targeted. Each file is named for its workflow:
 
 - **`references/initialization.md`** — Project initialization workflow, placeholders, post-init steps
 - **`references/product-constitution.md`** — Product Constitution workflow, Foundation Gate, Constitution Grill, versioning, amendment behavior, and alignment checks
 - **`references/product-vision.md`** — Product Vision workflow, Foundation Gate, Vision Grill, versioning, and context/ADR coordination
-- **`references/phase-2-requirements.md`** — PRD and TRD structure, conventions, constitution and vision checks
-- **`references/phase-3-user-stories.md`** — Story format, acceptance criteria, sizing
-- **`references/phase-4-scenarios.md`** — Gherkin conventions, boundary rule, file placement
+- **`references/requirements.md`** — PRD and TRD structure, conventions, constitution and vision checks
+- **`references/user-stories.md`** — Story format, acceptance criteria, sizing
+- **`references/bdd-scenarios.md`** — Gherkin conventions, boundary rule, file placement
 - **`docs/METHODOLOGY.md`** — Specification evolution strategies, changelog conventions, supersession rules
 
 Load `references/source/product-constitution-guide.md` only through `references/product-constitution.md` when exact source detail is needed. Load `references/source/vision-document-guide.md` only through `references/product-vision.md` when exact source detail is needed.

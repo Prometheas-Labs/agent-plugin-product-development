@@ -181,5 +181,5 @@ agent-plugins/
 ```
 
 Reference files are loaded by the agent only when it enters the corresponding
-workflow, keeping context focused. The `phase-*` reference filenames remain for
-compatibility.
+workflow, keeping context focused. Each reference file is named for its
+workflow.

@@ -273,10 +273,10 @@ refute_grep() {
 }
 
 @test "requirements reference uses dynamic constitution alignment" {
-  grep -q "PASS/RISK/FAIL/N/A" "$SCRIPT_DIR/references/phase-2-requirements.md"
-  grep -q "FAIL against the constitution blocks the PRD" "$SCRIPT_DIR/references/phase-2-requirements.md"
-  grep -q "vision.md.*ratify or migrate" "$SCRIPT_DIR/references/phase-2-requirements.md"
-  ! grep -q "five constitutional principles" "$SCRIPT_DIR/references/phase-2-requirements.md"
+  grep -q "PASS/RISK/FAIL/N/A" "$SCRIPT_DIR/references/requirements.md"
+  grep -q "FAIL against the constitution blocks the PRD" "$SCRIPT_DIR/references/requirements.md"
+  grep -q "vision.md.*ratify or migrate" "$SCRIPT_DIR/references/requirements.md"
+  ! grep -q "five constitutional principles" "$SCRIPT_DIR/references/requirements.md"
 }
 
 @test "constitution reference routes through source archive and overrides source paths" {
@@ -287,12 +287,12 @@ refute_grep() {
 }
 
 @test "downstream workflows preserve constitution and vision alignment" {
-  grep -q "docs/product/constitution.md" "$SCRIPT_DIR/references/phase-3-user-stories.md"
-  grep -q "docs/product/vision.md" "$SCRIPT_DIR/references/phase-3-user-stories.md"
-  grep -q "Constitutional constraints and approved vision intent are preserved" "$SCRIPT_DIR/references/phase-3-user-stories.md"
-  grep -q "docs/product/constitution.md" "$SCRIPT_DIR/references/phase-4-scenarios.md"
-  grep -q "docs/product/vision.md" "$SCRIPT_DIR/references/phase-4-scenarios.md"
-  grep -q "Constitutional behaviors have coverage" "$SCRIPT_DIR/references/phase-4-scenarios.md"
+  grep -q "docs/product/constitution.md" "$SCRIPT_DIR/references/user-stories.md"
+  grep -q "docs/product/vision.md" "$SCRIPT_DIR/references/user-stories.md"
+  grep -q "Constitutional constraints and approved vision intent are preserved" "$SCRIPT_DIR/references/user-stories.md"
+  grep -q "docs/product/constitution.md" "$SCRIPT_DIR/references/bdd-scenarios.md"
+  grep -q "docs/product/vision.md" "$SCRIPT_DIR/references/bdd-scenarios.md"
+  grep -q "Constitutional behaviors have coverage" "$SCRIPT_DIR/references/bdd-scenarios.md"
   grep -q "Load the approved constitution and approved vision" "$SCRIPT_DIR/SKILL.md"
   grep -q "| Requirements TRD | Approved PRD, constitution, vision" "$SCRIPT_DIR/SKILL.md"
 }
@@ -365,4 +365,22 @@ refute_grep() {
   [ "$status" -eq 0 ]
   grep -q '`shared-calendars/`' "$TEST_PROJECT/docs/product/AGENTS.md"
   refute_grep -q '`AGENTS.md/`' "$TEST_PROJECT/docs/product/AGENTS.md"
+}
+
+# --- Workflow names ---
+
+@test "Foundation Stage is renamed to the Foundation workflow" {
+  grep -q "### Foundation workflow" "$SCRIPT_DIR/SKILL.md"
+  refute_grep -rq "Foundation Stage" "$SCRIPT_DIR/SKILL.md" "$SCRIPT_DIR/references" "$SCRIPT_DIR/templates" "$SCRIPT_DIR/docs" "$SCRIPT_DIR/scripts" "$REPO_ROOT/plugins/product-development/README.md"
+}
+
+@test "workflow references use workflow names and nothing links the old phase names" {
+  [ -f "$SCRIPT_DIR/references/requirements.md" ]
+  [ -f "$SCRIPT_DIR/references/user-stories.md" ]
+  [ -f "$SCRIPT_DIR/references/bdd-scenarios.md" ]
+  [ ! -e "$SCRIPT_DIR/references/phase-2-requirements.md" ]
+  [ ! -e "$SCRIPT_DIR/references/phase-3-user-stories.md" ]
+  [ ! -e "$SCRIPT_DIR/references/phase-4-scenarios.md" ]
+  run grep -rnE 'phase-[234]-(requirements|user-stories|scenarios)' "$REPO_ROOT" --exclude-dir=.git --exclude=init.bats
+  [ "$status" -eq 1 ]
 }

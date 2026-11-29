@@ -1,14 +1,12 @@
 # Requirements (PRD + TRD)
 
-This file keeps its `phase-2-requirements.md` name as a legacy compatibility path. The public workflow name is Requirements.
-
 ## Inputs
 
 - Approved design document from Discovery and Design
 - `docs/product/constitution.md` - approved governance principles with version metadata. Required before the first PRD.
 - `docs/product/vision.md` - approved, versioned product north star. Required before the first PRD.
 
-If this is the first PRD and either foundation document is missing, unapproved, or unversioned, stop and run Foundation Stage before drafting requirements.
+If this is the first PRD and either foundation document is missing, unapproved, or unversioned, stop and run the Foundation workflow before drafting requirements.
 
 Later PRDs must still load the approved, versioned constitution and approved, versioned vision for alignment checks.
 

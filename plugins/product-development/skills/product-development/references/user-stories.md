@@ -1,7 +1,5 @@
 # User Stories
 
-This file keeps its `phase-3-user-stories.md` name as a legacy compatibility path. The public workflow name is User Stories.
-
 ## Inputs
 
 - Approved PRD at `docs/product/features/{feature}/PRD.md`
