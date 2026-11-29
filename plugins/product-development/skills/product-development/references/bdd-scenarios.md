@@ -1,21 +1,22 @@
 # BDD Scenarios
 
-This file keeps its `phase-4-scenarios.md` name as a legacy compatibility path. The public workflow name is BDD Scenarios.
-
 Scenarios are **living + self-verifying** artifacts (see `docs/METHODOLOGY.md`). They are tied to automated tests via step definitions. When behavior changes, the scenario is updated and the test suite validates that the specification matches reality. A failing scenario means the spec and the implementation have diverged.
 
 ## Inputs
 
-- User stories at `docs/product/features/{feature}/stories/`
-- TRD at `docs/product/features/{feature}/TRD.md` (for technical context on what is feasible)
+- User stories at `docs/product/shaping/{feature}/stories/` while the change is drafted
+- TRD at `docs/product/shaping/{feature}/TRD.md` (for technical context on what is feasible)
+- For a feature that already has ratified documents, also read the baseline in `docs/product/features/{feature}/`: its stories, TRD and existing scenarios
 - Approved, versioned product constitution at `docs/product/constitution.md`
 - Approved, versioned product vision at `docs/product/vision.md`
 
 ## Output Locations
 
 **Platform-level scenarios** (surface-neutral behavioral contracts):
+Platform-level scenarios are drafted with their change in `shaping/` and move into `docs/product/features/{feature}/scenarios/` when the promotion PR merges.
+
 ```
-docs/product/features/{feature}/scenarios/
+docs/product/shaping/{feature}/scenarios/
 ├── {story-or-behavior-name}.feature
 └── ...
 ```
@@ -26,6 +27,8 @@ apps/{surface}/docs/features/{feature}/scenarios/
 ├── {interaction-name}.feature
 └── ...
 ```
+
+Write surface-specific scenarios with the change, before promotion. The promotion PR lists each app-local scenario file it adds or changes.
 
 **Step definitions** (test automation, always app-local):
 ```
@@ -38,11 +41,11 @@ apps/{surface}/tests/features/{feature}/steps/
 
 A scenario belongs at **platform level** if its Given/When/Then language holds true regardless of surface. The words should not reference any specific input mechanism, UI widget, or device capability.
 
-> "Given the user has not consented to analytics, When an unhandled error occurs, Then the error report contains no persistent identifier"
+> "Given an invitee has accepted an invitation, When the organizer moves the event, Then the event shows the new time in the invitee's calendar"
 
 A scenario belongs at **app level** if its language references a surface-specific interaction model.
 
-> "Given I am on the BreathWork session screen, When I swipe down during an active round, Then haptic feedback fires and the session pauses"
+> "Given I am on the day view for Monday, When I swipe left, Then the day view shows Tuesday"
 
 **When in doubt:** Write it at platform level. Move to app level only when the scenario cannot be expressed without surface-specific language.
 
@@ -51,9 +54,9 @@ A scenario belongs at **app level** if its language references a surface-specifi
 ### File naming
 
 Use lowercase kebab-case matching the behavior being tested:
-- `consent-opted-out-error-reporting.feature`
-- `session-completion-tracking.feature`
-- `swipe-pause-haptics.feature` (surface-specific)
+- `invitation-acceptance.feature`
+- `event-reschedule-sync.feature`
+- `day-view-swipe-navigation.feature` (surface-specific)
 
 ### Feature block
 
@@ -73,8 +76,8 @@ Feature: {Feature name from PRD}
 ### Writing guidelines
 
 - **One behavior per scenario.** A scenario tests one thing. If there are multiple Then clauses, consider whether they are really separate behaviors.
-- **Use domain language, not implementation language.** "the user consents to analytics" not "setAnalyticsConsent(true) is called."
-- **Avoid UI details in platform scenarios.** "the user enables analytics" not "the user taps the Enable button." UI details belong in surface-specific scenarios.
+- **Use domain language, not implementation language.** "the invitee accepts the invitation" not "acceptInvitation(eventId) is called."
+- **Avoid UI details in platform scenarios.** "the invitee accepts the invitation" not "the invitee taps the Accept button." UI details belong in surface-specific scenarios.
 - **Acceptance criteria map to scenarios.** Each acceptance criterion from a user story should have at least one corresponding scenario.
 - **Tag surface-specific scenarios.** Use `@mobile`, `@tv`, `@web` tags at the Feature or Scenario level for surface-specific files.
 - **Preserve foundation constraints.** Add scenario coverage for constitutional behaviors when relevant, and do not weaken `MUST` or `MUST NOT` language.
@@ -83,37 +86,35 @@ Feature: {Feature name from PRD}
 ### Example: Platform-level scenario
 
 ```gherkin
-Feature: Consent-tiered error reporting
-  Error reports are always sent but detail varies by consent state.
+Feature: Invitation responses
+  An invitee's response decides whether the event joins their calendar.
 
-  Scenario: Error report for opted-out user contains no identifier
-    Given the user has not consented to analytics
-    When an unhandled error occurs
-    Then an error report is sent to the error tracking service
-    And the report contains a stack trace
-    And the report contains no persistent user identifier
+  Scenario: Accepting an invitation adds the event to the invitee's calendar
+    Given an organizer has invited me to an event
+    When I accept the invitation
+    Then the event appears in my calendar
+    And the organizer sees my response as accepted
 
-  Scenario: Error report for opted-in user includes anonymous ID
-    Given the user has consented to analytics
-    When an unhandled error occurs
-    Then an error report is sent to the error tracking service
-    And the report contains a stack trace
-    And the report contains the user's anonymous identifier
+  Scenario: Declining an invitation leaves the invitee's calendar unchanged
+    Given an organizer has invited me to an event
+    When I decline the invitation
+    Then the event does not appear in my calendar
+    And the organizer sees my response as declined
 ```
 
 ### Example: Surface-specific scenario
 
 ```gherkin
 @mobile
-Feature: Session pause via gesture
-  Mobile users can pause an active session with a swipe gesture.
+Feature: Day view swipe navigation
+  Phone users move between days with a swipe gesture.
 
-  Scenario: Swipe down pauses active breathing round
-    Given I am on the BreathWork session screen
-    And a breathing round is active
-    When I swipe down
-    Then the session pauses
-    And haptic feedback fires
+  Scenario: Swipe left shows the next day
+    Given I am on the day view for Monday
+    And Tuesday has two events
+    When I swipe left
+    Then the day view shows Tuesday
+    And Tuesday's two events are listed
 ```
 
 ## Traceability
@@ -129,7 +130,9 @@ This makes it possible to audit which stories have scenario coverage and which d
 
 ## Quality Criteria
 
-Scenarios are ready for Implementation Planning when:
+Scenarios are ready for Promotion when the criteria below hold. Implementation Planning starts only after the promotion PR merges.
+
+Criteria:
 - Every user story acceptance criterion has at least one corresponding scenario
 - Platform-level and surface-specific scenarios are filed in the correct locations
 - Scenarios use domain language, not implementation language

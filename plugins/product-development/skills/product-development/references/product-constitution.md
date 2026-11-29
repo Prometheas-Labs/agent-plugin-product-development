@@ -21,7 +21,7 @@ First feature PRD work is blocked until both foundation documents exist and are 
 - `docs/product/constitution.md` - approved product constitution with version metadata.
 - `docs/product/vision.md` - approved, versioned product north star.
 
-Do not create the first feature PRD while either document is missing, unapproved, or unversioned. Brainstorming and design exploration may continue before Foundation Gate passes.
+Do not draft the first feature PRD while either document is missing, unapproved, or unversioned. The Foundation Gate blocks drafting a PRD, not ideas or shaping: ideas, brainstorming and design exploration may continue before it passes.
 
 ## Preferred dependency: grill-with-docs
 

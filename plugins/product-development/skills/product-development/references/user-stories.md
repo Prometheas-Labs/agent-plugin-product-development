@@ -1,18 +1,19 @@
 # User Stories
 
-This file keeps its `phase-3-user-stories.md` name as a legacy compatibility path. The public workflow name is User Stories.
-
 ## Inputs
 
-- Approved PRD at `docs/product/features/{feature}/PRD.md`
-- TRD at `docs/product/features/{feature}/TRD.md` (for technical feasibility context)
+- Approved PRD at `docs/product/shaping/{feature}/PRD.md` while the change is drafted
+- TRD at `docs/product/shaping/{feature}/TRD.md` (for technical feasibility context)
+- For a feature that already has ratified documents, also read the baseline in `docs/product/features/{feature}/`: its PRD, TRD and existing stories
 - Approved, versioned product constitution at `docs/product/constitution.md`
 - Approved, versioned product vision at `docs/product/vision.md`
 
 ## Output Location
 
+Stories are drafted with their change in `shaping/` and move into `docs/product/features/{feature}/stories/` when the promotion PR merges.
+
 ```
-docs/product/features/{feature}/stories/
+docs/product/shaping/{feature}/stories/
 ├── US-001-<short-name>.md
 ├── US-002-<short-name>.md
 └── ...
@@ -49,10 +50,7 @@ so that {benefit}.
 
 ### Personas
 
-Use personas from the PRD's user stories section. Common Eirene personas:
-
-- **Practitioner** — the person using the app for breathwork
-- **Developer** — the team building and maintaining the app
+Take personas from the PRD. The PRD names the people the feature serves; reuse those names exactly so every story traces to a persona the PRD defines. If a story needs a persona the PRD does not name, stop and add it to the PRD first.
 
 ### Acceptance criteria
 
@@ -63,8 +61,8 @@ Each criterion must be:
 
 Write criteria in plain language, not Gherkin. Gherkin comes in BDD Scenarios.
 
-**Good:** "Error reports for opted-out users contain no persistent identifier"
-**Bad:** "Error reports work correctly" (not testable — what does "correctly" mean?)
+**Good:** "An accepted invitation appears in the invitee's calendar"
+**Bad:** "Invitations work correctly" (not testable — what does "correctly" mean?)
 
 ### Story sizing
 
@@ -82,7 +80,7 @@ Stories also preserve foundation alignment:
 
 ## Platform-Level Artifacts
 
-User stories describe **user intent**, not surface-specific interactions. A story like "As a practitioner, I want my breathwork errors reported automatically" applies to every surface. The surface-specific details (how errors manifest on mobile vs TV) are captured in BDD Scenarios.
+User stories describe **user intent**, not surface-specific interactions. A story like "As an invitee, I want to accept a calendar invitation, so that the event appears in my calendar" applies to every surface. The surface-specific details (tapping a notification on a phone or clicking a link in a browser) are captured in BDD Scenarios.
 
 If a story can only apply to one surface, note the surface in the story's metadata but keep the file at platform level. This makes it visible in cross-surface planning.
 

@@ -1,14 +1,12 @@
 # Requirements (PRD + TRD)
 
-This file keeps its `phase-2-requirements.md` name as a legacy compatibility path. The public workflow name is Requirements.
-
 ## Inputs
 
-- Approved design document from Discovery and Design
+- Approved shaping document from Discovery and Design, in `docs/product/shaping/{feature}/`
 - `docs/product/constitution.md` - approved governance principles with version metadata. Required before the first PRD.
 - `docs/product/vision.md` - approved, versioned product north star. Required before the first PRD.
 
-If this is the first PRD and either foundation document is missing, unapproved, or unversioned, stop and run Foundation Stage before drafting requirements.
+If this is the first PRD and either foundation document is missing, unapproved, or unversioned, stop and run the Foundation workflow before drafting requirements. The Foundation Gate blocks drafting a PRD, not ideas or shaping.
 
 Later PRDs must still load the approved, versioned constitution and approved, versioned vision for alignment checks.
 
@@ -17,10 +15,12 @@ If the PRD would change strategic direction, stop and supersede the vision befor
 ## Output Location
 
 ```
-docs/product/features/{feature}/
+docs/product/shaping/{feature}/
 ├── PRD.md
 └── TRD.md
 ```
+
+Draft both documents in `shaping/`. They are tentative until the change's promotion PR merges, which ratifies the change and moves it into `docs/product/features/{feature}/`. Code alone never admits a spec: a PRD written for behavior that already exists in code is still drafted here and promoted.
 
 ## PRD Structure
 
@@ -90,6 +90,7 @@ The Technical Requirements Document describes **how**, architecturally.
 A PRD is ready for User Stories when:
 - Every current constitutional principle or standard is PASS or N/A with justification; RISK has resolved mitigation or an approved amendment path; FAIL is not present
 - Vision alignment is explicit: target users, value proposition, platform principles, and relevant surface vision are consistent with approved `docs/product/vision.md`
+- User stories name their personas, and each persona is defined in the PRD
 - User stories have clear acceptance criteria
 - Functional requirements are prioritized
 - Privacy model is explicit about what is and isn't collected
@@ -102,7 +103,7 @@ A TRD is ready for User Stories when:
 
 ## Evolution Strategy
 
-PRDs and TRDs are **living documents**. When requirements evolve, update the document in place and append to the changelog. See `docs/METHODOLOGY.md` for full conventions.
+PRDs and TRDs are **living documents**. A change to requirements, stories or scenarios is drafted in `shaping/{feature}/` and ratified by a promotion PR, like a new feature. Record it in the changelog. Only edits that don't change meaning (typos, links, clarifications) go directly into ratified documents. See `docs/METHODOLOGY.md` for full conventions.
 
 ### Changelog section
 
@@ -113,7 +114,7 @@ Every PRD and TRD ends with a changelog:
 
 | Date | Change | Rationale |
 |------|--------|-----------|
-| 2026-03-15 | Added `session_paused` event | User research showed pause frequency is a key engagement signal |
+| 2026-03-15 | Added accepting a recurring series in one step | Invitees declined weekly events rather than accept each occurrence |
 | 2026-03-01 | Initial version | — |
 ```
 
@@ -131,9 +132,6 @@ Supersede with a new document (rather than editing) when:
 
 The threshold is judgment-based: if the volume of changes would confuse someone reading the document relative to its original intent, create a new version.
 
-## Existing Examples
+## Templates
 
-Reference these existing PRD/TRD pairs as templates:
-- `docs/product/features/analytics/`
-- `docs/product/features/error-tracking/`
-- `docs/product/features/feature-flags/`
+The PRD Structure and TRD Structure sections above are the templates: use their required sections, in order. Once the project has ratified features in `docs/product/features/`, follow their local conventions as well, but the required sections still apply.

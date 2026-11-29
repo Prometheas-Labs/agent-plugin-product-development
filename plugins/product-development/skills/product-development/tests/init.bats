@@ -4,6 +4,7 @@
 
 SCRIPT_DIR="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)"
 INIT_SCRIPT="$SCRIPT_DIR/scripts/init.sh"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
 
 setup() {
   TEST_PROJECT="$(mktemp -d)"
@@ -11,6 +12,14 @@ setup() {
 
 teardown() {
   rm -rf "$TEST_PROJECT"
+}
+
+# Fails unless grep runs and finds no match. A bare `! grep` mid-test never
+# fails a bats test, and a missing file must not pass as "no match".
+refute_grep() {
+  local rc=0
+  grep "$@" >/dev/null || rc=$?
+  [ "$rc" -eq 1 ] || { echo "refute_grep $* exited $rc" >&2; return 1; }
 }
 
 # --- Scaffolding ---
@@ -62,14 +71,14 @@ teardown() {
 
 @test "substitutes platform scenario example in quotes" {
   run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X" \
-    --platform-scenario-example "All sessions have a pause button."
-  grep -q '"All sessions have a pause button."' "$TEST_PROJECT/docs/product/README.md"
+    --platform-scenario-example "Every event has an organizer."
+  grep -q '"Every event has an organizer."' "$TEST_PROJECT/docs/product/README.md"
 }
 
 @test "substitutes surface scenario example in quotes" {
   run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X" \
-    --surface-scenario-example "Double-tap pauses the session."
-  grep -q '"Double-tap pauses the session."' "$TEST_PROJECT/docs/product/README.md"
+    --surface-scenario-example "Double-tap a day to create an event."
+  grep -q '"Double-tap a day to create an event."' "$TEST_PROJECT/docs/product/README.md"
 }
 
 # --- Skip existing files ---
@@ -84,7 +93,7 @@ teardown() {
   # Original content preserved
   grep -q "existing content" "$TEST_PROJECT/docs/product/README.md"
   # New content not written
-  ! grep -q "NewName" "$TEST_PROJECT/docs/product/README.md"
+  refute_grep -q "NewName" "$TEST_PROJECT/docs/product/README.md"
 }
 
 @test "skips AGENTS.md if it already exists" {
@@ -98,13 +107,164 @@ teardown() {
 }
 
 @test "skips features directory if it already exists" {
-  mkdir -p "$TEST_PROJECT/docs/product/features/analytics"
+  mkdir -p "$TEST_PROJECT/docs/product/features/shared-calendars"
 
   run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
   [ "$status" -eq 0 ]
 
   # Existing subdirectory preserved
-  [ -d "$TEST_PROJECT/docs/product/features/analytics" ]
+  [ -d "$TEST_PROJECT/docs/product/features/shared-calendars" ]
+}
+
+@test "created files take their mode from the umask" {
+  umask 022
+  run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
+  [ "$status" -eq 0 ]
+  [[ "$(ls -l "$TEST_PROJECT/docs/product/README.md")" == "-rw-r--r--"* ]]
+}
+
+# Copies the script and its templates so a test can alter a template.
+copy_skill() {
+  SKILL_COPY="$(mktemp -d)"
+  cp -R "$SCRIPT_DIR/scripts" "$SCRIPT_DIR/templates" "$SKILL_COPY/"
+}
+
+@test "a failed render leaves no file behind, so a retry creates it" {
+  copy_skill
+  mv "$SKILL_COPY/templates/AGENTS.md.tmpl" "$SKILL_COPY/AGENTS.md.tmpl.bak"
+
+  run "$SKILL_COPY/scripts/init.sh" "$TEST_PROJECT" --non-interactive --project-name "X"
+  [ "$status" -ne 0 ]
+  [ ! -e "$TEST_PROJECT/docs/product/AGENTS.md" ]
+  [ -z "$(find "$TEST_PROJECT/docs/product" -name '.*.tmp.*')" ]
+
+  mv "$SKILL_COPY/AGENTS.md.tmpl.bak" "$SKILL_COPY/templates/AGENTS.md.tmpl"
+  run "$SKILL_COPY/scripts/init.sh" "$TEST_PROJECT" --non-interactive --project-name "X"
+  [ "$status" -eq 0 ]
+  grep -q "README.md" "$TEST_PROJECT/docs/product/AGENTS.md"
+  rm -rf "$SKILL_COPY"
+}
+
+# Waits up to 5 seconds for a background job and returns its status. On
+# timeout it kills the job and the job's children, reaps it, and returns 124.
+wait_bounded() {
+  local pid="$1" tries=0
+  while kill -0 "$pid" 2>/dev/null; do
+    tries=$((tries + 1))
+    if [ "$tries" -ge 100 ]; then
+      pkill -P "$pid" 2>/dev/null || true
+      kill "$pid" 2>/dev/null || true
+      sleep 0.5
+      pkill -KILL -P "$pid" 2>/dev/null || true
+      kill -KILL "$pid" 2>/dev/null || true
+      wait "$pid" 2>/dev/null || true
+      return 124
+    fi
+    sleep 0.05
+  done
+  wait "$pid"
+}
+
+# Runs init in the background with README.md.tmpl replaced by a FIFO, so the
+# script stops mid-render after its existence check. Once the temp file exists,
+# runs the command in "$@" to put something at the target, then releases the
+# render. Uses SKILL_COPY if the test already made one. Sets RACE_STATUS and
+# RACE_OUT. Every wait is bounded, so a regression fails the test instead of
+# hanging it.
+race_readme() {
+  [ -n "${SKILL_COPY:-}" ] || copy_skill
+  local template="$SKILL_COPY/templates/README.md.tmpl"
+  local real="$SKILL_COPY/README.md.tmpl.real"
+  mv "$template" "$real"
+  mkfifo "$template"
+  RACE_OUT="$SKILL_COPY/out"
+
+  "$SKILL_COPY/scripts/init.sh" "$TEST_PROJECT" --non-interactive --project-name "X" \
+    > "$RACE_OUT" 2>&1 3>&- &
+  local pid=$!
+
+  local tries=0
+  until [ -n "$(find "$TEST_PROJECT/docs/product" -maxdepth 1 -name '.README.md.tmp.*' 2>/dev/null)" ]; do
+    tries=$((tries + 1))
+    if [ "$tries" -ge 100 ]; then
+      wait_bounded "$pid" || true
+      echo "no temp file appeared before rendering" >&2
+      return 1
+    fi
+    sleep 0.05
+  done
+
+  "$@"
+
+  # The writer blocks until the script opens the FIFO. If the script never
+  # does, the writer is killed rather than left blocking.
+  ( exec cat "$real" > "$template" ) 3>&- &
+  local writer=$!
+  RACE_STATUS=0
+  wait_bounded "$pid" || RACE_STATUS=$?
+  kill "$writer" 2>/dev/null || true
+  wait "$writer" 2>/dev/null || true
+  [ "$RACE_STATUS" -ne 124 ] || { echo "init did not finish" >&2; return 1; }
+}
+
+@test "never replaces a file that appears while it renders" {
+  race_readme sh -c 'echo "written by another run" > "$1"' _ "$TEST_PROJECT/docs/product/README.md"
+
+  [ "$RACE_STATUS" -eq 0 ]
+  [ "$(cat "$TEST_PROJECT/docs/product/README.md")" = "written by another run" ]
+  grep -q "SKIP  $TEST_PROJECT/docs/product/README.md" "$RACE_OUT"
+  [ -z "$(find "$TEST_PROJECT/docs/product" -name '.*.tmp.*')" ]
+  rm -rf "$SKILL_COPY"
+}
+
+@test "never links into a directory that appears at the target while it renders" {
+  race_readme mkdir "$TEST_PROJECT/docs/product/README.md"
+
+  [ -d "$TEST_PROJECT/docs/product/README.md" ]
+  [ -z "$(ls -A "$TEST_PROJECT/docs/product/README.md")" ]
+  refute_grep -q "CREATE  $TEST_PROJECT/docs/product/README.md" "$RACE_OUT"
+  grep -qE "(SKIP|ERROR)  $TEST_PROJECT/docs/product/README.md" "$RACE_OUT"
+  [ -z "$(find "$TEST_PROJECT/docs/product" -name '.*.tmp.*')" ]
+  rm -rf "$SKILL_COPY"
+}
+
+@test "never links through a symlink to a directory that appears at the target" {
+  local elsewhere="$TEST_PROJECT/elsewhere"
+  mkdir "$elsewhere"
+  race_readme ln -s "$elsewhere" "$TEST_PROJECT/docs/product/README.md"
+
+  [ -L "$TEST_PROJECT/docs/product/README.md" ]
+  [ -z "$(ls -A "$elsewhere")" ]
+  refute_grep -q "CREATE  $TEST_PROJECT/docs/product/README.md" "$RACE_OUT"
+  grep -qE "(SKIP|ERROR)  $TEST_PROJECT/docs/product/README.md" "$RACE_OUT"
+  rm -rf "$SKILL_COPY"
+}
+
+@test "the race harness fails fast when init exits before creating its temp file" {
+  copy_skill
+  printf '#!/usr/bin/env bash\nexit 0\n' > "$SKILL_COPY/scripts/init.sh"
+  local start=$SECONDS
+  run race_readme true
+  [ "$status" -ne 0 ]
+  [ $((SECONDS - start)) -lt 15 ]
+  rm -rf "$SKILL_COPY"
+}
+
+@test "the race harness never blocks on the FIFO when init exits without reading it" {
+  copy_skill
+  # Creates the temp file the harness waits for, then exits without opening the FIFO.
+  cat > "$SKILL_COPY/scripts/init.sh" <<'EOF'
+#!/usr/bin/env bash
+mkdir -p "$1/docs/product"
+touch "$1/docs/product/.README.md.tmp.stub"
+sleep 0.2
+exit 3
+EOF
+  local start=$SECONDS
+  race_readme true
+  [ "$RACE_STATUS" -eq 3 ]
+  [ $((SECONDS - start)) -lt 15 ]
+  rm -rf "$SKILL_COPY"
 }
 
 @test "reports SKIP for existing files" {
@@ -130,7 +290,7 @@ teardown() {
   [ "$status" -eq 0 ]
 
   # Should use the temp directory basename (varies per run, just check it was substituted)
-  ! grep -q "{{PROJECT_NAME}}" "$TEST_PROJECT/docs/product/README.md"
+  refute_grep -q "{{PROJECT_NAME}}" "$TEST_PROJECT/docs/product/README.md"
 }
 
 @test "detects surfaces from apps/ subdirectories" {
@@ -144,14 +304,14 @@ teardown() {
 }
 
 @test "detects existing feature directories with trailing slash for AGENTS.md" {
-  mkdir -p "$TEST_PROJECT/docs/product/features/analytics"
-  mkdir -p "$TEST_PROJECT/docs/product/features/error-tracking"
+  mkdir -p "$TEST_PROJECT/docs/product/features/shared-calendars"
+  mkdir -p "$TEST_PROJECT/docs/product/features/event-invitations"
 
   # Only README and features/ exist, not AGENTS.md — so AGENTS.md gets created
   run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
   [ "$status" -eq 0 ]
-  grep -q '`analytics/`' "$TEST_PROJECT/docs/product/AGENTS.md"
-  grep -q '`error-tracking/`' "$TEST_PROJECT/docs/product/AGENTS.md"
+  grep -q '`shared-calendars/`' "$TEST_PROJECT/docs/product/AGENTS.md"
+  grep -q '`event-invitations/`' "$TEST_PROJECT/docs/product/AGENTS.md"
 }
 
 # --- Dry run ---
@@ -185,13 +345,13 @@ teardown() {
 @test "no unsubstituted placeholders in README" {
   run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X" --surfaces "mobile"
   [ "$status" -eq 0 ]
-  ! grep -q '{{' "$TEST_PROJECT/docs/product/README.md"
+  refute_grep -q '{{' "$TEST_PROJECT/docs/product/README.md"
 }
 
 @test "no unsubstituted placeholders in AGENTS.md" {
   run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
   [ "$status" -eq 0 ]
-  ! grep -q '{{' "$TEST_PROJECT/docs/product/AGENTS.md"
+  refute_grep -q '{{' "$TEST_PROJECT/docs/product/AGENTS.md"
 }
 
 # --- Output structure ---
@@ -253,7 +413,7 @@ teardown() {
   [ "$status" -eq 0 ]
   grep -q "Foundation Gate" <<< "$output"
   [[ "$output" == *"2. Run the Product Constitution workflow to create approved, versioned docs/product/constitution.md"*"3. Run the Product Vision workflow to create approved, versioned docs/product/vision.md"* ]]
-  ! grep -q "Start your first feature with: docs/product/features/{feature}/PRD.md" <<< "$output"
+  refute_grep -q "Start your first feature with: docs/product/features/{feature}/PRD.md" <<< "$output"
 }
 
 @test "skill references constitution resources and versioned foundation gate" {
@@ -264,10 +424,10 @@ teardown() {
 }
 
 @test "requirements reference uses dynamic constitution alignment" {
-  grep -q "PASS/RISK/FAIL/N/A" "$SCRIPT_DIR/references/phase-2-requirements.md"
-  grep -q "FAIL against the constitution blocks the PRD" "$SCRIPT_DIR/references/phase-2-requirements.md"
-  grep -q "vision.md.*ratify or migrate" "$SCRIPT_DIR/references/phase-2-requirements.md"
-  ! grep -q "five constitutional principles" "$SCRIPT_DIR/references/phase-2-requirements.md"
+  grep -q "PASS/RISK/FAIL/N/A" "$SCRIPT_DIR/references/requirements.md"
+  grep -q "FAIL against the constitution blocks the PRD" "$SCRIPT_DIR/references/requirements.md"
+  grep -q "vision.md.*ratify or migrate" "$SCRIPT_DIR/references/requirements.md"
+  refute_grep -q "five constitutional principles" "$SCRIPT_DIR/references/requirements.md"
 }
 
 @test "constitution reference routes through source archive and overrides source paths" {
@@ -278,12 +438,265 @@ teardown() {
 }
 
 @test "downstream workflows preserve constitution and vision alignment" {
-  grep -q "docs/product/constitution.md" "$SCRIPT_DIR/references/phase-3-user-stories.md"
-  grep -q "docs/product/vision.md" "$SCRIPT_DIR/references/phase-3-user-stories.md"
-  grep -q "Constitutional constraints and approved vision intent are preserved" "$SCRIPT_DIR/references/phase-3-user-stories.md"
-  grep -q "docs/product/constitution.md" "$SCRIPT_DIR/references/phase-4-scenarios.md"
-  grep -q "docs/product/vision.md" "$SCRIPT_DIR/references/phase-4-scenarios.md"
-  grep -q "Constitutional behaviors have coverage" "$SCRIPT_DIR/references/phase-4-scenarios.md"
+  grep -q "docs/product/constitution.md" "$SCRIPT_DIR/references/user-stories.md"
+  grep -q "docs/product/vision.md" "$SCRIPT_DIR/references/user-stories.md"
+  grep -q "Constitutional constraints and approved vision intent are preserved" "$SCRIPT_DIR/references/user-stories.md"
+  grep -q "docs/product/constitution.md" "$SCRIPT_DIR/references/bdd-scenarios.md"
+  grep -q "docs/product/vision.md" "$SCRIPT_DIR/references/bdd-scenarios.md"
+  grep -q "Constitutional behaviors have coverage" "$SCRIPT_DIR/references/bdd-scenarios.md"
   grep -q "Load the approved constitution and approved vision" "$SCRIPT_DIR/SKILL.md"
   grep -q "| Requirements TRD | Approved PRD, constitution, vision" "$SCRIPT_DIR/SKILL.md"
+}
+
+# --- Stage directories ---
+
+@test "scaffolds ideas, shaping and features stages with an AGENTS.md in each" {
+  run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
+  [ "$status" -eq 0 ]
+  for stage in ideas shaping features; do
+    [ -d "$TEST_PROJECT/docs/product/$stage" ]
+    [ -f "$TEST_PROJECT/docs/product/$stage/AGENTS.md" ]
+  done
+}
+
+@test "each stage AGENTS.md states its authority and when agents read it or stay out" {
+  run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
+  [ "$status" -eq 0 ]
+  for stage in ideas shaping features; do
+    grep -q "^## Authority" "$TEST_PROJECT/docs/product/$stage/AGENTS.md"
+    grep -q "^## When to read" "$TEST_PROJECT/docs/product/$stage/AGENTS.md"
+    grep -q "^## When to stay out" "$TEST_PROJECT/docs/product/$stage/AGENTS.md"
+    refute_grep -q '{{' "$TEST_PROJECT/docs/product/$stage/AGENTS.md"
+  done
+  grep -q "no requirements authority" "$TEST_PROJECT/docs/product/ideas/AGENTS.md"
+  grep -q "idea discovery" "$TEST_PROJECT/docs/product/ideas/AGENTS.md"
+  grep -q "ADRs and contracts" "$TEST_PROJECT/docs/product/shaping/AGENTS.md"
+  grep -q "promotion PR" "$TEST_PROJECT/docs/product/shaping/AGENTS.md"
+  grep -q "Code alone never admits a spec" "$TEST_PROJECT/docs/product/features/AGENTS.md"
+}
+
+@test "never overwrites an existing stage AGENTS.md" {
+  for stage in ideas shaping features; do
+    mkdir -p "$TEST_PROJECT/docs/product/$stage"
+    echo "existing $stage guidance" > "$TEST_PROJECT/docs/product/$stage/AGENTS.md"
+  done
+
+  run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
+  [ "$status" -eq 0 ]
+  for stage in ideas shaping features; do
+    [ "$(cat "$TEST_PROJECT/docs/product/$stage/AGENTS.md")" = "existing $stage guidance" ]
+    [[ "$output" == *"SKIP  $TEST_PROJECT/docs/product/$stage/AGENTS.md"* ]]
+  done
+}
+
+@test "adds a stage AGENTS.md to an existing stage directory without touching its content" {
+  mkdir -p "$TEST_PROJECT/docs/product/ideas"
+  echo "an early sketch" > "$TEST_PROJECT/docs/product/ideas/shared-calendars.md"
+
+  run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
+  [ "$status" -eq 0 ]
+  [ "$(cat "$TEST_PROJECT/docs/product/ideas/shared-calendars.md")" = "an early sketch" ]
+  [ -f "$TEST_PROJECT/docs/product/ideas/AGENTS.md" ]
+}
+
+@test "dry run creates no stage directories" {
+  run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X" --dry-run
+  [ "$status" -eq 0 ]
+  for stage in ideas shaping features; do
+    [ ! -e "$TEST_PROJECT/docs/product/$stage" ]
+    [[ "$output" == *"WOULD CREATE  $TEST_PROJECT/docs/product/$stage/AGENTS.md"* ]]
+  done
+}
+
+@test "example features line lists feature directories only" {
+  mkdir -p "$TEST_PROJECT/docs/product/features/shared-calendars"
+  echo "existing" > "$TEST_PROJECT/docs/product/features/AGENTS.md"
+
+  run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
+  [ "$status" -eq 0 ]
+  grep -q '`shared-calendars/`' "$TEST_PROJECT/docs/product/AGENTS.md"
+  refute_grep -q '`AGENTS.md/`' "$TEST_PROJECT/docs/product/AGENTS.md"
+}
+
+# --- Workflow names ---
+
+@test "Foundation Stage is renamed to the Foundation workflow" {
+  grep -q "### Foundation workflow" "$SCRIPT_DIR/SKILL.md"
+  refute_grep -rq "Foundation Stage" "$SCRIPT_DIR/SKILL.md" "$SCRIPT_DIR/references" "$SCRIPT_DIR/templates" "$SCRIPT_DIR/docs" "$SCRIPT_DIR/scripts" "$REPO_ROOT/plugins/product-development/README.md"
+}
+
+@test "workflow references use workflow names and nothing links the old phase names" {
+  [ -f "$SCRIPT_DIR/references/requirements.md" ]
+  [ -f "$SCRIPT_DIR/references/user-stories.md" ]
+  [ -f "$SCRIPT_DIR/references/bdd-scenarios.md" ]
+  [ ! -e "$SCRIPT_DIR/references/phase-2-requirements.md" ]
+  [ ! -e "$SCRIPT_DIR/references/phase-3-user-stories.md" ]
+  [ ! -e "$SCRIPT_DIR/references/phase-4-scenarios.md" ]
+  run grep -rnE 'phase-[234]-(requirements|user-stories|scenarios)' "$REPO_ROOT" --exclude-dir=.git --exclude=init.bats
+  [ "$status" -eq 1 ]
+}
+
+# --- Glossary and ADR ---
+
+@test "glossary exists, SKILL.md links it, and the root context map points to it" {
+  [ -f "$SCRIPT_DIR/CONTEXT.md" ]
+  grep -q "^## Language" "$SCRIPT_DIR/CONTEXT.md"
+  grep -q "^\*\*Foundation Gate\*\*:" "$SCRIPT_DIR/CONTEXT.md"
+  grep -q "^\*\*Stage\*\*:" "$SCRIPT_DIR/CONTEXT.md"
+  grep -q "(CONTEXT.md)" "$SCRIPT_DIR/SKILL.md"
+  [ -f "$REPO_ROOT/CONTEXT-MAP.md" ]
+  grep -q "plugins/product-development/skills/product-development/CONTEXT.md" "$REPO_ROOT/CONTEXT-MAP.md"
+}
+
+@test "ADR records that stage directories carry authority" {
+  [ -f "$REPO_ROOT/docs/adr/0001-stage-directories-carry-authority.md" ]
+  grep -q "The path settles authority, not every lifecycle state" "$REPO_ROOT/docs/adr/0001-stage-directories-carry-authority.md"
+  grep -q "Ratified and Shipped share a path" "$REPO_ROOT/docs/adr/0001-stage-directories-carry-authority.md"
+  refute_grep -q "a change's state will come from its path" "$REPO_ROOT/docs/adr/0001-stage-directories-carry-authority.md"
+}
+
+# --- Stage guidance ---
+
+@test "README and AGENTS.md describe the three stages and the promotion rule" {
+  run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
+  [ "$status" -eq 0 ]
+  for file in README.md AGENTS.md; do
+    grep -q '`ideas/`' "$TEST_PROJECT/docs/product/$file"
+    grep -q '`shaping/`' "$TEST_PROJECT/docs/product/$file"
+    grep -q '`features/`' "$TEST_PROJECT/docs/product/$file"
+    grep -q "promotion PR" "$TEST_PROJECT/docs/product/$file"
+    grep -q "Code alone never admits a spec" "$TEST_PROJECT/docs/product/$file"
+  done
+  grep -q "## Stages" "$TEST_PROJECT/docs/product/README.md"
+}
+
+@test "skill and methodology describe the three stages and the promotion rule" {
+  for file in "$SCRIPT_DIR/SKILL.md" "$SCRIPT_DIR/docs/METHODOLOGY.md"; do
+    grep -q '`ideas/`' "$file"
+    grep -q '`shaping/`' "$file"
+    grep -q '`features/`' "$file"
+    grep -q "promotion PR" "$file"
+    grep -q "Code alone never admits a spec" "$file"
+  done
+}
+
+@test "Foundation Gate blocks PRD drafting, not ideas or shaping" {
+  grep -q "The Foundation Gate blocks drafting a PRD, not ideas or shaping" "$SCRIPT_DIR/SKILL.md"
+  grep -q "blocks drafting a PRD, not ideas or shaping" "$SCRIPT_DIR/templates/README.md.tmpl"
+  grep -q "blocks drafting a PRD, not ideas or shaping" "$SCRIPT_DIR/templates/AGENTS.md.tmpl"
+}
+
+@test "skill links the idea discovery and spike reference" {
+  grep -q "references/idea-discovery-and-spikes.md" "$SCRIPT_DIR/SKILL.md"
+  grep -q "## Idea discovery" "$SCRIPT_DIR/references/idea-discovery-and-spikes.md"
+  grep -q "## Spikes" "$SCRIPT_DIR/references/idea-discovery-and-spikes.md"
+  grep -q "## Decision ledger" "$SCRIPT_DIR/references/idea-discovery-and-spikes.md"
+  grep -q "never in \`docs/product/\`" "$SCRIPT_DIR/references/idea-discovery-and-spikes.md"
+}
+
+# --- Generic examples ---
+
+@test "user stories reference takes personas from the PRD" {
+  grep -q "Take personas from the PRD" "$SCRIPT_DIR/references/user-stories.md"
+  refute_grep -q "Common .* personas" "$SCRIPT_DIR/references/user-stories.md"
+}
+
+@test "requirements reference points to the skill's structure instead of a project's feature folders" {
+  refute_grep -q "## Existing Examples" "$SCRIPT_DIR/references/requirements.md"
+  refute_grep -qE 'docs/product/features/[a-z]' "$SCRIPT_DIR/references/requirements.md"
+}
+
+# --- Workflow hand-offs ---
+
+@test "brainstorming saves the design to shaping and returns control before ratification" {
+  grep -q 'save the approved design as the change.s shaping document in `docs/product/shaping/{feature}/`, then return control to this skill' "$SCRIPT_DIR/SKILL.md"
+  grep -q 'Do not invoke `writing-plans` or plan implementation before the change is ratified' "$SCRIPT_DIR/SKILL.md"
+}
+
+@test "a missing foundation document triggers the Foundation workflow only at PRD drafting" {
+  grep -q "A missing foundation document does not trigger this workflow during ideas, discovery, design or other shaping work" "$SCRIPT_DIR/SKILL.md"
+  grep -q "The user asks to create, update or approve product-anchor docs" "$SCRIPT_DIR/SKILL.md"
+}
+
+@test "promotion marks its layout provisional and stops on a name collision" {
+  grep -q "The feature-root destination is provisional" "$SCRIPT_DIR/SKILL.md"
+  grep -q "issue #23" "$SCRIPT_DIR/SKILL.md"
+  grep -q "stop and ask the maintainer. Never overwrite a ratified document during promotion" "$SCRIPT_DIR/SKILL.md"
+}
+
+@test "surface-specific scenarios are written before promotion and listed in the promotion PR" {
+  run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
+  [ "$status" -eq 0 ]
+  grep -q 'surface-specific scenarios under `apps/{surface}/docs/features/{feature}/scenarios/` before promotion' "$TEST_PROJECT/docs/product/AGENTS.md"
+  grep -q "lists each app-local scenario file it adds or changes" "$TEST_PROJECT/docs/product/AGENTS.md"
+  refute_grep -q "Surface-specific scenarios and step definitions are created during implementation" "$TEST_PROJECT/docs/product/AGENTS.md"
+  grep -q "lists each app-local scenario file" "$SCRIPT_DIR/SKILL.md"
+  grep -q "before promotion" "$SCRIPT_DIR/references/bdd-scenarios.md"
+
+  # In the generated README's artifact flow, platform and surface scenarios
+  # come together, before the promotion PR.
+  local readme="$TEST_PROJECT/docs/product/README.md" platform surface promotion
+  platform=$(grep -n "^Platform Scenarios" "$readme" | cut -d: -f1)
+  surface=$(grep -n "^Surface Scenarios" "$readme" | cut -d: -f1)
+  promotion=$(grep -n "^Promotion PR" "$readme" | cut -d: -f1)
+  [ -n "$platform" ] && [ -n "$surface" ] && [ -n "$promotion" ]
+  [ "$surface" -eq $((platform + 2)) ]
+  [ "$surface" -lt "$promotion" ]
+}
+
+@test "re-running after a partial run fills the missing scaffold files and keeps the rest" {
+  mkdir -p "$TEST_PROJECT/docs/product"
+  echo "kept README" > "$TEST_PROJECT/docs/product/README.md"
+
+  run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
+  [ "$status" -eq 0 ]
+  [ "$(cat "$TEST_PROJECT/docs/product/README.md")" = "kept README" ]
+  [ -f "$TEST_PROJECT/docs/product/AGENTS.md" ]
+  for stage in ideas shaping features; do
+    [ -f "$TEST_PROJECT/docs/product/$stage/AGENTS.md" ]
+  done
+}
+
+@test "Project Setup skips only when every scaffold file exists" {
+  local setup
+  setup=$(sed -n '/^### Project Setup/,/^### Foundation workflow/p' "$SCRIPT_DIR/SKILL.md")
+  grep -q "Skip only when every scaffold file exists" <<< "$setup"
+  grep -q 're-run `scripts/init.sh`' <<< "$setup"
+  refute_grep -q 'Skip if `docs/product/README.md` already exists' <<< "$setup"
+  grep -qE '^\| No `docs/product/` directory, or any scaffold file missing .*\| Project Setup \|$' "$SCRIPT_DIR/SKILL.md"
+  for file in README.md AGENTS.md ideas/AGENTS.md shaping/AGENTS.md features/AGENTS.md; do
+    grep -qF "docs/product/$file" <<< "$setup"
+  done
+}
+
+@test "changes to ratified specs go through shaping and promotion, not in-place edits" {
+  run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
+  [ "$status" -eq 0 ]
+  for file in "$TEST_PROJECT/docs/product/AGENTS.md" "$SCRIPT_DIR/docs/METHODOLOGY.md" "$SCRIPT_DIR/SKILL.md" \
+      "$SCRIPT_DIR/references/requirements.md" "$REPO_ROOT/plugins/product-development/README.md"; do
+    # Join wrapped lines so a sentence matches wherever it breaks.
+    local text
+    text=$(tr -s '\n ' '  ' < "$file")
+    grep -q "A change to requirements, stories or scenarios is drafted in [^ ]*shaping/[^ ]* and ratified by a promotion PR" <<< "$text"
+    grep -q "edits that don't change meaning (typos, links, clarifications) go directly into ratified documents" <<< "$text"
+  done
+  refute_grep -q "update in place and append" "$TEST_PROJECT/docs/product/AGENTS.md"
+  refute_grep -q "update the document in place" "$SCRIPT_DIR/references/requirements.md"
+  refute_grep -q "updated in place with a changelog" "$REPO_ROOT/plugins/product-development/README.md"
+  refute_grep -q "^Update in place when" "$SCRIPT_DIR/docs/METHODOLOGY.md"
+  refute_grep -q "Edit the document directly" "$SCRIPT_DIR/docs/METHODOLOGY.md"
+  grep -q "issue #23" "$SCRIPT_DIR/docs/METHODOLOGY.md"
+}
+
+@test "implementation planning loads ratified platform and app-local scenarios" {
+  local planning
+  planning=$(sed -n '/^### Implementation Planning/,/^## /p' "$SCRIPT_DIR/SKILL.md")
+  grep -q 'ratified platform scenarios from `docs/product/features/{feature}/scenarios/`' <<< "$planning"
+  grep -q 'ratified app-local scenarios under `apps/{surface}/docs/features/{feature}/scenarios/` that the merged promotion PR listed' <<< "$planning"
+}
+
+@test "every spike ledger decision lands in one of four destinations before the ledger is deleted" {
+  grep -q "every recorded decision moves to one of four destinations" "$SCRIPT_DIR/references/idea-discovery-and-spikes.md"
+  grep -q "Delete the ledger only after every entry has landed" "$SCRIPT_DIR/references/idea-discovery-and-spikes.md"
+  refute_grep -q "Dropped, with the maintainer" "$SCRIPT_DIR/references/idea-discovery-and-spikes.md"
 }
