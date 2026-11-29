@@ -93,7 +93,7 @@ refute_grep() {
   # Original content preserved
   grep -q "existing content" "$TEST_PROJECT/docs/product/README.md"
   # New content not written
-  ! grep -q "NewName" "$TEST_PROJECT/docs/product/README.md"
+  refute_grep -q "NewName" "$TEST_PROJECT/docs/product/README.md"
 }
 
 @test "skips AGENTS.md if it already exists" {
@@ -139,7 +139,7 @@ refute_grep() {
   [ "$status" -eq 0 ]
 
   # Should use the temp directory basename (varies per run, just check it was substituted)
-  ! grep -q "{{PROJECT_NAME}}" "$TEST_PROJECT/docs/product/README.md"
+  refute_grep -q "{{PROJECT_NAME}}" "$TEST_PROJECT/docs/product/README.md"
 }
 
 @test "detects surfaces from apps/ subdirectories" {
@@ -194,13 +194,13 @@ refute_grep() {
 @test "no unsubstituted placeholders in README" {
   run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X" --surfaces "mobile"
   [ "$status" -eq 0 ]
-  ! grep -q '{{' "$TEST_PROJECT/docs/product/README.md"
+  refute_grep -q '{{' "$TEST_PROJECT/docs/product/README.md"
 }
 
 @test "no unsubstituted placeholders in AGENTS.md" {
   run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
   [ "$status" -eq 0 ]
-  ! grep -q '{{' "$TEST_PROJECT/docs/product/AGENTS.md"
+  refute_grep -q '{{' "$TEST_PROJECT/docs/product/AGENTS.md"
 }
 
 # --- Output structure ---
@@ -262,7 +262,7 @@ refute_grep() {
   [ "$status" -eq 0 ]
   grep -q "Foundation Gate" <<< "$output"
   [[ "$output" == *"2. Run the Product Constitution workflow to create approved, versioned docs/product/constitution.md"*"3. Run the Product Vision workflow to create approved, versioned docs/product/vision.md"* ]]
-  ! grep -q "Start your first feature with: docs/product/features/{feature}/PRD.md" <<< "$output"
+  refute_grep -q "Start your first feature with: docs/product/features/{feature}/PRD.md" <<< "$output"
 }
 
 @test "skill references constitution resources and versioned foundation gate" {
@@ -276,7 +276,7 @@ refute_grep() {
   grep -q "PASS/RISK/FAIL/N/A" "$SCRIPT_DIR/references/requirements.md"
   grep -q "FAIL against the constitution blocks the PRD" "$SCRIPT_DIR/references/requirements.md"
   grep -q "vision.md.*ratify or migrate" "$SCRIPT_DIR/references/requirements.md"
-  ! grep -q "five constitutional principles" "$SCRIPT_DIR/references/requirements.md"
+  refute_grep -q "five constitutional principles" "$SCRIPT_DIR/references/requirements.md"
 }
 
 @test "constitution reference routes through source archive and overrides source paths" {
