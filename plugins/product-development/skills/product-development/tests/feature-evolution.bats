@@ -497,6 +497,53 @@ stage_merge() {
   rm -rf "$work"
 }
 
+# --- Fixture: a feature split ---
+
+SPLIT="$SCRIPT_DIR/tests/fixtures/feature-split"
+
+@test "split fixture: the promotion PR initializes the receiving bundle like a first version" {
+  local overview="$SPLIT/start/calendar-links/calendar-links-spec.md"
+  grep -q '^type: feature-spec-overview$' "$overview"
+  refute_grep -q '^## Facets\|sharing.md' "$overview"
+  [ "$(ls "$SPLIT/start/calendar-links")" = "$(printf '%s\n' calendar-links-spec.md log.md)" ]
+  grep -qx "## 2027-03-01 Ratified: shared-calendars/split-calendar-links" "$SPLIT/start/calendar-links/log.md"
+  grep -qx "## 2027-03-01 Ratified: split-calendar-links" "$SPLIT/start/shared-calendars/log.md"
+  grep -q "the split moves FR-03 and FR-04 to a new feature, calendar-links" "$SPLIT/start/shared-calendars/log.md"
+}
+
+@test "split fixture: canonization completes the receiving bundle" {
+  WORK="$(mktemp -d)"
+  cp -R "$SPLIT/start/shared-calendars" "$SPLIT/start/calendar-links" "$WORK/"
+  run python3 "$DELTAS" canonize "$WORK/shared-calendars" split-calendar-links --date 2027-03-10
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+  for f in shared-calendars calendar-links; do
+    run diff -r -x log.md "$SPLIT/expected/$f" "$WORK/$f"
+    [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+  done
+  rm -rf "$WORK"
+}
+
+@test "split fixture: a split into a feature its promotion PR did not initialize is refused" {
+  WORK="$(mktemp -d)"
+  cp -R "$SPLIT/start/shared-calendars" "$WORK/"
+  local before
+  before="$(snapshot "$WORK")"
+  run python3 "$DELTAS" canonize "$WORK/shared-calendars" split-calendar-links --date 2027-03-10
+  [ "$status" -eq 1 ]
+  grep -qx "calendar-links: the receiving bundle is missing its overview or log; the promotion PR initializes it like a first version" <<< "$output"
+  [ "$(snapshot "$WORK")" = "$before" ]
+  rm -rf "$WORK"
+}
+
+@test "a split's promotion PR initializes the receiving bundle and both logs record the split" {
+  local text
+  text=$(joined "$SCRIPT_DIR/references/feature-bundles.md")
+  grep -q "When a change's feature-qualified deltas target a feature that does not exist yet, its promotion PR initializes that bundle like a first version" <<< "$text"
+  grep -q "a Ratified entry naming the owning change" <<< "$text"
+  grep -q "The promotion PR also adds a Feature split entry to the lineage log" <<< "$text"
+  grep -q "tests/fixtures/feature-split/" <<< "$text"
+}
+
 # --- Fixture: a feature's first version ---
 
 FIRST="$SCRIPT_DIR/tests/fixtures/first-version"

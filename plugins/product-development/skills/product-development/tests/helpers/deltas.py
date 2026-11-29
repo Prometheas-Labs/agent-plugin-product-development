@@ -361,6 +361,19 @@ def base_check(feature_dir, change_dir, deltas_dir=None):
         for e in parse_delta(delta):
             if e["section"] == "REMOVED" and e["kind"] == "id":
                 removed.setdefault(q, set()).add(e["unit"])
+    # A split into a new feature: its promotion PR initialized the receiving
+    # bundle like a first version, with a metadata-only overview and a log.
+    for q in sorted({q for _, q in deltas if q and q != feature.name}):
+        fdir = feature_of(feature, q)
+        if not (fdir / f"{q}-spec.md").is_file() or not (fdir / "log.md").is_file():
+            problems.append(
+                f"{q}: the receiving bundle is missing its overview or log; "
+                "the promotion PR initializes it like a first version"
+            )
+    if problems:
+        for p in problems:
+            print(p)
+        return 1
     ids = {}
     for delta, q in deltas:
         fdir, pre = feature_of(feature, q), prefix(q)
@@ -552,7 +565,6 @@ def canonize(feature_dir, change, date, deltas_dir=None):
 
     for delta, q in deltas:
         fdir = feature_of(feature, q)
-        fdir.mkdir(parents=True, exist_ok=True)
         apply_delta(fdir / target_name(delta), parse_delta(delta))
     for (q, rel), (section, _) in reconciled.items():
         if section == "REMOVED":

@@ -2,7 +2,13 @@
 
 Product-wide record of feature splits, merges and drops, dropped changes, and promotion PRs closed without merging, with reasons, oldest first. Append new entries at the end.
 
-## <YYYY-MM-DD> <Feature split | Feature merge | Feature drop>: <feature-id(s)>
+## <YYYY-MM-DD> Feature split: <source feature-id> into <new feature-id>
+
+- Reason: <Why.>
+- Change: <source feature-id>/<change>, promotion PR #<n>
+- Units: <source feature> <OLD-ID> → <new feature> <NEW-ID>
+
+## <YYYY-MM-DD> <Feature merge | Feature drop>: <feature-id(s)>
 
 - Reason: <Why.>
 - Change: [<change>](<feature-id>/changes/archive/<YYYY-MM-DD>-<change>/)
@@ -12,7 +18,7 @@ Product-wide record of feature splits, merges and drops, dropped changes, and pr
 ## <YYYY-MM-DD> Dropped change: <feature-id>/<change>
 
 - Reason: <Why.>
-- State when dropped: <Shaping | In review | Ratified>
+- State when dropped: <Shaping | In review | Ratified | Shipped>
 - Removed: `<path>`, last present in commit <sha>
 
 ## <YYYY-MM-DD> Promotion PR closed without merging: <feature-id>/<change>
