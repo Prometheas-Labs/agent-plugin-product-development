@@ -4,16 +4,18 @@ Scenarios are **living + self-verifying** artifacts (see `docs/METHODOLOGY.md`).
 
 ## Inputs
 
-- User stories at `docs/product/features/{feature}/stories/`
-- TRD at `docs/product/features/{feature}/TRD.md` (for technical context on what is feasible)
+- User stories at `docs/product/shaping/{feature}/stories/`
+- TRD at `docs/product/shaping/{feature}/TRD.md` (for technical context on what is feasible)
 - Approved, versioned product constitution at `docs/product/constitution.md`
 - Approved, versioned product vision at `docs/product/vision.md`
 
 ## Output Locations
 
 **Platform-level scenarios** (surface-neutral behavioral contracts):
+Platform-level scenarios are drafted with their change in `shaping/` and move into `docs/product/features/{feature}/scenarios/` when the promotion PR merges.
+
 ```
-docs/product/features/{feature}/scenarios/
+docs/product/shaping/{feature}/scenarios/
 ├── {story-or-behavior-name}.feature
 └── ...
 ```

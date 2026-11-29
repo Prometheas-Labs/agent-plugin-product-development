@@ -1,6 +1,6 @@
 ---
 name: product-development
-description: "Use when the user asks to create a feature, write a PRD or TRD, add user stories, write scenarios, create acceptance criteria, plan implementation, initialize product docs, set up product documentation, create, approve, amend, or validate a Product Constitution, run the Constitution Grill, create or maintain Product Vision, run a Vision Grill, or work anywhere in the product development lifecycle from project setup through implementation planning."
+description: "Use when the user asks to create a feature, write a PRD or TRD, add user stories, write scenarios, create acceptance criteria, capture an idea, shape a change, run a spike, promote a change, plan implementation, initialize product docs, set up product documentation, create, approve, amend, or validate a Product Constitution, run the Constitution Grill, create or maintain Product Vision, run a Vision Grill, or work anywhere in the product development lifecycle from project setup through implementation planning."
 ---
 
 # Product Development Lifecycle
@@ -20,20 +20,42 @@ Foundation workflow
   ├─ additional product-anchor workflows (planned extension point)
   └─ Foundation Gate: approved, versioned constitution + approved, versioned vision before first PRD
   ↓
-Discovery and Design
+Discovery and Design                  ← idea discovery first; design saved in shaping/
   ↓  [human approves design]
-Requirements
+Requirements                          ← drafted in shaping/, after the Foundation Gate
   ├─ PRD  [human approves before TRD]
   └─ TRD  [human approves PRD + TRD]  → optional review pass
   ↓
-User Stories
+User Stories                          ← drafted in shaping/
   ↓  [human approves stories]         → optional review pass
-BDD Scenarios
+BDD Scenarios                         ← drafted in shaping/
   ↓  [human approves scenarios]       → optional review pass
-Implementation Planning
+Promotion                             ← promotion PR moves the change into features/
+  ↓  [maintainer merges = ratification]
+Implementation Planning               ← idea discovery first; plans from features/
 ```
 
-The Foundation workflow does not block brainstorming or design exploration. Foundation Gate blocks creation of the first PRD. Later PRDs must check constitution and vision alignment before proceeding.
+The Foundation Gate blocks drafting a PRD, not ideas or shaping. The default order is still to establish the foundation documents first. Later PRDs must check constitution and vision alignment before proceeding.
+
+## Stages
+
+A stage is a category of authority for product documents, shown by the directory a document sits in. Read a document's authority from its path, never from a status field.
+
+| Stage | Holds | Agents treat it as |
+|-------|-------|--------------------|
+| `docs/product/ideas/` | Early sketches nobody is shaping yet | No requirements authority. Read an idea only when the task names it, or through idea discovery. |
+| `docs/product/shaping/` | Changes being worked out: shaping documents and draft PRDs, TRDs, stories and scenarios | Tentative context for work on that feature. ADRs and contracts that a shaping document links keep their own authority. |
+| `docs/product/features/` | Ratified changes and shipped feature specs | Requirements |
+
+Rules:
+
+- The maintainer moves an idea to `shaping/` when they start shaping it.
+- The Foundation Gate blocks drafting a PRD, not ideas or shaping.
+- A PRD is drafted in `shaping/`. Merging the change's promotion PR ratifies the change and moves it into `features/`.
+- Code alone never admits a spec to `features/`. Behavior that exists only in code enters through `shaping/` or `ideas/`.
+- Each stage directory has an `AGENTS.md` that says when agents read it and when they stay out.
+
+Before a design or plan, run idea discovery: a subagent reads `ideas/` and reports any idea that enables, conflicts with or overlaps the work. Spikes answer shaping questions and keep a decision ledger when run unattended. Consult `references/idea-discovery-and-spikes.md` for both.
 
 ## Workflows
 
@@ -41,12 +63,12 @@ The Foundation workflow does not block brainstorming or design exploration. Foun
 
 **Trigger:** The project does not yet have a `docs/product/` directory, or the user asks to "initialize product docs" or "set up product documentation."
 
-**Process:** Run the initialization script (`scripts/init.sh`) to scaffold the documentation structure. The script uses templates with placeholders, auto-detects project context (name, surfaces), and prompts the user for domain-specific values. Consult `references/initialization.md` for the full workflow.
+**Process:** Run the initialization script (`scripts/init.sh`) to scaffold the documentation structure, including the three stage directories. The script uses templates with placeholders, auto-detects project context (name, surfaces), and prompts the user for domain-specific values. Consult `references/initialization.md` for the full workflow.
 
 **Output:**
 - `docs/product/README.md` — documentation hierarchy and boundary rules
 - `docs/product/AGENTS.md` — agent guidance for organizing product docs
-- `docs/product/features/` — empty directory ready for the first feature
+- `docs/product/ideas/AGENTS.md`, `docs/product/shaping/AGENTS.md`, `docs/product/features/AGENTS.md` — the three stage directories, each with its agent guidance
 
 **This workflow runs once per project.** Skip if `docs/product/README.md` already exists.
 
@@ -63,15 +85,17 @@ The Foundation workflow does not block brainstorming or design exploration. Foun
 
 **Output:** Approved, versioned `docs/product/constitution.md`; approved, versioned `docs/product/vision.md`; optional `CONTEXT-MAP.md`, `docs/product/CONTEXT.md`, and ADRs when approved and used.
 
-**Foundation Gate:** Do not create the first PRD until the user approves `docs/product/constitution.md`, it has version metadata, and approved, versioned `docs/product/vision.md` exists.
+**Foundation Gate:** Do not draft the first PRD until the user approves `docs/product/constitution.md`, it has version metadata, and approved, versioned `docs/product/vision.md` exists. The gate blocks PRD drafting only: ideas, discovery, design and other shaping work may proceed before it passes.
 
 ### Discovery and Design
 
-**Trigger:** An idea, feature request, or problem statement arrives.
+**Trigger:** An idea, feature request, or problem statement arrives, or the maintainer moves an idea to `shaping/`.
 
-**Process:** Invoke the `brainstorming` skill. It handles collaborative exploration, approach proposals, and design approval.
+**Process:** Run idea discovery first (`references/idea-discovery-and-spikes.md`) and bring its questions to the brainstorming session. Then invoke the `brainstorming` skill. It handles collaborative exploration, approach proposals, and design approval. When a shaping question needs a prototype, run a spike.
 
-**Output:** Approved design document at `docs/plans/YYYY-MM-DD-<topic>-design.md`.
+An early idea that nobody is shaping yet goes to `docs/product/ideas/` instead, with no gate.
+
+**Output:** Approved design, saved as the change's shaping document in `docs/product/shaping/{feature}/`.
 
 **Gate:** Do not proceed to Requirements until the design is approved.
 
@@ -86,8 +110,8 @@ The Foundation workflow does not block brainstorming or design exploration. Foun
 **Gate:** The PRD defines *what*; the TRD defines *how*. Present the PRD for human approval before writing the TRD. This prevents wasted architectural work if the requirements shift.
 
 **Output:**
-- `docs/product/features/{feature}/PRD.md`
-- `docs/product/features/{feature}/TRD.md`
+- `docs/product/shaping/{feature}/PRD.md`
+- `docs/product/shaping/{feature}/TRD.md`
 
 **Gate:** Both documents reviewed and approved before proceeding. Run configured review passes (see Configuration).
 
@@ -99,7 +123,7 @@ The Foundation workflow does not block brainstorming or design exploration. Foun
 
 **Process:** Decompose PRD requirements into user-facing narratives. Consult `references/user-stories.md` for format, sizing guidance, and acceptance criteria conventions.
 
-**Output:** Story files at `docs/product/features/{feature}/stories/`.
+**Output:** Story files at `docs/product/shaping/{feature}/stories/`.
 
 **Gate:** Stories reviewed and approved. Run configured review passes.
 
@@ -112,18 +136,28 @@ The Foundation workflow does not block brainstorming or design exploration. Foun
 **Process:** Express acceptance criteria as Gherkin scenarios. Consult `references/bdd-scenarios.md` for the boundary rule, file placement, and writing conventions.
 
 **Output:**
-- Platform-level scenarios: `docs/product/features/{feature}/scenarios/*.feature`
+- Platform-level scenarios: `docs/product/shaping/{feature}/scenarios/*.feature`
 - Surface-specific scenarios: `apps/{surface}/docs/features/{feature}/scenarios/*.feature`
 
 **Gate:** Scenarios reviewed and approved. Run configured review passes.
 
 **Boundary rule:** If the Given/When/Then language is surface-neutral, the scenario is platform-level. If it references a specific interaction model (swipe, D-pad, gaze), it is surface-specific.
 
-### Implementation Planning
+### Promotion
 
 **Trigger:** Scenarios are reviewed and cover the acceptance criteria.
 
-**Process:** Load the approved constitution and approved vision with the reviewed scenarios, then invoke the `writing-plans` skill. It creates a detailed, task-by-task implementation plan with TDD steps, file paths, and verification criteria. Stop before planning if the plan would violate `MUST NOT` language, weaken a constitutional principle, conflict with the approved vision, or exceed clear authority.
+**Process:** Open a promotion PR that moves the change's approved documents from `docs/product/shaping/{feature}/` into `docs/product/features/{feature}/`. The maintainer reviews it. Merging the promotion PR ratifies the change; the merge is the approval record. Code alone never admits a spec, so a change whose code has already shipped still goes through promotion.
+
+**Output:** The ratified change in `docs/product/features/{feature}/`.
+
+**Gate:** Do not plan implementation until the promotion PR has merged.
+
+### Implementation Planning
+
+**Trigger:** The change's promotion PR has merged.
+
+**Process:** Run idea discovery first. Load the approved constitution and approved vision with the ratified scenarios from `docs/product/features/{feature}/`, then invoke the `writing-plans` skill. It creates a detailed, task-by-task implementation plan with TDD steps, file paths, and verification criteria. Stop before planning if the plan would violate `MUST NOT` language, weaken a constitutional principle, conflict with the approved vision, or exceed clear authority.
 
 **Output:** Implementation plan at `docs/plans/YYYY-MM-DD-<topic>.md`.
 
@@ -205,8 +239,9 @@ For each writing workflow, dispatch a sub-agent with only the inputs it needs:
 
 | Workflow | Sub-agent receives | Sub-agent returns |
 |----------|-------------------|-------------------|
-| Requirements PRD | Design doc, constitution, vision, `references/requirements.md`, example features | PRD written to disk |
-| Requirements TRD | Approved PRD, constitution, vision, `references/requirements.md`, example features | TRD written to disk |
+| Requirements PRD | Shaping document, constitution, vision, `references/requirements.md`, ratified features in `features/` as examples, if any | PRD written to disk |
+| Requirements TRD | Approved PRD, constitution, vision, `references/requirements.md`, ratified features in `features/` as examples, if any | TRD written to disk |
+| Idea discovery | Summary of the work, `docs/product/ideas/`, report format from `references/idea-discovery-and-spikes.md` | Report of relevant ideas, nothing else |
 | User Stories | Approved PRD, TRD, constitution, vision, `references/user-stories.md` | Story files written to disk |
 | BDD Scenarios | User stories, TRD, constitution, vision, `references/bdd-scenarios.md` | `.feature` files written to disk |
 
@@ -225,7 +260,7 @@ All product documentation follows a three-tier hierarchy. See `docs/product/READ
 
 | Tier | Location | Contains |
 |------|----------|----------|
-| Platform | `docs/product/` | PRDs, TRDs, user stories, platform-level scenarios |
+| Platform | `docs/product/` | Foundation documents and the `ideas/`, `shaping/` and `features/` stages: PRDs, TRDs, user stories, platform-level scenarios |
 | App | `apps/{surface}/docs/` | Surface-specific scenarios |
 | Code | `apps/{surface}/tests/` | Step definitions (test automation) |
 
@@ -237,11 +272,14 @@ Not every feature starts at the beginning. Match the entry point to the current 
 |---------------|----------|
 | No `docs/product/` directory | Project Setup |
 | Missing, unapproved, or unversioned constitution or vision before first PRD | Foundation workflow |
+| Early idea nobody is shaping yet | Record it in `ideas/` |
 | Vague idea, no clarity on approach | Discovery and Design |
 | Clear requirements, needs documentation | Requirements after Foundation Gate |
 | PRD exists, needs decomposition | User Stories |
 | Stories exist, needs testable criteria | BDD Scenarios |
-| Scenarios exist, needs implementation | Implementation Planning |
+| Approved change in `shaping/`, not yet ratified | Promotion |
+| Ratified change in `features/`, needs implementation | Implementation Planning |
+| Code exists with no spec | Discovery and Design (code alone never admits a spec) |
 
 Clear requirements may skip brainstorming only after Foundation Gate passes. If this is the first PRD and `docs/product/constitution.md` or `docs/product/vision.md` is missing, unapproved, or unversioned, run the Foundation workflow before Requirements.
 
@@ -260,6 +298,7 @@ Product specifications are living artifacts. Different artifact types evolve at 
 | Artifact | Strategy |
 |----------|----------|
 | Constitution, Vision | Immutable + supersede (semver) |
+| Idea, shaping document | Draft; authority comes from the stage directory |
 | PRD, TRD | Living document with changelog |
 | User Stories | Living — add, complete, archive |
 | Platform Scenarios | Living + self-verifying |
@@ -274,6 +313,7 @@ Detailed guidance for each workflow lives in reference files to keep context tar
 - **`references/initialization.md`** — Project initialization workflow, placeholders, post-init steps
 - **`references/product-constitution.md`** — Product Constitution workflow, Foundation Gate, Constitution Grill, versioning, amendment behavior, and alignment checks
 - **`references/product-vision.md`** — Product Vision workflow, Foundation Gate, Vision Grill, versioning, and context/ADR coordination
+- **`references/idea-discovery-and-spikes.md`** — Idea discovery before a design or plan, spikes, and the decision ledger
 - **`references/requirements.md`** — PRD and TRD structure, conventions, constitution and vision checks
 - **`references/user-stories.md`** — Story format, acceptance criteria, sizing
 - **`references/bdd-scenarios.md`** — Gherkin conventions, boundary rule, file placement
@@ -289,3 +329,4 @@ Load `references/source/product-constitution-guide.md` only through `references/
 
 - **`templates/README.md.tmpl`** — Documentation hierarchy template
 - **`templates/AGENTS.md.tmpl`** — Agent guidance template
+- **`templates/ideas/AGENTS.md.tmpl`**, **`templates/shaping/AGENTS.md.tmpl`**, **`templates/features/AGENTS.md.tmpl`** — Stage guidance: each stage's authority, and when agents read it or stay out

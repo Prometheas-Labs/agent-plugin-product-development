@@ -2,15 +2,17 @@
 
 ## Inputs
 
-- Approved PRD at `docs/product/features/{feature}/PRD.md`
-- TRD at `docs/product/features/{feature}/TRD.md` (for technical feasibility context)
+- Approved PRD at `docs/product/shaping/{feature}/PRD.md`
+- TRD at `docs/product/shaping/{feature}/TRD.md` (for technical feasibility context)
 - Approved, versioned product constitution at `docs/product/constitution.md`
 - Approved, versioned product vision at `docs/product/vision.md`
 
 ## Output Location
 
+Stories are drafted with their change in `shaping/` and move into `docs/product/features/{feature}/stories/` when the promotion PR merges.
+
 ```
-docs/product/features/{feature}/stories/
+docs/product/shaping/{feature}/stories/
 ├── US-001-<short-name>.md
 ├── US-002-<short-name>.md
 └── ...

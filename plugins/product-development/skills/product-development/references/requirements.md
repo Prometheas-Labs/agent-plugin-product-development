@@ -2,11 +2,11 @@
 
 ## Inputs
 
-- Approved design document from Discovery and Design
+- Approved shaping document from Discovery and Design, in `docs/product/shaping/{feature}/`
 - `docs/product/constitution.md` - approved governance principles with version metadata. Required before the first PRD.
 - `docs/product/vision.md` - approved, versioned product north star. Required before the first PRD.
 
-If this is the first PRD and either foundation document is missing, unapproved, or unversioned, stop and run the Foundation workflow before drafting requirements.
+If this is the first PRD and either foundation document is missing, unapproved, or unversioned, stop and run the Foundation workflow before drafting requirements. The Foundation Gate blocks drafting a PRD, not ideas or shaping.
 
 Later PRDs must still load the approved, versioned constitution and approved, versioned vision for alignment checks.
 
@@ -15,10 +15,12 @@ If the PRD would change strategic direction, stop and supersede the vision befor
 ## Output Location
 
 ```
-docs/product/features/{feature}/
+docs/product/shaping/{feature}/
 ├── PRD.md
 └── TRD.md
 ```
+
+Draft both documents in `shaping/`. They are tentative until the change's promotion PR merges, which ratifies the change and moves it into `docs/product/features/{feature}/`. Code alone never admits a spec: a PRD written for behavior that already exists in code is still drafted here and promoted.
 
 ## PRD Structure
 

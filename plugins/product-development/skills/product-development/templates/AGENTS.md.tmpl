@@ -2,14 +2,25 @@
 
 When creating or organizing product documentation in this directory, refer to [README.md](./README.md) for the documentation hierarchy, artifact types, directory structure, and boundary rules.
 
+## Stages
+
+Feature content lives in three stage directories, and a document's authority comes from its directory. Each has its own `AGENTS.md`; follow it.
+
+- `ideas/` — early sketches with no requirements authority. Read an idea only when the task names it, or through idea discovery.
+- `shaping/` — changes being worked out, including draft PRDs and TRDs. Tentative context for work on that feature; ADRs and contracts it links keep their own authority.
+- `features/` — ratified changes and shipped feature specs. These are the requirements.
+
+The maintainer moves an idea to `shaping/` when they start shaping it. A PRD is drafted in `shaping/`; merging the change's promotion PR ratifies it and moves it into `features/`. Code alone never admits a spec to `features/`.
+
 ## Key rules
 
-- **PRDs, TRDs, user stories, and platform-level scenarios** belong under `docs/product/features/{feature}/`.
+- **PRDs, TRDs, user stories, and platform-level scenarios** are drafted under `docs/product/shaping/{feature}/` and live under `docs/product/features/{feature}/` once ratified.
 - **Surface-specific scenarios** (those whose Given/When/Then language references a specific interaction model) belong under `apps/{surface}/docs/features/{feature}/scenarios/`.
 - **Step definitions** (test automation) always belong under each app's test directory, never in `docs/`.
 - Before creating the first feature PRD, confirm `docs/product/constitution.md` exists, is approved, and has version metadata.
 - Before creating the first feature PRD, confirm `docs/product/vision.md` exists, is approved, and has version metadata.
 - If either foundation document is missing, unapproved, or unversioned, complete the Foundation Gate before Requirements.
+- The Foundation Gate blocks drafting a PRD, not ideas or shaping.
 - Use the Constitution Grill before the Vision Grill when creating foundation documents.
 - If product context lives at `docs/product/CONTEXT.md`, ensure root `CONTEXT-MAP.md` points to it so Matt-style `grill-with-docs` agents can discover it.
 - Keep `docs/product/CONTEXT.md` limited to glossary and domain language. Put assumptions in vision/research synthesis and decisions in ADRs.
@@ -20,13 +31,14 @@ When creating or organizing product documentation in this directory, refer to [R
 
 ## When adding a new feature
 
-1. Confirm the Foundation Gate has passed before Requirements.
-2. Create `docs/product/features/{feature}/PRD.md`.
-3. Create `docs/product/features/{feature}/TRD.md`.
-4. Add user stories under `docs/product/features/{feature}/stories/` as work progresses.
-5. Add platform-level behavioral scenarios under `docs/product/features/{feature}/scenarios/` as acceptance criteria are defined.
-6. Surface-specific scenarios and step definitions are created during implementation under the relevant app.
+1. Run idea discovery: a subagent reads `docs/product/ideas/` and reports ideas that bear on the work.
+2. Save the approved design as the shaping document in `docs/product/shaping/{feature}/`.
+3. Confirm the Foundation Gate has passed before Requirements.
+4. Draft `PRD.md`, then `TRD.md`, in `docs/product/shaping/{feature}/`.
+5. Add user stories under `docs/product/shaping/{feature}/stories/` and platform-level scenarios under `docs/product/shaping/{feature}/scenarios/`.
+6. Open a promotion PR that moves the approved change into `docs/product/features/{feature}/`. Its merge ratifies the change.
+7. Surface-specific scenarios and step definitions are created during implementation under the relevant app.
 
 ## Specification evolution
 
-PRDs and TRDs are living documents — update in place and append to the changelog section (date, change, rationale). For evolution strategies per artifact type, consult the product-development methodology documentation (installed at `.agents/local-skills/product-development/docs/METHODOLOGY.md` or `.agents/skills/product-development/docs/METHODOLOGY.md`).
+Once ratified, PRDs and TRDs are living documents — update in place and append to the changelog section (date, change, rationale). For evolution strategies per artifact type, consult the product-development methodology documentation (installed at `.agents/local-skills/product-development/docs/METHODOLOGY.md` or `.agents/skills/product-development/docs/METHODOLOGY.md`).

@@ -17,16 +17,25 @@ This plugin guides agents through product artifacts in a deliberate sequence,
 with human review gates between each workflow:
 
 ```text
-Project Setup  ->  Foundation workflow  ->  Discovery and Design  ->  Requirements  ->  User Stories  ->  BDD Scenarios  ->  Implementation Planning
-                            |                       |                    |                |                |
-                     Foundation Gate          Design Approval       PRD/TRD Approval  Story Approval  Scenario Approval
+Project Setup  ->  Foundation workflow  ->  Discovery and Design  ->  Requirements  ->  User Stories  ->  BDD Scenarios  ->  Promotion  ->  Implementation Planning
+                                                                   |                 |                 |                  |              |
+                                                            Design Approval  PRD/TRD Approval   Story Approval    Scenario Approval Ratification
+                                                           + Foundation Gate
 ```
 
 The Foundation workflow contains Product Constitution approval and the Product
-Vision workflow. Foundation Gate blocks the first PRD until constitution is
-approved and versioned, and vision is approved and versioned. Discovery and
-Design can still happen before the gate passes. Each approval point pauses for review
-before the agent proceeds.
+Vision workflow. Foundation Gate blocks drafting the first PRD until
+constitution is approved and versioned, and vision is approved and versioned.
+It does not block ideas or shaping: Discovery and Design can still happen
+before the gate passes. Each approval point pauses for review before the agent
+proceeds.
+
+Feature content moves through three stage directories under `docs/product/`.
+`ideas/` holds early sketches with no requirements authority. `shaping/` holds
+changes being worked out, including draft PRDs and TRDs. `features/` holds
+ratified changes and shipped feature specs, which are the requirements.
+Merging a change's promotion PR ratifies it and moves it into `features/`.
+Code alone never admits a spec.
 
 ## Start A Product Workflow
 
@@ -65,11 +74,12 @@ At each gate, you can:
 | Project Setup | Documentation structure | `docs/product/README.md`, `docs/product/AGENTS.md` |
 | Foundation workflow | Constitution | `docs/product/constitution.md`, `docs/product/constitutions/constitution-vX.Y.Z.md` |
 | Foundation workflow | Product vision | `docs/product/vision.md`, `docs/product/visions/vision-vX.Y.Z.md` |
-| Discovery and Design | Design document | `docs/plans/YYYY-MM-DD-<topic>-design.md` |
-| Requirements | PRD | `docs/product/features/{feature}/PRD.md` |
-| Requirements | TRD | `docs/product/features/{feature}/TRD.md` |
-| User Stories | User stories | `docs/product/features/{feature}/stories/*.md` |
-| BDD Scenarios | Platform scenarios | `docs/product/features/{feature}/scenarios/*.feature` |
+| Discovery and Design | Shaping document | `docs/product/shaping/{feature}/` |
+| Requirements | PRD | `docs/product/shaping/{feature}/PRD.md` |
+| Requirements | TRD | `docs/product/shaping/{feature}/TRD.md` |
+| User Stories | User stories | `docs/product/shaping/{feature}/stories/*.md` |
+| BDD Scenarios | Platform scenarios | `docs/product/shaping/{feature}/scenarios/*.feature` |
+| Promotion | Ratified change | `docs/product/features/{feature}/` |
 | BDD Scenarios | Surface scenarios | `apps/{surface}/docs/features/{feature}/scenarios/*.feature` |
 | Implementation Planning | Implementation plan | `docs/plans/YYYY-MM-DD-<topic>.md` |
 

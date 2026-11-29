@@ -400,3 +400,42 @@ refute_grep() {
 @test "ADR records that stage directories carry authority" {
   [ -f "$REPO_ROOT/docs/adr/0001-stage-directories-carry-authority.md" ]
 }
+
+# --- Stage guidance ---
+
+@test "README and AGENTS.md describe the three stages and the promotion rule" {
+  run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
+  [ "$status" -eq 0 ]
+  for file in README.md AGENTS.md; do
+    grep -q '`ideas/`' "$TEST_PROJECT/docs/product/$file"
+    grep -q '`shaping/`' "$TEST_PROJECT/docs/product/$file"
+    grep -q '`features/`' "$TEST_PROJECT/docs/product/$file"
+    grep -q "promotion PR" "$TEST_PROJECT/docs/product/$file"
+    grep -q "Code alone never admits a spec" "$TEST_PROJECT/docs/product/$file"
+  done
+  grep -q "## Stages" "$TEST_PROJECT/docs/product/README.md"
+}
+
+@test "skill and methodology describe the three stages and the promotion rule" {
+  for file in "$SCRIPT_DIR/SKILL.md" "$SCRIPT_DIR/docs/METHODOLOGY.md"; do
+    grep -q '`ideas/`' "$file"
+    grep -q '`shaping/`' "$file"
+    grep -q '`features/`' "$file"
+    grep -q "promotion PR" "$file"
+    grep -q "Code alone never admits a spec" "$file"
+  done
+}
+
+@test "Foundation Gate blocks PRD drafting, not ideas or shaping" {
+  grep -q "The Foundation Gate blocks drafting a PRD, not ideas or shaping" "$SCRIPT_DIR/SKILL.md"
+  grep -q "blocks drafting a PRD, not ideas or shaping" "$SCRIPT_DIR/templates/README.md.tmpl"
+  grep -q "blocks drafting a PRD, not ideas or shaping" "$SCRIPT_DIR/templates/AGENTS.md.tmpl"
+}
+
+@test "skill links the idea discovery and spike reference" {
+  grep -q "references/idea-discovery-and-spikes.md" "$SCRIPT_DIR/SKILL.md"
+  grep -q "## Idea discovery" "$SCRIPT_DIR/references/idea-discovery-and-spikes.md"
+  grep -q "## Spikes" "$SCRIPT_DIR/references/idea-discovery-and-spikes.md"
+  grep -q "## Decision ledger" "$SCRIPT_DIR/references/idea-discovery-and-spikes.md"
+  grep -q "never in \`docs/product/\`" "$SCRIPT_DIR/references/idea-discovery-and-spikes.md"
+}
