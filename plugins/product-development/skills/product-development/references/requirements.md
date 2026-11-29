@@ -90,6 +90,7 @@ The Technical Requirements Document describes **how**, architecturally.
 A PRD is ready for User Stories when:
 - Every current constitutional principle or standard is PASS or N/A with justification; RISK has resolved mitigation or an approved amendment path; FAIL is not present
 - Vision alignment is explicit: target users, value proposition, platform principles, and relevant surface vision are consistent with approved `docs/product/vision.md`
+- User stories name their personas, and each persona is defined in the PRD
 - User stories have clear acceptance criteria
 - Functional requirements are prioritized
 - Privacy model is explicit about what is and isn't collected
