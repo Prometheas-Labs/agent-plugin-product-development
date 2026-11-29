@@ -66,6 +66,17 @@ for suite in workflow["jobs"]["bats"]["strategy"]["matrix"]["suite"]:
 PY
 }
 
+# Prints tests/<name>-<n>.bats for the lowest <n> that the workflow and
+# docs never mention and that does not exist, so a fixture suite cannot
+# collide with a real one.
+absent_suite() {
+  local n=0
+  while grep -qF -- "tests/$1-$n.bats" "$WORKFLOW" "$DEV_DOC" || [ -e "$REPO_ROOT/tests/$1-$n.bats" ]; do
+    n=$((n + 1))
+  done
+  echo "tests/$1-$n.bats"
+}
+
 # Writes $BATS_TEST_TMPDIR/development.md with <body> as the whole
 # "Running Tests" section and prints its path.
 doc_with() {
@@ -298,16 +309,26 @@ job["steps"][-1]["env"] = {"SUITE": "tests/ci-workflow.bats"}
 }
 
 @test "suites check rejects a documented suite missing from the matrix" {
-  local doc
-  doc="$(doc_with "$(printf '```bash\n%s\nnix develop -c bats tests/missing.bats\n```' "$(ci_commands)")")"
-  assert_check_rejects "in docs but not run by the workflow: tests/missing.bats" \
+  local suite doc
+  suite="$(absent_suite missing)"
+  doc="$(doc_with "$(printf '```bash\n%s\nnix develop -c bats %s\n```' "$(ci_commands)" "$suite")")"
+  assert_check_rejects "in docs but not run by the workflow: $suite" \
+    suites "$WORKFLOW" "$doc"
+}
+
+@test "suites check rejects a documented suite that does not exist" {
+  local suite doc
+  suite="$(absent_suite missing)"
+  doc="$(doc_with "$(printf '```bash\n%s\nnix develop -c bats %s\n```' "$(ci_commands)" "$suite")")"
+  assert_check_rejects "not a .bats file or a directory holding .bats files: $suite" \
     suites "$WORKFLOW" "$doc"
 }
 
 @test "suites check reads indented suite lines in the docs block" {
-  local doc
-  doc="$(doc_with "$(printf '```bash\n%s\n  nix develop -c bats tests/indented.bats\n```' "$(ci_commands)")")"
-  assert_check_rejects "in docs but not run by the workflow: tests/indented.bats" \
+  local suite doc
+  suite="$(absent_suite indented)"
+  doc="$(doc_with "$(printf '```bash\n%s\n  nix develop -c bats %s\n```' "$(ci_commands)" "$suite")")"
+  assert_check_rejects "in docs but not run by the workflow: $suite" \
     suites "$WORKFLOW" "$doc"
 }
 
@@ -319,9 +340,10 @@ job["steps"][-1]["env"] = {"SUITE": "tests/ci-workflow.bats"}
 }
 
 @test "suites check rejects a matrix suite missing from docs" {
-  local workflow
-  workflow="$(mutated_workflow 'w["jobs"]["bats"]["strategy"]["matrix"]["suite"].append("tests/undocumented.bats")')"
-  assert_check_rejects "run by the workflow but not in docs: tests/undocumented.bats" \
+  local suite workflow
+  suite="$(absent_suite undocumented)"
+  workflow="$(mutated_workflow "w['jobs']['bats']['strategy']['matrix']['suite'].append('$suite')")"
+  assert_check_rejects "run by the workflow but not in docs: $suite" \
     suites "$workflow"
 }
 
