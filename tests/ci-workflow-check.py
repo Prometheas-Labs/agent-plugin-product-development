@@ -262,8 +262,64 @@ def check_concurrency(workflow, args):
     return problems
 
 
+MATRIX_SUITE = re.compile(r"\$\{\{\s*matrix\.suite\s*\}\}")
+
+
+def check_matrix(workflow, args):
+    """Checks that every matrix suite runs and that its failure fails CI.
+
+    The matrix may hold only the `suite` list (no include or exclude), the
+    job must not use fail-fast, and one step must run
+    `nix develop -c bats <matrix.suite>` with nothing else on the line. No
+    job or step may set continue-on-error or an `if` condition.
+    """
+    problems = []
+    for name, job in suite_jobs(workflow):
+        strategy = job["strategy"]
+        extra = sorted(set(strategy["matrix"]) - {"suite"})
+        if extra:
+            problems.append("job %s: matrix may only define suite, found %s" % (name, ", ".join(extra)))
+        if strategy.get("fail-fast", True) is not False:
+            problems.append("job %s must set fail-fast: false so every suite reports" % name)
+        if job.get("continue-on-error", False) is not False:
+            problems.append("job %s must not set continue-on-error" % name)
+        if "if" in job:
+            problems.append("job %s must not set an if condition" % name)
+
+        # Environment variables bound to ${{ matrix.suite }}, step or job level.
+        def suite_vars(env):
+            return {key for key, value in (env or {}).items() if MATRIX_SUITE.fullmatch(str(value).strip())}
+
+        job_vars = suite_vars(job.get("env"))
+        bats_steps = []
+        for index, step in enumerate(job.get("steps") or []):
+            label = step.get("name") or step.get("uses") or "step %d" % (index + 1)
+            if step.get("continue-on-error", False) is not False:
+                problems.append("job %s, %s: must not set continue-on-error" % (name, label))
+            if "bats" in str(step.get("run", "")):
+                bats_steps.append((label, step))
+        if len(bats_steps) != 1:
+            problems.append("job %s must have exactly one step that runs bats, found %d" % (name, len(bats_steps)))
+            continue
+
+        label, step = bats_steps[0]
+        if "if" in step:
+            problems.append("job %s, %s: must not set an if condition" % (name, label))
+        variables = job_vars | suite_vars(step.get("env"))
+        suite_args = [r"\$\{\{\s*matrix\.suite\s*\}\}"] + [r"\$\{?%s\}?" % re.escape(var) for var in variables]
+        pattern = r'nix develop -c bats (?:"(?:%s)"|(?:%s))' % ("|".join(suite_args), "|".join(suite_args))
+        command = str(step["run"]).strip()
+        if not re.fullmatch(pattern, command):
+            problems.append(
+                "job %s, %s: must run exactly 'nix develop -c bats \"$SUITE\"' with SUITE set to "
+                "${{ matrix.suite }}, found %r" % (name, label, command)
+            )
+    return problems
+
+
 CHECKS = {
     "concurrency": check_concurrency,
+    "matrix": check_matrix,
     "suites": check_suites,
 }
 

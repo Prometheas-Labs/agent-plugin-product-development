@@ -162,18 +162,64 @@ nix develop -c bats tests/missing.bats")"
   assert_check_rejects "no '## Running Tests' section" suites "$WORKFLOW" "$doc"
 }
 
-@test "each suite job runs bats through the flake dev shell" {
-  run workflow_py '
-for name, job in workflow["jobs"].items():
-    if "suite" not in job.get("strategy", {}).get("matrix", {}):
-        continue
-    commands = " ".join(step.get("run", "") for step in job["steps"])
-    if "nix develop -c bats" not in commands:
-        sys.exit("job %s does not run nix develop -c bats" % name)
-    if job["strategy"].get("fail-fast", True):
-        sys.exit("job %s must set fail-fast: false so every suite reports" % name)
-'
-  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+@test "each matrix suite runs through the flake dev shell and can fail the job" {
+  assert_check_passes matrix
+}
+
+@test "matrix check rejects a suite dropped by matrix.exclude" {
+  local workflow
+  workflow="$(broken_copy "$WORKFLOW" tests.yml \
+    "          - plugins/branch-guard/tests
+" \
+    "          - plugins/branch-guard/tests
+        exclude:
+          - suite: plugins/branch-guard/tests
+")"
+  assert_check_rejects "matrix may only define suite" matrix "$workflow"
+}
+
+@test "matrix check rejects a hardcoded suite path in the run step" {
+  local workflow
+  workflow="$(broken_copy "$WORKFLOW" tests.yml \
+    'run: nix develop -c bats "$SUITE"' \
+    'run: nix develop -c bats tests/ci-workflow.bats')"
+  assert_check_rejects "must run exactly" matrix "$workflow"
+}
+
+@test "matrix check rejects a run step that swallows failures" {
+  local workflow
+  workflow="$(broken_copy "$WORKFLOW" tests.yml \
+    'run: nix develop -c bats "$SUITE"' \
+    'run: nix develop -c bats "$SUITE" || true')"
+  assert_check_rejects "must run exactly" matrix "$workflow"
+}
+
+@test "matrix check rejects continue-on-error on the suite job" {
+  local workflow
+  workflow="$(broken_copy "$WORKFLOW" tests.yml \
+    "    runs-on: ubuntu-latest
+" \
+    "    runs-on: ubuntu-latest
+    continue-on-error: true
+")"
+  assert_check_rejects "continue-on-error" matrix "$workflow"
+}
+
+@test "matrix check rejects continue-on-error on the run step" {
+  local workflow
+  workflow="$(broken_copy "$WORKFLOW" tests.yml \
+    "      - name: Run suite
+" \
+    "      - name: Run suite
+        continue-on-error: true
+")"
+  assert_check_rejects "continue-on-error" matrix "$workflow"
+}
+
+@test "matrix check rejects fail-fast" {
+  local workflow
+  workflow="$(broken_copy "$WORKFLOW" tests.yml "fail-fast: false" "fail-fast: true")"
+  assert_check_rejects "fail-fast: false" matrix "$workflow"
 }
 
 @test "third-party actions are pinned to full commit SHAs with a version comment" {
