@@ -641,6 +641,13 @@ EOF
   [ "$surface" -lt "$promotion" ]
 }
 
+@test "implementation planning loads ratified platform and app-local scenarios" {
+  local planning
+  planning=$(sed -n '/^### Implementation Planning/,/^## /p' "$SCRIPT_DIR/SKILL.md")
+  grep -q 'ratified platform scenarios from `docs/product/features/{feature}/scenarios/`' <<< "$planning"
+  grep -q 'ratified app-local scenarios under `apps/{surface}/docs/features/{feature}/scenarios/` that the merged promotion PR listed' <<< "$planning"
+}
+
 @test "every spike ledger decision lands in one of four destinations before the ledger is deleted" {
   grep -q "every recorded decision moves to one of four destinations" "$SCRIPT_DIR/references/idea-discovery-and-spikes.md"
   grep -q "Delete the ledger only after every entry has landed" "$SCRIPT_DIR/references/idea-discovery-and-spikes.md"

@@ -168,7 +168,7 @@ The feature-root destination is provisional. It holds until the feature-evolutio
 
 **Trigger:** The change's promotion PR has merged.
 
-**Process:** Run idea discovery first. Load the approved constitution and approved vision with the ratified scenarios from `docs/product/features/{feature}/`, then invoke the `writing-plans` skill. It creates a detailed, task-by-task implementation plan with TDD steps, file paths, and verification criteria. Stop before planning if the plan would violate `MUST NOT` language, weaken a constitutional principle, conflict with the approved vision, or exceed clear authority.
+**Process:** Run idea discovery first. Load the approved constitution and approved vision with the ratified platform scenarios from `docs/product/features/{feature}/scenarios/` and the ratified app-local scenarios under `apps/{surface}/docs/features/{feature}/scenarios/` that the merged promotion PR listed. Then invoke the `writing-plans` skill. It creates a detailed, task-by-task implementation plan with TDD steps, file paths, and verification criteria. Stop before planning if the plan would violate `MUST NOT` language, weaken a constitutional principle, conflict with the approved vision, or exceed clear authority.
 
 **Output:** Implementation plan at `docs/plans/YYYY-MM-DD-<topic>.md`.
 
