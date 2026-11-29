@@ -130,7 +130,9 @@ This makes it possible to audit which stories have scenario coverage and which d
 
 ## Quality Criteria
 
-Scenarios are ready for Implementation Planning when:
+Scenarios are ready for Promotion when the criteria below hold. Implementation Planning starts only after the promotion PR merges.
+
+Criteria:
 - Every user story acceptance criterion has at least one corresponding scenario
 - Platform-level and surface-specific scenarios are filed in the correct locations
 - Scenarios use domain language, not implementation language

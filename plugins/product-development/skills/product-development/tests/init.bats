@@ -154,6 +154,9 @@ wait_bounded() {
     if [ "$tries" -ge 100 ]; then
       pkill -P "$pid" 2>/dev/null || true
       kill "$pid" 2>/dev/null || true
+      sleep 0.5
+      pkill -KILL -P "$pid" 2>/dev/null || true
+      kill -KILL "$pid" 2>/dev/null || true
       wait "$pid" 2>/dev/null || true
       return 124
     fi
@@ -660,6 +663,7 @@ EOF
   grep -q "Skip only when every scaffold file exists" <<< "$setup"
   grep -q 're-run `scripts/init.sh`' <<< "$setup"
   refute_grep -q 'Skip if `docs/product/README.md` already exists' <<< "$setup"
+  grep -qE '^\| No `docs/product/` directory, or any scaffold file missing .*\| Project Setup \|$' "$SCRIPT_DIR/SKILL.md"
   for file in README.md AGENTS.md ideas/AGENTS.md shaping/AGENTS.md features/AGENTS.md; do
     grep -qF "docs/product/$file" <<< "$setup"
   done

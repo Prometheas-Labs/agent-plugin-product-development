@@ -79,8 +79,8 @@ At each gate, you can:
 | Requirements | TRD | `docs/product/shaping/{feature}/TRD.md` |
 | User Stories | User stories | `docs/product/shaping/{feature}/stories/*.md` |
 | BDD Scenarios | Platform scenarios | `docs/product/shaping/{feature}/scenarios/*.feature` |
-| Promotion | Ratified change | `docs/product/features/{feature}/` |
 | BDD Scenarios | Surface scenarios | `apps/{surface}/docs/features/{feature}/scenarios/*.feature` |
+| Promotion | Ratified change | `docs/product/features/{feature}/` |
 | Implementation Planning | Implementation plan | `docs/plans/YYYY-MM-DD-<topic>.md` |
 
 Platform-level artifacts describe what the product does regardless of which app

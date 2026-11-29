@@ -281,7 +281,7 @@ Not every feature starts at the beginning. Match the entry point to the current 
 
 | Starting point | Enter at |
 |---------------|----------|
-| No `docs/product/` directory | Project Setup |
+| No `docs/product/` directory, or any scaffold file missing (`README.md`, `AGENTS.md`, or a stage `AGENTS.md`) | Project Setup |
 | Missing, unapproved, or unversioned constitution or vision before first PRD | Foundation workflow |
 | Early idea nobody is shaping yet | Record it in `ideas/` |
 | Vague idea, no clarity on approach | Discovery and Design |
