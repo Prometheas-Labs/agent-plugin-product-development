@@ -137,6 +137,21 @@ nix develop -c bats plugins/branch-guard/tests
 git diff --check
 ```
 
+### Continuous Integration
+
+`.github/workflows/tests.yml` runs every bats suite above on each pull request,
+whatever its base branch, and on each push to `main`. It installs Nix and runs
+each suite in its own job with the same `nix develop -c bats <suite>` command,
+so CI uses the flake's pinned tool versions and a failing job names its suite.
+`git diff --check` runs locally only.
+
+When you add a suite, add it to both the list above and the `suite` matrix in
+the workflow. `tests/ci-workflow.bats` fails when the two differ.
+
+Third-party actions in the workflow are pinned to full commit SHAs, with the
+release tag in a trailing comment. To update one, look up the new release's
+commit with `gh api repos/<owner>/<action>/commits/<tag> --jq .sha`.
+
 ## Repository Structure
 
 ```text
@@ -145,8 +160,11 @@ agent-plugins/
 ├── .agents/plugins/marketplace.json
 ├── .claude-plugin/marketplace.json
 ├── .github/plugin/marketplace.json
+├── .github/workflows/tests.yml
 ├── docs/
-├── tests/marketplace-package.bats
+├── tests/
+│   ├── ci-workflow.bats
+│   └── marketplace-package.bats
 └── plugins/
     ├── product-development/
     │   ├── plugin.json
