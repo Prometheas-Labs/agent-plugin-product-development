@@ -26,6 +26,21 @@ Before shaping, classify what discovery found. Each class is a change, or a line
 
 There is no competing feature directory for work on an existing feature. Work that evolves a feature is a change to that feature's bundle, so the feature keeps one lineage. Creating a new feature beside an existing one, or splitting one, is a decision the maintainer makes through the promotion PR.
 
+### Provenance
+
+The shaping document records why the change is being made and on what evidence, and the PRD carries that record forward, so the reasons outlive canonization. Fill in each row; write "none" rather than leave one out.
+
+| Record | What it holds |
+|--------|---------------|
+| Current artifacts | The feature spec units, contracts and package or API surfaces the change touches, and the implementation constraints it works within |
+| Affected consumers | Upstream and downstream owners, surfaces and integrations the change affects, and the follow-up each one needs |
+| Compatibility constraints | Public, package, API and data compatibility the change must keep, its migration effect, and who owns any migration work |
+| Decisions | Each stakeholder decision: who decided what, and when, the reason, and the assumptions still unresolved |
+| Evidence | Internal evidence (issues, reviews, tests, incidents, consumer requirements) and external sources, each with a direct link and the claim each source supports |
+| Rejected alternatives | Each alternative considered and why it lost, including keeping the current boundary and creating an independent feature |
+
+Discovery is not approval: the record informs the maintainer's decision, and the promotion PR is where it is made.
+
 ## Change states
 
 A change's state comes from its path, plus two recorded signals:
@@ -67,7 +82,7 @@ features/{feature}/changes/{change}/   once ratified, until canonized
   (the same files)
 ```
 
-The promotion PR moves the PRD, TRD, deltas, stories and scenarios from the shaping directory to `features/{feature}/changes/{change}/`, sets their `status` to `stable`, adds a Ratified entry to the feature log, and deletes the shaping directory. The shaping document either moves with the change or is absorbed into the PRD; the PRD keeps the evidence and the rejected alternatives either way. For a new feature, the promotion PR also creates the feature bundle: a metadata-only feature overview that claims no behavior (see [feature-bundles.md](feature-bundles.md#feature-bundle-layout)), `log.md` and `changes/`.
+The promotion PR moves the PRD, TRD, deltas, stories and scenarios from the shaping directory to `features/{feature}/changes/{change}/`, sets their `status` to `stable`, adds a Ratified entry to the feature log, and deletes the shaping directory. The shaping document either moves with the change or is absorbed into the PRD; the PRD keeps the provenance record either way. For a new feature, the promotion PR also creates the feature bundle: a metadata-only feature overview that claims no behavior (see [feature-bundles.md](feature-bundles.md#feature-bundle-layout)), `log.md` and `changes/`.
 
 ## Deltas
 

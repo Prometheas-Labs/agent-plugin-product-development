@@ -42,13 +42,14 @@ The Product Requirements Document describes **what** and **why**.
 1. **Header** — front matter (`type: prd`, `title`, `description`, and the OKF `status` that follows from the path), then the feature ID, the change name, created date, implementation service
 2. **Problem** — what problem this solves, why it matters now
 3. **Goal** — one-sentence summary of the desired outcome
-4. **User Stories** — numbered (US-1, US-2, ...) with acceptance criteria per story
-5. **Requirements** — functional (FR-*) and non-functional (NFR-*) in table format with priority (Must/Should/Could). These are the requirements this change adds or revises. Their IDs are the feature's spec-unit IDs: a revised requirement keeps its ID, and a new one takes the next free number for its prefix, so each requirement traces to the unit its delta writes
-6. **Privacy Model** — what data is collected, what is never collected, consent model
-7. **Success Metrics** — measurable criteria with pass/fail or target values
-8. **Constitution Alignment** — table checking every current constitutional principle or standard with PASS/RISK/FAIL/N/A
-9. **Vision Alignment** — explicit check that target users, value proposition, platform principles, and relevant surface vision match approved `docs/product/vision.md`
-10. **Open Questions** — unresolved decisions to address during implementation
+4. **Provenance** — the shaping document's provenance record, carried forward: current artifacts, affected consumers, compatibility constraints, decisions (who decided what, and when), evidence with the claim each source supports, and rejected alternatives. See `references/changes-and-deltas.md`
+5. **User Stories** — numbered (US-1, US-2, ...) with acceptance criteria per story
+6. **Requirements** — functional (FR-*) and non-functional (NFR-*) in table format with priority (Must/Should/Could). These are the requirements this change adds or revises. Their IDs are the feature's spec-unit IDs: a revised requirement keeps its ID, and a new one takes the next free number for its prefix, so each requirement traces to the unit its delta writes
+7. **Privacy Model** — what data is collected, what is never collected, consent model
+8. **Success Metrics** — measurable criteria with pass/fail or target values
+9. **Constitution Alignment** — table checking every current constitutional principle or standard with PASS/RISK/FAIL/N/A
+10. **Vision Alignment** — explicit check that target users, value proposition, platform principles, and relevant surface vision match approved `docs/product/vision.md`
+11. **Open Questions** — unresolved decisions to address during implementation
 
 ### Constitution alignment check
 
@@ -107,6 +108,7 @@ A PRD is ready for User Stories when:
 - User stories have clear acceptance criteria
 - Functional requirements are prioritized
 - Privacy model is explicit about what is and isn't collected
+- Provenance names the affected consumers, compatibility constraints, decisions with who made them and when, evidence with the claim each source supports, and rejected alternatives
 
 Deltas are ready when:
 - Every requirement the PRD adds, revises or removes has a delta entry with the same ID

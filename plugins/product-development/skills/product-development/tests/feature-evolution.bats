@@ -135,6 +135,21 @@ joined() {
   grep -q "delta text .* durable tense" <<< "$(tr 'A-Z' 'a-z' <<< "$text")"
 }
 
+@test "shaping and the PRD carry the change's provenance" {
+  local ref="$SCRIPT_DIR/references/changes-and-deltas.md" req="$SCRIPT_DIR/references/requirements.md" table
+  grep -q "^### Provenance" "$ref"
+  table=$(sed -n '/^### Provenance/,/^## /p' "$ref")
+  for row in "Current artifacts" "Affected consumers" "Compatibility constraints" "Decisions" "Evidence" "Rejected alternatives"; do
+    grep -qE "^\| $row \|" <<< "$table" || { echo "provenance misses $row" >&2; return 1; }
+  done
+  grep -q "who decided what, and when" <<< "$table"
+  grep -q "the claim each source supports" <<< "$table"
+  grep -qE '^[0-9]+\. \*\*Provenance\*\*' "$req"
+  grep -q "^- Provenance names the affected consumers" "$req"
+  grep -q "provenance: affected consumers, compatibility constraints, who decided what and when" "$SCRIPT_DIR/docs/METHODOLOGY.md"
+  grep -q "provenance" "$SCRIPT_DIR/templates/shaping/AGENTS.md.tmpl"
+}
+
 @test "the four classifications each map to a path" {
   local ref="$SCRIPT_DIR/references/changes-and-deltas.md"
   for class in "Independent new feature" "Incremental amendment" "Evolution or migration" "Fundamental change"; do
