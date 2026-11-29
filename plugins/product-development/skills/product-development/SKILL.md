@@ -7,6 +7,8 @@ description: "Use when the user asks to create a feature, write a PRD or TRD, ad
 
 Guide features through the product development lifecycle from idea to implementation plan. Each workflow produces specific artifacts that feed into the next. Workflow transitions are gated by human review, with optional automated review passes.
 
+The skill's glossary is [CONTEXT.md](CONTEXT.md). Use its terms exactly, in conversation and in the documents you write, and avoid the words it lists under _Avoid_.
+
 ## Lifecycle Map
 
 ```

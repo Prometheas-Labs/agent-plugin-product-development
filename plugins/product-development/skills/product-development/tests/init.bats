@@ -384,3 +384,19 @@ refute_grep() {
   run grep -rnE 'phase-[234]-(requirements|user-stories|scenarios)' "$REPO_ROOT" --exclude-dir=.git --exclude=init.bats
   [ "$status" -eq 1 ]
 }
+
+# --- Glossary and ADR ---
+
+@test "glossary exists, SKILL.md links it, and the root context map points to it" {
+  [ -f "$SCRIPT_DIR/CONTEXT.md" ]
+  grep -q "^## Language" "$SCRIPT_DIR/CONTEXT.md"
+  grep -q "^\*\*Foundation Gate\*\*:" "$SCRIPT_DIR/CONTEXT.md"
+  grep -q "^\*\*Stage\*\*:" "$SCRIPT_DIR/CONTEXT.md"
+  grep -q "(CONTEXT.md)" "$SCRIPT_DIR/SKILL.md"
+  [ -f "$REPO_ROOT/CONTEXT-MAP.md" ]
+  grep -q "plugins/product-development/skills/product-development/CONTEXT.md" "$REPO_ROOT/CONTEXT-MAP.md"
+}
+
+@test "ADR records that stage directories carry authority" {
+  [ -f "$REPO_ROOT/docs/adr/0001-stage-directories-carry-authority.md" ]
+}

@@ -144,10 +144,12 @@ git diff --check
 ```text
 agent-plugins/
 ├── README.md
+├── CONTEXT-MAP.md            ← points to each plugin's glossary (CONTEXT.md)
 ├── .agents/plugins/marketplace.json
 ├── .claude-plugin/marketplace.json
 ├── .github/plugin/marketplace.json
 ├── docs/
+│   └── adr/                  ← architecture decision records
 ├── tests/marketplace-package.bats
 └── plugins/
     ├── product-development/
