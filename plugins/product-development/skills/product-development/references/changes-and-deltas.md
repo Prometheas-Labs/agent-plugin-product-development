@@ -67,15 +67,15 @@ features/{feature}/changes/{change}/   once ratified, until canonized
   (the same files)
 ```
 
-The promotion PR moves the PRD, TRD, deltas, stories and scenarios from the shaping directory to `features/{feature}/changes/{change}/`, sets their `status` to `stable`, adds a Ratified entry to the feature log, and deletes the shaping directory. The shaping document either moves with the change or is absorbed into the PRD; the PRD keeps the evidence and the rejected alternatives either way. For a new feature, the promotion PR also creates the feature bundle: the feature overview, `log.md` and `changes/`.
+The promotion PR moves the PRD, TRD, deltas, stories and scenarios from the shaping directory to `features/{feature}/changes/{change}/`, sets their `status` to `stable`, adds a Ratified entry to the feature log, and deletes the shaping directory. The shaping document either moves with the change or is absorbed into the PRD; the PRD keeps the evidence and the rejected alternatives either way. For a new feature, the promotion PR also creates the feature bundle: a metadata-only feature overview that claims no behavior (see [feature-bundles.md](feature-bundles.md#feature-bundle-layout)), `log.md` and `changes/`.
 
 ## Deltas
 
 A delta lists the spec units a change adds, modifies or removes in one feature spec document. Write one delta per document the change touches:
 
 - `deltas/{facet}.delta.md` targets the facet spec `{facet}.md`.
-- `deltas/{feature}-spec.delta.md` targets the feature overview.
-- A delta that creates a new facet spec targets a document that does not exist yet; canonization creates it from the delta's added units.
+- `deltas/{feature}-spec.delta.md` targets the feature overview. A change that alters the overview outside its units, such as completing a metadata-only overview or adding a Facets row for a new facet, rewrites the whole document with a `DOCUMENT` entry holding `Base text:` and `New text:`.
+- A delta that writes a new facet spec targets a document that does not exist yet. It opens with a `DOCUMENT` entry whose `Text:` holds the facet's front matter (`type`, `title`, `description`, `status`, `tags`), title and summary; canonization writes the facet from that entry and the delta's added units. Units for a missing document without a `DOCUMENT` entry are refused.
 - `deltas/{feature-id}/{facet}.delta.md` targets `features/{feature-id}/{facet}.md`, a document in another feature. Every delta that touches a feature other than the change's own uses this feature-qualified target, as a merge or split does. Without the qualifier, `deltas/sharing.delta.md` could not tell the change's own `sharing.md` from another feature's. A qualified delta's heading is `# Delta: {feature-id}/{facet}.md`, and its whole-file unit paths are relative to that feature's root. A story or scenario file it adds sits in the change under `{feature-id}/stories/` or `{feature-id}/scenarios/`.
 
 Checks and reports name a unit in another feature with its feature, such as `calendar-links/FR-01`.
@@ -84,7 +84,7 @@ List each story and scenario file the change adds or revises in the delta of the
 
 ### Format
 
-A delta has up to three sections, `## ADDED`, `## MODIFIED` and `## REMOVED`, with one `###` entry per spec unit. An entry's heading is the unit's ID, or the path of a whole-file unit relative to the feature root. Unit text sits in a fenced block (`~~~markdown`, or `~~~gherkin` for a scenario file) exactly as it reads, or will read, in the feature spec, heading included.
+A delta has up to three unit sections, `## ADDED`, `## MODIFIED` and `## REMOVED`, with one `###` entry per spec unit, and may open with a `## DOCUMENT` section for the whole document. An entry's heading is the unit's ID, or the path of a whole-file unit relative to the feature root. Unit text sits in a fenced block (`~~~markdown`, or `~~~gherkin` for a scenario file) exactly as it reads, or will read, in the feature spec, heading included.
 
 Fences follow CommonMark. The outer fence is a run of three or more tildes (or backticks), and the payload ends at the first line that holds only a run of the same character at least as long. When the unit itself contains a fenced block, make the outer fence longer than every fence inside it: wrap a unit that contains `~~~` in `~~~~markdown` and `~~~~`. A line of text after a payload's closing fence means an inner fence closed it early; the delta is refused.
 
@@ -95,6 +95,7 @@ Fences follow CommonMark. The outer fence is a run of three or more tildes (or b
 | `ADDED` | `Section:` the heading, or heading path, of the feature spec section the unit joins, then `Text:` and the unit. A whole-file unit holds nothing more: its content is the file in the change's `stories/` or `scenarios/`. A reconciled entry for a split file carries `Text:` with the shipped part (see [Deferred stories and scenarios](#deferred-stories-and-scenarios)). |
 | `MODIFIED` | `Base text:` and the unit as it stood when the delta was written, then `New text:` and the unit as the change leaves it. A whole-file unit holds only the base text; the new version is the file in the change. A reconciled entry for a split file adds `New text:` with the shipped part. |
 | `REMOVED` | `Base text:` and the unit as it stood when the delta was written. |
+| `DOCUMENT` | No `###` entry. `Text:` and the front matter, title and summary of a document the delta writes; or `Base text:` and `New text:` with the whole document, before and after, for a rewrite. A rewrite holds no other entries. |
 
 ```markdown
 ---
@@ -228,6 +229,7 @@ The base check finds drift between a delta's base text and the current feature s
 
 - `MODIFIED` and `REMOVED` unit: the recorded base text matches the unit in the feature spec, ignoring trailing whitespace.
 - `MODIFIED` and `REMOVED` whole-file unit: the base text matches the file at the feature root.
+- `DOCUMENT` entry: a document the delta writes does not exist yet; a rewritten document matches its base text.
 - `ADDED` unit: no unit in the target feature's spec has its ID, unless the same change removes that ID from that feature ([a move](#moving-a-unit)), and its `Section:` anchor names at most one heading in the target document. `ADDED` whole-file unit: no file exists at its path at the feature root.
 
 **Rebase** when a unit has drifted: write the change's edit again on top of the unit as it now stands, so the result keeps both the other change's edits and this one's. The maintainer confirms any change in meaning. The canonization applies the rebased text; the archive keeps the deltas as they were ratified, and the Canonized log entry records the rebase. An `ADDED` ID that is now taken is renumbered, with the PRD's references to it.

@@ -95,12 +95,17 @@ def parse_delta(path):
             closed = None
         if line.startswith("## "):
             name = line[3:].strip()
-            section = name if name in SECTIONS else None
+            section = name if name in SECTIONS + ("DOCUMENT",) else None
             entry = None
+            if section == "DOCUMENT":
+                # The whole document: its front matter, title and summary for
+                # a document the delta writes, or all of it for a rewrite.
+                entry = {"section": section, "unit": "DOCUMENT", "kind": "doc", "fields": {}}
+                entries.append(entry)
             continue
         if section is None:
             continue
-        if line.startswith("### "):
+        if line.startswith("### ") and section != "DOCUMENT":
             unit = line[4:].strip()
             if re.fullmatch(UNIT_ID, unit):
                 kind = "id"
@@ -127,7 +132,24 @@ def parse_delta(path):
             continue
     if fence is not None:
         raise InputError(f"{path}: unterminated fence")
+    docs = [e for e in entries if e["kind"] == "doc"]
+    if len(docs) > 1:
+        raise InputError(f"{path}: more than one DOCUMENT section")
+    for e in docs:
+        fields = set(e["fields"])
+        if fields == {"Base text", "New text"}:
+            if len(entries) > 1:
+                raise InputError(f"{path}: a delta that rewrites its whole document holds no other entries")
+        elif fields != {"Text"}:
+            raise InputError(f"{path}: DOCUMENT holds Text, or Base text and New text")
+        text = e["fields"].get("Text", e["fields"].get("New text"))
+        front, _ = split_front_matter(text + "\n")
+        missing = [k for k in ("type", "title", "description", "status") if not re.search(rf"^{k}: ", front, re.M)]
+        if missing:
+            raise InputError(f"{path}: DOCUMENT text lacks front matter: {', '.join(missing)}")
     for e in entries:
+        if e["kind"] == "doc":
+            continue
         need = {
             ("ADDED", "id"): ("Section", "Text"),
             ("MODIFIED", "id"): ("Base text", "New text"),
@@ -282,8 +304,13 @@ def overlap(change_dirs):
         owner, name = change_feature(change), change_name(change)
         for delta, q in delta_files(change):
             for e in parse_delta(delta):
-                verb = {"ADDED": "adds", "MODIFIED": "modifies", "REMOVED": "removes"}[e["section"]]
-                touched.setdefault((q or owner, e["unit"]), {}).setdefault(name, set()).add(verb)
+                if e["kind"] == "doc":
+                    unit = target_name(delta)
+                    verb = "writes" if "Text" in e["fields"] else "rewrites"
+                else:
+                    unit = e["unit"]
+                    verb = {"ADDED": "adds", "MODIFIED": "modifies", "REMOVED": "removes"}[e["section"]]
+                touched.setdefault((q or owner, unit), {}).setdefault(name, set()).add(verb)
     qualify = len({f for f, _ in touched}) > 1
     found = {}
     for (feat, unit), who in touched.items():
@@ -318,9 +345,28 @@ def base_check(feature_dir, change_dir, deltas_dir=None):
             ids[q] = all_unit_ids(fdir) if fdir.is_dir() else {}
         target = fdir / target_name(delta)
         name = pre + target.name
-        lines = target.read_text().split("\n") if target.exists() else []
+        entries = parse_delta(delta)
+        doc = next((e for e in entries if e["kind"] == "doc"), None)
+        if doc and "Text" in doc["fields"]:
+            if target.exists():
+                problems.append(f"{name}: the delta writes this document, but it already exists")
+            lines = doc["fields"]["Text"].split("\n")
+        elif doc:
+            if not target.exists():
+                problems.append(f"{name}: the delta rewrites this document, but it does not exist")
+            elif normalize(target.read_text()) != normalize(doc["fields"]["Base text"]):
+                problems.append(f"{name}: base text differs from the document")
+            continue
+        elif target.exists():
+            lines = target.read_text().split("\n")
+        else:
+            lines = []
+            if any(e["kind"] == "id" for e in entries):
+                problems.append(f"{name}: the document does not exist, and the delta has no DOCUMENT entry to write it")
         units = find_units(lines)
-        for e in parse_delta(delta):
+        for e in entries:
+            if e["kind"] == "doc":
+                continue
             unit, section = e["unit"], e["section"]
             label = pre + unit
             if e["kind"] == "file":
@@ -362,7 +408,13 @@ def base_check(feature_dir, change_dir, deltas_dir=None):
 
 def apply_delta(target, entries):
     lines = target.read_text().split("\n") if target.exists() else []
-    for e in entries:
+    for e in sorted(entries, key=lambda e: e["kind"] != "doc"):
+        if e["kind"] == "doc":
+            if "New text" in e["fields"]:
+                target.write_text(e["fields"]["New text"].rstrip("\n") + "\n")
+                return
+            lines = e["fields"]["Text"].split("\n")
+            continue
         if e["kind"] != "id":
             continue
         units = find_units(lines)

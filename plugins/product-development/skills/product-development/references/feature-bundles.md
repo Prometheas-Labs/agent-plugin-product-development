@@ -48,7 +48,12 @@ docs/product/features/
 
 The feature root holds shipped behavior only. Everything about a change that has not been canonized stays in its `changes/{change}/` directory, including its stories and scenarios, so an expectation that hasn't shipped never sits beside shipped ones.
 
-A feature bundle exists from the day its first change is ratified. Until that change is canonized, the bundle holds the feature overview, the log and the change, and no facet specs.
+A feature bundle exists from the day its first change is ratified. Until that change is canonized, the bundle holds a metadata-only feature overview, the log and the change, and no facet specs, because none of the feature's behavior has shipped:
+
+- **At ratification**, the promotion PR writes a metadata-only feature overview: front matter with `type: feature-spec-overview`, a `title`, a `description` that names the feature's subject without claiming any behavior, and the `status` the path mapping gives the feature spec, `stable`; then the title and the History section. It has no summary, no facet table and no links to facets, stories or scenarios, which don't exist yet.
+- **At the first canonization**, canonization writes the complete shipped overview and each new facet spec from the reconciled deltas. A delta that writes a facet spec opens with a `## DOCUMENT` entry holding the facet's front matter, title and summary, and its added units follow. The overview's delta rewrites the metadata-only overview with the complete one: its summary, a Facets row linking each facet with its spec-unit prefixes, and the stories and scenarios links. See [changes-and-deltas.md](changes-and-deltas.md#deltas).
+
+A later change that adds a facet does the same: its facet delta writes the facet, and its overview delta adds the facet's row.
 
 ## Feature spec
 

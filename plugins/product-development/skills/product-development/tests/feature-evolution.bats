@@ -453,6 +453,55 @@ stage_merge() {
   rm -rf "$work"
 }
 
+# --- Fixture: a feature's first version ---
+
+FIRST="$SCRIPT_DIR/tests/fixtures/first-version"
+
+@test "first-version fixture: ratification leaves a metadata-only overview" {
+  local overview="$FIRST/start/shared-calendars/shared-calendars-spec.md"
+  grep -q '^type: feature-spec-overview$' "$overview"
+  grep -q '^status: stable$' "$overview"
+  # No behavior claims and no links to facets, stories or scenarios that don't exist yet.
+  refute_grep -q '^## Facets\|^## Stories and scenarios\|invitations.md\|stories/\|scenarios/' "$overview"
+  [ "$(grep -v '^$' "$overview" | sed -n '/^# /,$p' | sed -n 2p)" = "## History" ]
+}
+
+@test "first-version fixture: canonization writes the facet's front matter and the complete overview" {
+  WORK="$(mktemp -d)"
+  cp -R "$FIRST/start/shared-calendars" "$WORK/"
+  run python3 "$DELTAS" canonize "$WORK/shared-calendars" event-invitations --date 2026-09-14
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+  run diff -r -x log.md "$FIRST/expected/shared-calendars" "$WORK/shared-calendars"
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+  rm -rf "$WORK"
+}
+
+@test "helper: units for a missing document without a DOCUMENT entry are refused" {
+  WORK="$(mktemp -d)"
+  cp -R "$FIRST/start/shared-calendars" "$WORK/"
+  local delta="$WORK/shared-calendars/changes/event-invitations/deltas/invitations.delta.md"
+  # Drop the DOCUMENT section: the facet would be written without front matter.
+  sed -i.bak '/^## DOCUMENT$/,/^## ADDED$/{/^## ADDED$/!d;}' "$delta"
+  rm "$delta.bak"
+  local before
+  before="$(snapshot "$WORK")"
+  run python3 "$DELTAS" canonize "$WORK/shared-calendars" event-invitations --date 2026-09-14
+  [ "$status" -eq 1 ]
+  grep -qx "invitations.md: the document does not exist, and the delta has no DOCUMENT entry to write it" <<< "$output"
+  [ "$(snapshot "$WORK")" = "$before" ]
+  rm -rf "$WORK"
+}
+
+@test "first versions: ratification writes a metadata-only overview and canonization completes the bundle" {
+  local text tmpl="$SCRIPT_DIR/templates/documents/feature-spec-overview.md.tmpl"
+  text=$(joined "$SCRIPT_DIR/references/feature-bundles.md")
+  grep -q "the promotion PR writes a metadata-only feature overview" <<< "$text"
+  grep -q "canonization writes the complete shipped overview" <<< "$text"
+  grep -q '^## DOCUMENT$' "$SCRIPT_DIR/templates/documents/delta.md.tmpl"
+  grep -qE '^\| `DOCUMENT` \|' "$SCRIPT_DIR/references/changes-and-deltas.md"
+  grep -q "metadata-only" "$tmpl"
+}
+
 # --- Delta helper edge cases ---
 
 @test "helper: removing a unit needs matching base text, and an added ID must be free" {

@@ -9,6 +9,26 @@ status: draft
 
 <!-- Payload fences follow CommonMark: when a unit contains a fenced block, make the outer fence longer than any fence inside it, such as ~~~~markdown around a unit that contains ~~~. A delta against another feature is saved as deltas/<feature-id>/<facet>.delta.md and headed # Delta: <feature-id>/<facet>.md. -->
 
+## DOCUMENT
+
+<!-- Only in a delta that writes its whole document; otherwise leave this section out. Text: for a facet spec the change writes (front matter, title and summary; the ADDED units follow). For a rewrite of the feature overview, Base text: and New text: with the whole document instead, and no other entries. -->
+
+Text:
+
+~~~markdown
+---
+type: feature-spec-facet
+title: <Facet name>
+description: <One sentence: the user type, workflow or contract this facet covers.>
+status: stable
+tags: [<facet subject>]
+---
+
+# <Facet name>
+
+<What this face of the feature does, in present tense.>
+~~~
+
 ## ADDED
 
 ### <UNIT-ID>
