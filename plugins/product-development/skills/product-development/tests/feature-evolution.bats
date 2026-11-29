@@ -171,6 +171,18 @@ joined() {
   grep -q 'Section: Guests > Requirements' "$ref"
 }
 
+@test "deltas that touch another feature use feature-qualified targets, and moved units keep their IDs" {
+  local ref="$SCRIPT_DIR/references/changes-and-deltas.md" text merge
+  text=$(joined "$ref")
+  grep -q '`deltas/{feature-id}/{facet}.delta.md` targets `features/{feature-id}/{facet}.md`' <<< "$text"
+  grep -q "^### Moving a unit" "$ref"
+  grep -q "the base check accepts an \`ADDED\` ID that the same change removes from the same feature" <<< "$text"
+  grep -q "Compare units by feature and ID" <<< "$text"
+  merge=$(sed -n '/^### Worked example: a merge/,/^### Worked example: a dropped change/p' "$SCRIPT_DIR/references/feature-bundles.md")
+  grep -q 'deltas/calendar-links/sharing.delta.md' <<< "$merge"
+  grep -q 'tests/fixtures/feature-merge/' <<< "$merge"
+}
+
 @test "overlap check runs at promotion and before merge, and catches two changes adding the same ID" {
   local text
   text=$(joined "$SCRIPT_DIR/references/changes-and-deltas.md")
@@ -267,7 +279,7 @@ stage_fixture() {
 }
 
 @test "fixture: overlap check flags a same-ID addition and a shared modified unit" {
-  run python3 "$DELTAS" overlap "$FIXTURE/start/shared-calendars/changes/invite-expiry" "$FIXTURE/drafts/decline-with-note"
+  run python3 "$DELTAS" overlap "$FIXTURE/start/shared-calendars/changes/invite-expiry" "$FIXTURE/drafts/shared-calendars--decline-with-note"
   [ "$status" -eq 1 ]
   grep -qx "FR-03: invite-expiry modifies; decline-with-note modifies" <<< "$output"
   grep -qx "FR-12: invite-expiry adds; decline-with-note adds" <<< "$output"
@@ -363,6 +375,82 @@ stage_fixture() {
   refute_grep -q 'arrive as `FR-13`\|shared-calendars FR-13' <<< "$merge"
   grep -q 'arrive as `FR-14` and `FR-15`' <<< "$merge"
   grep -q 'calendar-links FR-01 → shared-calendars FR-14; FR-02 → FR-15' <<< "$merge"
+}
+
+# --- Fixture: a feature merge ---
+
+MERGE="$SCRIPT_DIR/tests/fixtures/feature-merge"
+
+# Copies both features of the merge's start state into a temp features/ directory.
+stage_merge() {
+  WORK="$(mktemp -d)"
+  cp -R "$MERGE/start/shared-calendars" "$MERGE/start/calendar-links" "$WORK/"
+  FEATURE="$WORK/shared-calendars"
+}
+
+@test "merge fixture: the overlap check keys units by feature" {
+  run python3 "$DELTAS" overlap "$MERGE/start/shared-calendars/changes/absorb-calendar-links" \
+    "$MERGE/drafts/calendar-links--link-expiry" "$MERGE/drafts/shared-calendars--share-roles"
+  [ "$status" -eq 1 ]
+  # The merge removes calendar-links FR-01, which link-expiry modifies.
+  # share-roles modifies shared-calendars FR-01, a different unit.
+  [ "$output" = "calendar-links/FR-01: absorb-calendar-links removes; link-expiry modifies" ]
+}
+
+@test "merge fixture: canonization applies a feature-qualified delta and deletes the emptied bundle" {
+  stage_merge
+  run python3 "$DELTAS" canonize "$FEATURE" absorb-calendar-links --date 2027-01-20
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+  grep -qx "deleted calendar-links: no spec units remain" <<< "$output"
+  [ ! -e "$WORK/calendar-links" ]
+  run diff -r -x log.md "$MERGE/expected/shared-calendars" "$FEATURE"
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+  rm -rf "$WORK"
+}
+
+@test "merge fixture: the base check covers the other feature's units" {
+  stage_merge
+  sed -i.bak 's/the link stops working at once\./the link stops working within a minute./' "$WORK/calendar-links/sharing.md"
+  rm "$WORK/calendar-links/sharing.md.bak"
+  run python3 "$DELTAS" base-check "$FEATURE" "$FEATURE/changes/absorb-calendar-links"
+  [ "$status" -eq 1 ]
+  [ "$output" = "calendar-links/FR-02: base text differs from calendar-links/sharing.md" ]
+  local before
+  before="$(snapshot "$WORK")"
+  run python3 "$DELTAS" canonize "$FEATURE" absorb-calendar-links --date 2027-01-20
+  [ "$status" -eq 1 ]
+  [ "$(snapshot "$WORK")" = "$before" ]
+  rm -rf "$WORK"
+}
+
+@test "merge fixture: an ID taken in the receiving feature is refused" {
+  stage_merge
+  # FR-09 is free in shared-calendars until another change takes it.
+  printf '%s\n' '' '### FR-09 Share notifications' '' 'A person is told when a calendar is shared with them.' >> "$FEATURE/sharing.md"
+  run python3 "$DELTAS" base-check "$FEATURE" "$FEATURE/changes/absorb-calendar-links"
+  [ "$status" -eq 1 ]
+  [ "$output" = "FR-09: added, but sharing.md already has FR-09" ]
+  rm -rf "$WORK"
+}
+
+@test "helper: a unit that moves between facets keeps its ID" {
+  local work feature
+  work="$(mktemp -d)"
+  feature="$work/f"
+  mkdir -p "$feature/changes/c/deltas"
+  printf '%s\n' '# A' '' '## Requirements' '' '### FR-01 One' '' 'One.' '' '### FR-02 Two' '' 'Two.' > "$feature/a.md"
+  printf '%s\n' '# B' '' '## Requirements' '' '### FR-05 Five' '' 'Five.' > "$feature/b.md"
+  printf '%s\n' '# Delta: a.md' '' '## REMOVED' '' '### FR-02' '' 'Base text:' '' '~~~markdown' '### FR-02 Two' '' 'Two.' '~~~' > "$feature/changes/c/deltas/a.delta.md"
+  printf '%s\n' '# Delta: b.md' '' '## ADDED' '' '### FR-02' '' 'Section: Requirements' '' 'Text:' '' '~~~markdown' '### FR-02 Two' '' 'Two.' '~~~' > "$feature/changes/c/deltas/b.delta.md"
+  # A change's own move is not an overlap.
+  run python3 "$DELTAS" overlap "$feature/changes/c"
+  [ "$status" -eq 0 ]
+  [ "$output" = "no overlap" ]
+  run python3 "$DELTAS" canonize "$feature" c --date 2026-12-01
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+  refute_grep -q "FR-02" "$feature/a.md"
+  grep -qx "### FR-02 Two" "$feature/b.md"
+  rm -rf "$work"
 }
 
 # --- Delta helper edge cases ---

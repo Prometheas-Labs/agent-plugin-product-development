@@ -74,7 +74,7 @@ A spec unit is an independently changeable section of a feature spec with a stab
 - A unit is a heading whose text starts with the unit's ID, then a space and a short name: `### FR-12 Invitation expiry`. The unit runs to the next heading at the same level or higher. Headings inside a unit sit at a deeper level.
 - An ID is an uppercase prefix, a hyphen and a number: `FR-12`, `NFR-03`, `MEM-02`. `FR` and `NFR` are for functional and non-functional requirements. A facet may declare its own prefix, such as `MEM` for membership rules; the feature overview lists each facet's prefixes.
 - IDs are unique within the feature and never reused, even after the unit is removed. A new unit takes the next free number for its prefix, checked against the feature spec, the change archive and the changes in flight.
-- A unit keeps its ID when it moves between facet specs of the same feature.
+- A unit keeps its ID when it moves between facet specs of the same feature. A unit that moves to another feature keeps its ID when the receiving feature has not used it, and otherwise takes the next free ID there. See [Moving a unit](changes-and-deltas.md#moving-a-unit).
 - A scenario file at the feature root is a spec unit as a whole file, named by its path, such as `scenarios/invitation-responses.feature`. A story file a change revises is treated the same way, as a whole-file unit named by its path.
 
 ### Stories and scenarios at the feature root
@@ -129,14 +129,16 @@ A closed PR can't carry its own entry, so add it in the next commit to the defau
 
 A bundle that no longer describes a feature is deleted, not left behind as a stub that points elsewhere. The same holds for a dropped change's directory. The lineage-log entry keeps the history: it names what was removed, why, where its spec units went, and links the last commit that had it, so `git show <sha>:<path>` recovers the content.
 
-A split or merge is shaped and ratified like any other change. Its deltas remove the moving units from the source feature and add them to the receiving one. If a moved unit's ID is already taken in the receiving feature, the unit takes the next free ID there, and the lineage entry maps each old ID to its new one. When canonization leaves a source bundle with no spec units, delete the bundle in the same PR.
+A split or merge is shaped and ratified like any other change. The change belongs to one feature, usually the receiving one. Its deltas remove the moving units from the source feature and add them to the receiving one; each delta against a feature other than the change's own uses a feature-qualified target, `deltas/{feature-id}/{facet}.delta.md` (see [changes-and-deltas.md](changes-and-deltas.md#deltas)). The overlap and base checks run against every feature the deltas touch. If a moved unit's ID is already taken in the receiving feature, the unit takes the next free ID there, and the lineage entry maps each old ID to its new one. When canonization leaves a source bundle with no spec units and no stories or scenarios, delete the bundle in the same PR.
 
 ### Worked example: a merge
 
 The product has two features, `shared-calendars` and `calendar-links`. Calendar links turn out to be one more way to share a calendar, so the maintainer merges them. The change `absorb-calendar-links`, shaped in `shaping/shared-calendars--absorb-calendar-links/`, carries two deltas:
 
 - `deltas/sharing.delta.md` adds the units from `calendar-links` to the `sharing.md` facet of `shared-calendars`. `calendar-links` used `FR-01` and `FR-02`, which `shared-calendars` already has, so they arrive as `FR-14` and `FR-15`, the next free numbers once `decline-with-note` has taken `FR-13`.
-- A delta against `calendar-links` removes every unit it had, with base text.
+- `deltas/calendar-links/sharing.delta.md`, a feature-qualified delta, removes every unit `calendar-links/sharing.md` had, with base text. Both features have a `sharing.md` facet, so the qualifier is what says which one each delta targets.
+
+The overlap check for the promotion PR compares these deltas with the changes in flight for both features. A `calendar-links` change that modifies its own `FR-01` overlaps with the merge, which removes it; a `shared-calendars` change that modifies `FR-01` there does not.
 
 When the change is canonized, the canonization PR deletes `features/calendar-links/` and adds to the lineage log:
 
@@ -149,7 +151,7 @@ When the change is canonized, the canonization PR deletes `features/calendar-lin
 - Removed: `features/calendar-links/`, last present in commit 4f2a9c1
 ```
 
-No `calendar-links` directory remains. Its history is in this entry, in the archived change and in Git.
+No `calendar-links` directory remains. Its history is in this entry, in the archived change and in Git. The skill's test fixture, `tests/fixtures/feature-merge/`, runs a merge like this one.
 
 ### Worked example: a dropped change
 

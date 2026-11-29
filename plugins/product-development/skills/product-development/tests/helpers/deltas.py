@@ -7,8 +7,13 @@ prove the contract holds: the overlap check, the base check, and the parts
 of canonization that touch files (apply deltas, move stories and scenarios,
 archive the change). The canonization workflow itself is an agent workflow.
 
+A change directory is features/{feature}/changes/{change}/ or
+shaping/{feature}--{change}/; its path names the feature that owns it.
+A delta in deltas/{feature-id}/ targets another feature, a sibling of
+FEATURE_DIR.
+
 Usage:
-  deltas.py overlap CHANGE_DIR CHANGE_DIR [CHANGE_DIR ...]
+  deltas.py overlap CHANGE_DIR [CHANGE_DIR ...]
   deltas.py base-check FEATURE_DIR CHANGE_DIR [--deltas DIR]
   deltas.py canonize FEATURE_DIR CHANGE --date YYYY-MM-DD [--deltas DIR]
 
@@ -142,20 +147,13 @@ def parse_delta(path):
     return entries
 
 
-def file_units(deltas):
-    """Map each whole-file unit's path to (section, text), where text is the
-    Text or New text a reconciled entry carries for a split file, or None."""
-    units = {}
-    for delta in deltas:
-        for e in parse_delta(delta):
-            if e["kind"] == "file":
-                units[e["unit"]] = (e["section"], e["fields"].get("Text", e["fields"].get("New text")))
-    return units
-
-
 def delta_files(change_dir, deltas_dir=None):
+    """Return (delta path, qualifier) pairs. A delta directly in deltas/
+    targets the change's own feature (qualifier None); a delta in
+    deltas/{feature-id}/ targets that feature."""
     d = Path(deltas_dir) if deltas_dir else Path(change_dir) / "deltas"
-    files = sorted(d.glob("*.delta.md"))
+    files = [(p, None) for p in sorted(d.glob("*.delta.md"))]
+    files += [(p, p.parent.name) for p in sorted(d.glob("*/*.delta.md"))]
     if not files:
         raise InputError(f"no deltas in {d}")
     return files
@@ -163,6 +161,43 @@ def delta_files(change_dir, deltas_dir=None):
 
 def target_name(delta_path):
     return delta_path.name[: -len(".delta.md")] + ".md"
+
+
+def prefix(qualifier):
+    return f"{qualifier}/" if qualifier else ""
+
+
+def feature_of(feature, qualifier):
+    """The feature directory a delta with this qualifier targets."""
+    return feature.parent / qualifier if qualifier else feature
+
+
+def change_feature(change_dir):
+    """The feature that owns a change: features/{feature}/changes/{change}/
+    or shaping/{feature}--{change}/."""
+    p = Path(change_dir).resolve()
+    if p.parent.name == "changes":
+        return p.parent.parent.name
+    if "--" in p.name:
+        return p.name.split("--", 1)[0]
+    raise InputError(f"{change_dir}: cannot tell which feature owns this change")
+
+
+def change_name(change_dir):
+    return Path(change_dir).resolve().name.split("--", 1)[-1]
+
+
+def file_units(deltas):
+    """Map each whole-file unit, as (qualifier, path), to (section, text),
+    where text is the Text or New text a reconciled entry carries for a
+    split file, or None."""
+    units = {}
+    for delta, q in deltas:
+        for e in parse_delta(delta):
+            if e["kind"] == "file":
+                text = e["fields"].get("Text", e["fields"].get("New text"))
+                units[(q, e["unit"])] = (e["section"], text)
+    return units
 
 
 # --- Feature spec ---
@@ -240,16 +275,26 @@ def unit_text(lines, span):
 
 
 def overlap(change_dirs):
+    # Units are keyed by the feature that holds them, so a delta against
+    # another feature is compared with that feature's changes.
     touched = {}
     for change in change_dirs:
-        name = Path(change).name
-        for delta in delta_files(change):
+        owner, name = change_feature(change), change_name(change)
+        for delta, q in delta_files(change):
             for e in parse_delta(delta):
                 verb = {"ADDED": "adds", "MODIFIED": "modifies", "REMOVED": "removes"}[e["section"]]
-                touched.setdefault(e["unit"], []).append(f"{name} {verb}")
-    found = {u: who for u, who in touched.items() if len(who) > 1}
-    for unit in sorted(found):
-        print(f"{unit}: {'; '.join(found[unit])}")
+                touched.setdefault((q or owner, e["unit"]), {}).setdefault(name, set()).add(verb)
+    qualify = len({f for f, _ in touched}) > 1
+    found = {}
+    for (feat, unit), who in touched.items():
+        if len(who) > 1:
+            label = f"{feat}/{unit}" if qualify else unit
+            found[label] = [
+                f"{name} {'moves' if {'adds', 'removes'} <= verbs else ', '.join(sorted(verbs))}"
+                for name, verbs in who.items()
+            ]
+    for label in sorted(found):
+        print(f"{label}: {'; '.join(found[label])}")
     if not found:
         print("no overlap")
     return 1 if found else 0
@@ -258,42 +303,55 @@ def overlap(change_dirs):
 def base_check(feature_dir, change_dir, deltas_dir=None):
     feature = Path(feature_dir)
     problems = []
-    ids = all_unit_ids(feature)
-    for delta in delta_files(change_dir, deltas_dir):
-        target = feature / target_name(delta)
+    deltas = delta_files(change_dir, deltas_dir)
+    # An ADDED ID the same change removes from the same feature is a unit
+    # moving between facets: it keeps its ID.
+    removed = {}
+    for delta, q in deltas:
+        for e in parse_delta(delta):
+            if e["section"] == "REMOVED" and e["kind"] == "id":
+                removed.setdefault(q, set()).add(e["unit"])
+    ids = {}
+    for delta, q in deltas:
+        fdir, pre = feature_of(feature, q), prefix(q)
+        if q not in ids:
+            ids[q] = all_unit_ids(fdir) if fdir.is_dir() else {}
+        target = fdir / target_name(delta)
+        name = pre + target.name
         lines = target.read_text().split("\n") if target.exists() else []
         units = find_units(lines)
         for e in parse_delta(delta):
             unit, section = e["unit"], e["section"]
+            label = pre + unit
             if e["kind"] == "file":
-                current = feature / unit
+                current = fdir / unit
                 if section == "ADDED":
                     if current.exists():
-                        problems.append(f"{unit}: added, but the file already exists at the feature root")
+                        problems.append(f"{label}: added, but the file already exists at the feature root")
                 elif not current.exists():
-                    problems.append(f"{unit}: {section.lower()}, but the file is missing at the feature root")
+                    problems.append(f"{label}: {section.lower()}, but the file is missing at the feature root")
                 elif normalize(current.read_text()) != normalize(e["fields"]["Base text"]):
-                    problems.append(f"{unit}: base text differs from the feature root")
+                    problems.append(f"{label}: base text differs from the feature root")
                 continue
             if section == "ADDED":
-                if unit in ids:
-                    problems.append(f"{unit}: added, but {ids[unit]} already has {unit}")
+                if unit in ids[q] and unit not in removed.get(q, set()):
+                    problems.append(f"{label}: added, but {pre}{ids[q][unit]} already has {unit}")
                 anchor = e["fields"]["Section"]
                 found = section_matches(lines, anchor)
                 if not found and ">" in anchor:
-                    problems.append(f"{unit}: section '{anchor}' names no heading in {target.name}")
+                    problems.append(f"{label}: section '{anchor}' names no heading in {name}")
                 if len(found) > 1:
                     example = " > ".join(
                         [HEADING.match(lines[j]).group(2) for j in section_parents(lines, found[0])]
                     )
                     problems.append(
-                        f"{unit}: section '{anchor}' matches {len(found)} headings in {target.name}; "
+                        f"{label}: section '{anchor}' matches {len(found)} headings in {name}; "
                         f"name it by its heading path, such as '{example}'"
                     )
             elif unit not in units:
-                problems.append(f"{unit}: {section.lower()}, but {target.name} has no {unit}")
+                problems.append(f"{label}: {section.lower()}, but {name} has no {unit}")
             elif unit_text(lines, units[unit]) != normalize(e["fields"]["Base text"]):
-                problems.append(f"{unit}: base text differs from {target.name}")
+                problems.append(f"{label}: base text differs from {name}")
     for p in problems:
         print(p)
     return 1 if problems else 0
@@ -341,6 +399,22 @@ def apply_delta(target, entries):
     target.write_text(text)
 
 
+def held_files(change_dir):
+    """The story and scenario files a change holds, as (qualifier, path).
+    Files for another feature sit under {feature-id}/ in the change."""
+    held = []
+    roots = [(change_dir, None)] + [
+        (d, d.name)
+        for d in sorted(change_dir.iterdir())
+        if d.is_dir() and d.name not in ("deltas", "stories", "scenarios")
+    ]
+    for root, q in roots:
+        for sub in ("stories", "scenarios"):
+            d = root / sub
+            held += [(q, f"{sub}/{f.name}") for f in sorted(d.iterdir())] if d.is_dir() else []
+    return held
+
+
 def canonize(feature_dir, change, date, deltas_dir=None):
     feature = Path(feature_dir)
     change_dir = feature / "changes" / change
@@ -360,42 +434,39 @@ def canonize(feature_dir, change, date, deltas_dir=None):
     # archived change.
     ratified = file_units(delta_files(change_dir))
     reconciled = file_units(delta_files(change_dir, deltas_dir))
-    held = []
-    for sub in ("stories", "scenarios"):
-        d = change_dir / sub
-        held += [f"{sub}/{f.name}" for f in sorted(d.iterdir())] if d.is_dir() else []
-    for rel in held:
-        if ratified.get(rel, ("",))[0] not in ("ADDED", "MODIFIED"):
-            print(f"{rel}: the change holds this file, but its deltas do not list it")
+    held = held_files(change_dir)
+    for key in held:
+        if ratified.get(key, ("",))[0] not in ("ADDED", "MODIFIED"):
+            print(f"{prefix(key[0])}{key[1]}: the change holds this file, but its deltas do not list it")
             return 1
     writes, deferred = [], []
-    for rel, (section, text) in reconciled.items():
+    for key, (section, text) in reconciled.items():
         if section == "REMOVED":
             continue
-        if text is None and rel not in held:
-            print(f"{rel}: the deltas list this file, but the change does not hold it")
+        if text is None and key not in held:
+            print(f"{prefix(key[0])}{key[1]}: the deltas list this file, but the change does not hold it")
             return 1
-        writes.append((rel, text))
-    for rel in held:
-        if rel not in reconciled:
-            deferred.append(rel)
+        writes.append((key, text))
+    deferred = [key for key in held if key not in reconciled]
 
-    for delta in delta_files(change_dir, deltas_dir):
-        apply_delta(feature / target_name(delta), parse_delta(delta))
-    for rel, (section, _) in reconciled.items():
+    deltas = delta_files(change_dir, deltas_dir)
+    for delta, q in deltas:
+        fdir = feature_of(feature, q)
+        fdir.mkdir(parents=True, exist_ok=True)
+        apply_delta(fdir / target_name(delta), parse_delta(delta))
+    for (q, rel), (section, _) in reconciled.items():
         if section == "REMOVED":
-            (feature / rel).unlink()
-    for rel, text in writes:
-        dest = feature / rel
+            (feature_of(feature, q) / rel).unlink()
+    for (q, rel), text in writes:
+        dest = feature_of(feature, q) / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         if text is None:
-            shutil.move(str(change_dir / rel), str(dest))
+            shutil.move(str(change_dir / prefix(q) / rel), str(dest))
         else:
             # A split file: the reconciled entry carries the shipped part, and
             # the change's file, with the deferred part, is archived.
             dest.write_text(text.rstrip("\n") + "\n")
-    for sub in ("stories", "scenarios"):
-        d = change_dir / sub
+    for d in sorted(change_dir.rglob("*"), reverse=True):
         if d.is_dir() and not any(d.iterdir()):
             d.rmdir()
 
@@ -405,8 +476,19 @@ def canonize(feature_dir, change, date, deltas_dir=None):
         front, body = split_front_matter(doc.read_text())
         if front:
             doc.write_text(front.replace("\nstatus: stable\n", "\nstatus: deprecated\n") + body)
-    for rel in deferred:
-        print(f"deferred: {rel} stays in {archive.relative_to(feature)}")
+    for key in deferred:
+        print(f"deferred: {prefix(key[0])}{key[1]} stays in {archive.relative_to(feature)}")
+
+    # A source bundle left with no spec units and no stories or scenarios is
+    # deleted, not left as a stub.
+    for q in sorted({q for _, q in deltas if q and q != feature.name}):
+        fdir = feature_of(feature, q)
+        if not fdir.is_dir() or all_unit_ids(fdir):
+            continue
+        if any(f.is_file() for sub in ("stories", "scenarios") for f in (fdir / sub).glob("*")):
+            continue
+        shutil.rmtree(fdir)
+        print(f"deleted {q}: no spec units remain")
     print(f"canonized {change} into {feature.name}; archived as {archive.relative_to(feature)}")
     return 0
 

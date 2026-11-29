@@ -57,8 +57,11 @@ shaping/{feature}--{change}/           while shaped and in review
   PRD.md                               type: prd
   TRD.md                               type: trd
   deltas/{facet}.delta.md              type: delta
+  deltas/{feature-id}/{facet}.delta.md type: delta, against another feature
   stories/US-<NNN>-<short-name>.md     type: story
   scenarios/*.feature
+  {feature-id}/stories/, {feature-id}/scenarios/
+                                       files the change adds to another feature
 
 features/{feature}/changes/{change}/   once ratified, until canonized
   (the same files)
@@ -73,6 +76,9 @@ A delta lists the spec units a change adds, modifies or removes in one feature s
 - `deltas/{facet}.delta.md` targets the facet spec `{facet}.md`.
 - `deltas/{feature}-spec.delta.md` targets the feature overview.
 - A delta that creates a new facet spec targets a document that does not exist yet; canonization creates it from the delta's added units.
+- `deltas/{feature-id}/{facet}.delta.md` targets `features/{feature-id}/{facet}.md`, a document in another feature. Every delta that touches a feature other than the change's own uses this feature-qualified target, as a merge or split does. Without the qualifier, `deltas/sharing.delta.md` could not tell the change's own `sharing.md` from another feature's. A qualified delta's heading is `# Delta: {feature-id}/{facet}.md`, and its whole-file unit paths are relative to that feature's root. A story or scenario file it adds sits in the change under `{feature-id}/stories/` or `{feature-id}/scenarios/`.
+
+Checks and reports name a unit in another feature with its feature, such as `calendar-links/FR-01`.
 
 List each story and scenario file the change adds or revises in the delta of the facet whose behavior it covers. Template: `templates/documents/delta.md.tmpl`.
 
@@ -147,6 +153,15 @@ Rules:
 - Write `Text:` and `New text:` in durable tense. Words such as "will", "now", "no longer" or "new" do not belong in delta text, because they would land in the feature spec.
 - Every story and scenario file the change adds or revises is a whole-file unit with its own entry: `ADDED` for a file new to the feature root, `MODIFIED` for a revised one. The overlap and base checks cover it, and canonization moves only the files the reconciled deltas list, so each file follows the coverage accounting. A change that holds a file its deltas don't list cannot be canonized.
 
+### Moving a unit
+
+A unit that moves to another facet, or to another feature, is a `REMOVED` entry, with base text, in the delta of the document it leaves, and an `ADDED` entry in the delta of the document it joins.
+
+- **Between facets of one feature**, the unit keeps its ID: the base check accepts an `ADDED` ID that the same change removes from the same feature.
+- **Into another feature**, the unit keeps its ID when the receiving feature has not used it, checked against its feature spec, its change archive and its changes in flight. Otherwise it takes the next free ID there; the PRD maps the old ID to the new one, and the lineage-log entry records the mapping.
+
+The overlap check reads the pair as the change's own move. It reports the unit only when another change touches it too, and then says the change `moves` it.
+
 ### App-local scenario files
 
 Surface-specific scenarios stay with their app, under `apps/{surface}/docs/features/{feature}/scenarios/`, and are written before promotion. The change lists each app-local scenario file it adds or changes in a `## App-local scenario files` section of the relevant delta, one path per line. The promotion PR edits those files in place, so canonization does not move them. Read an app-local scenario as it stood at the promotion PR's merge commit (`git show <merge-sha>:<path>`), because a later change may already be editing the working copy. The overlap check compares these paths too.
@@ -185,11 +200,11 @@ The overlap check finds concurrent changes that target the same spec units, so t
 
 **When:** when a change's promotion PR is prepared, and again just before it merges.
 
-**Compare** the change's deltas against every other change to the same feature that has not been canonized: ratified and shipped changes in `features/{feature}/changes/`, changes in `shaping/{feature}--*/`, and open promotion PRs for the feature. Report every unit that:
+**Compare** the change's deltas against every other change that has not been canonized and touches a feature the deltas touch. For each such feature, that is its ratified and shipped changes in `features/{feature}/changes/`, its changes in `shaping/{feature}--*/`, its open promotion PRs, and any change to another feature whose feature-qualified deltas target it. Compare units by feature and ID: `FR-01` in `shared-calendars` and `FR-01` in `calendar-links` are two units. Report every unit that:
 
 - another change also modifies or removes;
 - another change adds with the same ID, even when the two units mean different things;
-- is added with an ID the feature spec or the change archive already uses;
+- is added with an ID the receiving feature's spec or change archive already uses;
 - is a whole-file unit, or an app-local scenario path, that another change also touches.
 
 **Report** to the maintainer in the promotion PR:
@@ -209,11 +224,11 @@ The base check finds drift between a delta's base text and the current feature s
 
 **When:** at canonization, before the deltas are applied, and again just before the canonization PR merges, against the latest feature spec on the default branch.
 
-**Check** each delta entry:
+**Check** each delta entry against the feature it targets: the change's own feature, or the feature a feature-qualified delta names.
 
 - `MODIFIED` and `REMOVED` unit: the recorded base text matches the unit in the feature spec, ignoring trailing whitespace.
 - `MODIFIED` and `REMOVED` whole-file unit: the base text matches the file at the feature root.
-- `ADDED` unit: no unit in the feature spec has its ID, and its `Section:` anchor names at most one heading in the target document. `ADDED` whole-file unit: no file exists at its path at the feature root.
+- `ADDED` unit: no unit in the target feature's spec has its ID, unless the same change removes that ID from that feature ([a move](#moving-a-unit)), and its `Section:` anchor names at most one heading in the target document. `ADDED` whole-file unit: no file exists at its path at the feature root.
 
 **Rebase** when a unit has drifted: write the change's edit again on top of the unit as it now stands, so the result keeps both the other change's edits and this one's. The maintainer confirms any change in meaning. The canonization applies the rebased text; the archive keeps the deltas as they were ratified, and the Canonized log entry records the rebase. An `ADDED` ID that is now taken is renumbered, with the PRD's references to it.
 
