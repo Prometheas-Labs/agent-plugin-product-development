@@ -18,4 +18,4 @@ A calendar link shows a calendar to anyone who opens it, without an account.
 
 ## History
 
-The feature log, [log.md](log.md), records each change to this feature and its reasons. Canonized changes are kept in [changes/archive/](changes/archive/).
+The feature log, [log.md](log.md), records each change to this feature and its reasons, starting with the split that created it.

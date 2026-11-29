@@ -46,7 +46,7 @@ A shared calendar lets a group plan events together. An organizer invites people
 
 | Facet spec | Covers | Spec-unit prefixes |
 |------------|--------|--------------------|
-| [Invitations](invitations.md) | How an organizer invites people and how invitees respond | FR |
+| [Invitations](./invitations.md) | How an organizer invites people and how invitees respond | FR |
 
 ## Stories and scenarios
 

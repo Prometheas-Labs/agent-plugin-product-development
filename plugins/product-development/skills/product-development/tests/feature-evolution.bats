@@ -605,7 +605,7 @@ stage_partial_first_version() {
   # The overview's DOCUMENT text still describes the deferred reminders.
   run python3 "$DELTAS" canonize "$FEATURE" event-invitations --date 2026-09-14 --deltas "$WORK/unreconciled"
   [ "$status" -eq 1 ]
-  grep -qx "shared-calendars-spec.md: DOCUMENT links reminders.md, which canonization does not write; reconcile the DOCUMENT text with what shipped" <<< "$output"
+  grep -qx "shared-calendars-spec.md: DOCUMENT links reminders.md, which does not resolve after canonization; reconcile the DOCUMENT text with what shipped" <<< "$output"
   [ "$(snapshot "$WORK")" = "$before" ]
   rm -rf "$WORK"
 }
@@ -620,8 +620,70 @@ stage_partial_first_version() {
   refute_grep -rqi "remind" "$FEATURE/shared-calendars-spec.md" "$FEATURE/invitations.md" "$FEATURE/scenarios" "$FEATURE/stories"
   [ -f "$FEATURE/changes/archive/2026-09-14-event-invitations/scenarios/event-reminders.feature" ]
   [ -f "$FEATURE/changes/archive/2026-09-14-event-invitations/deltas/reminders.delta.md" ]
-  grep -q "^| \[Invitations\](invitations.md) |" "$FEATURE/shared-calendars-spec.md"
+  grep -q "^| \[Invitations\](./invitations.md) |" "$FEATURE/shared-calendars-spec.md"
   rm -rf "$WORK"
+}
+
+@test "first-version fixture: a ./ link to a deferred facet is refused" {
+  stage_partial_first_version
+  mkdir -p "$WORK/dot-link"
+  cp "$FIRST/reconciled-partial/deltas/"*.delta.md "$WORK/dot-link/"
+  # Put the deferred Reminders row back, written with a ./ prefix.
+  sed -i.bak '/^| \[Invitations\]/a\
+| [Reminders](./reminders.md) | How invitees who accepted are reminded of the event | FR |
+' "$WORK/dot-link/shared-calendars-spec.delta.md"
+  rm "$WORK/dot-link/shared-calendars-spec.delta.md.bak"
+  grep -q '(./reminders.md)' "$WORK/dot-link/shared-calendars-spec.delta.md"
+  local before
+  before="$(snapshot "$WORK")"
+  run python3 "$DELTAS" canonize "$FEATURE" event-invitations --date 2026-09-14 --deltas "$WORK/dot-link"
+  [ "$status" -eq 1 ]
+  [ "$output" = "shared-calendars-spec.md: DOCUMENT links ./reminders.md, which does not resolve after canonization; reconcile the DOCUMENT text with what shipped" ]
+  [ "$(snapshot "$WORK")" = "$before" ]
+  rm -rf "$WORK"
+}
+
+# Prints an overview delta that rewrites the document in $1 as the text in $2.
+overview_rewrite() {
+  printf '%s\n' '---' 'type: delta' 'title: Overview delta' 'description: The overview rewritten.' 'status: stable' '---' '' \
+    '# Delta: shared-calendars-spec.md' '' '## DOCUMENT' '' 'Base text:' '' '~~~markdown'
+  cat "$1"
+  printf '%s\n' '~~~' '' 'New text:' '' '~~~markdown'
+  cat "$2"
+  printf '%s\n' '~~~'
+}
+
+@test "first-version fixture: DOCUMENT text may link an existing facet the change does not write" {
+  stage_partial_first_version
+  run python3 "$DELTAS" canonize "$FEATURE" event-invitations --date 2026-09-14 --deltas "$FIRST/reconciled-partial/deltas"
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+  # The deferred reminders ship later as their own change. Its overview
+  # rewrite links invitations.md, which exists and which it leaves alone.
+  local archived="$FEATURE/changes/archive/2026-09-14-event-invitations" change="$FEATURE/changes/event-reminders"
+  mkdir -p "$change/deltas" "$change/scenarios"
+  cp "$archived/scenarios/event-reminders.feature" "$change/scenarios/"
+  sed 's/^status: deprecated$/status: stable/' "$archived/deltas/reminders.delta.md" > "$change/deltas/reminders.delta.md"
+  sed 's#(reminders.md)#(./notifications.md)#' "$FIRST/expected/shared-calendars/shared-calendars-spec.md" > "$WORK/broken.md"
+  overview_rewrite "$FEATURE/shared-calendars-spec.md" "$WORK/broken.md" > "$change/deltas/shared-calendars-spec.delta.md"
+  run python3 "$DELTAS" canonize "$FEATURE" event-reminders --date 2026-10-01
+  [ "$status" -eq 1 ]
+  [ "$output" = "shared-calendars-spec.md: DOCUMENT links ./notifications.md, which does not resolve after canonization; reconcile the DOCUMENT text with what shipped" ]
+  sed 's#(reminders.md)#(./reminders.md)#' "$FIRST/expected/shared-calendars/shared-calendars-spec.md" > "$WORK/fixed.md"
+  overview_rewrite "$FEATURE/shared-calendars-spec.md" "$WORK/fixed.md" > "$change/deltas/shared-calendars-spec.delta.md"
+  run python3 "$DELTAS" canonize "$FEATURE" event-reminders --date 2026-10-01
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+  grep -q "^| \[Invitations\](invitations.md) |" "$FEATURE/shared-calendars-spec.md"
+  [ -f "$FEATURE/reminders.md" ]
+  [ -f "$FEATURE/scenarios/event-reminders.feature" ]
+  rm -rf "$WORK"
+}
+
+@test "DOCUMENT links resolve against the bundle as it will be after canonization" {
+  local text
+  text=$(joined "$SCRIPT_DIR/references/changes-and-deltas.md")
+  grep -q 'Canonization resolves every relative link in `DOCUMENT` text, including `./` forms, against the bundle as it will be after canonization, and refuses a link that does not resolve' <<< "$text"
+  grep -q "A link to an existing document the change leaves alone resolves" <<< "$text"
+  refute_grep -q "it does not write" <<< "$text"
 }
 
 @test "helper: units for a missing document without a DOCUMENT entry are refused" {

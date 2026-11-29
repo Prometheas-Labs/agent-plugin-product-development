@@ -23,9 +23,11 @@ changed), 2 on bad input.
 """
 
 import argparse
+import os
 import re
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 UNIT_ID = r"[A-Z][A-Z0-9]*-[0-9]+"
@@ -493,44 +495,29 @@ def held_files(change_dir):
     return held
 
 
-def dangling_links(feature, deltas, writes, reconciled):
-    """Links in DOCUMENT text to a spec document, story or scenario that
-    canonization leaves missing, such as a deferred facet or scenario file.
-    DOCUMENT text is reconciled with what shipped like any changed unit."""
+def dangling_links(feature, trial, deltas):
+    """Links in DOCUMENT text that do not resolve in the bundle as it will be
+    after canonization. `trial` is the feature in a copy of the features
+    directory with the canonization applied. Every relative link counts, `./` forms included; a
+    link to an existing document the change leaves alone resolves."""
     out = []
-    written = {}
-    for delta, q in deltas:
-        written.setdefault(q, set()).add(target_name(delta))
-    for (q, rel), _ in writes:
-        written.setdefault(q, set()).add(rel)
-    removed = {(q, rel) for (q, rel), (section, _) in reconciled.items() if section == "REMOVED"}
-
-    def present(q, rel):
-        if rel in written.get(q, set()):
-            return True
-        return (feature_of(feature, q) / rel).is_file() and (q, rel) not in removed
-
     for delta, q in deltas:
         for e in parse_delta(delta):
             if e["kind"] != "doc":
                 continue
             text = e["fields"].get("Text", e["fields"].get("New text"))
-            for link in re.findall(r"\]\(([^)\s#]+)", text):
-                if re.match(r"^[a-z]+:|^/|\.\./", link):
+            doc_dir = feature_of(trial, q)
+            for link in re.findall(r"\]\(([^)\s#?]+)", text):
+                if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:|^/", link):
                     continue
-                top = link.split("/", 1)[0]
-                if link.endswith("/") and top in ("stories", "scenarios"):
-                    d = feature_of(feature, q) / top
-                    ok = any(r.startswith(link) for r in written.get(q, set())) or any(
-                        present(q, f"{top}/{f.name}") for f in (d.glob("*") if d.is_dir() else [])
-                    )
-                elif top in ("stories", "scenarios") or ("/" not in link and link.endswith(".md")):
-                    ok = link in ("log.md", "index.md") or present(q, link)
-                else:
-                    ok = True
-                if not ok:
+                resolved = Path(os.path.normpath(doc_dir / link))
+                # A link that leaves the features directory resolves against
+                # the real tree, which canonization does not change.
+                rel = os.path.relpath(resolved, trial.parent)
+                where = resolved if not rel.startswith("..") else Path(os.path.normpath(feature.parent / rel))
+                if not where.exists():
                     out.append(
-                        f"{prefix(q)}{target_name(delta)}: DOCUMENT links {link}, which canonization does not write; "
+                        f"{prefix(q)}{target_name(delta)}: DOCUMENT links {link}, which does not resolve after canonization; "
                         "reconcile the DOCUMENT text with what shipped"
                     )
     return out
@@ -596,10 +583,6 @@ def canonize(feature_dir, change, date, deltas_dir=None):
     # A lineage change that empties another feature's bundle deletes it, so
     # it waits until that bundle holds no other change.
     deltas = delta_files(change_dir, deltas_dir)
-    dangling = dangling_links(feature, deltas, writes, reconciled)
-    if dangling:
-        print("\n".join(dangling))
-        return 1
     emptied = emptied_bundles(feature, deltas)
     for q in emptied:
         others = sorted(d.name for d in (feature_of(feature, q) / "changes").glob("*") if d.is_dir() and d.name != "archive")
@@ -610,6 +593,32 @@ def canonize(feature_dir, change, date, deltas_dir=None):
             )
             return 1
 
+    # DOCUMENT links are checked against a trial canonization in a copy of
+    # the features directory, so they resolve against the bundle as it will
+    # be: written documents present, removed and deferred ones gone.
+    with tempfile.TemporaryDirectory() as tmp:
+        trial = Path(tmp) / feature.parent.name
+        shutil.copytree(feature.parent, trial, symlinks=True)
+        apply_canonization(trial / feature.name, change, date, deltas, reconciled, writes, emptied)
+        dangling = dangling_links(feature, trial / feature.name, deltas)
+    if dangling:
+        print("\n".join(dangling))
+        return 1
+
+    archive = apply_canonization(feature, change, date, deltas, reconciled, writes, emptied)
+    for key in deferred:
+        print(f"deferred: {prefix(key[0])}{key[1]} stays in {archive.relative_to(feature)}")
+    for q in emptied:
+        print(f"deleted {q}: no spec units remain")
+    print(f"canonized {change} into {feature.name}; archived as {archive.relative_to(feature)}")
+    return 0
+
+
+def apply_canonization(feature, change, date, deltas, reconciled, writes, emptied):
+    """Apply checked deltas to FEATURE and archive the change. Returns the
+    archive path."""
+    change_dir = feature / "changes" / change
+    archive = feature / "changes" / "archive" / f"{date}-{change}"
     for delta, q in deltas:
         fdir = feature_of(feature, q)
         apply_delta(fdir / target_name(delta), parse_delta(delta))
@@ -635,16 +644,12 @@ def canonize(feature_dir, change, date, deltas_dir=None):
         front, body = split_front_matter(doc.read_text())
         if front:
             doc.write_text(front.replace("\nstatus: stable\n", "\nstatus: deprecated\n") + body)
-    for key in deferred:
-        print(f"deferred: {prefix(key[0])}{key[1]} stays in {archive.relative_to(feature)}")
 
     # A source bundle left with no spec units and no stories or scenarios is
     # deleted, not left as a stub.
     for q in emptied:
         shutil.rmtree(feature_of(feature, q))
-        print(f"deleted {q}: no spec units remain")
-    print(f"canonized {change} into {feature.name}; archived as {archive.relative_to(feature)}")
-    return 0
+    return archive
 
 
 def main(argv):
