@@ -513,27 +513,40 @@ def held_files(change_dir):
     return held
 
 
-def dangling_links(feature, trial, deltas):
+INLINE_LINK = re.compile(r"\]\(\s*<?([^)\s>#?]+)")
+LINK_DEFINITION = re.compile(r"^ {0,3}\[[^\]]+\]:\s*<?([^\s>#?]+)", re.M)
+
+
+def link_targets(text):
+    """The targets of inline links and of reference-style link definitions."""
+    return INLINE_LINK.findall(text) + LINK_DEFINITION.findall(text)
+
+
+def dangling_links(feature, trial, deltas, deleted=()):
     """Links in DOCUMENT text that do not resolve in the bundle as it will be
     after canonization. `trial` is the feature in a copy of the features
-    directory with the canonization applied. Every relative link counts, `./` forms included; a
-    link to an existing document the change leaves alone resolves."""
+    directory with the canonization applied. Every relative link counts,
+    inline or reference-style, `./` forms included; a link to an existing
+    document the change leaves alone resolves. `deleted` holds the real
+    paths of app-local files the canonization PR deletes."""
     out = []
+    gone = {os.path.realpath(p) for p in deleted}
     for delta, q in deltas:
         for e in parse_delta(delta):
             if e["kind"] != "doc":
                 continue
             text = e["fields"].get("Text", e["fields"].get("New text"))
             doc_dir = feature_of(trial, q)
-            for link in re.findall(r"\]\(([^)\s#?]+)", text):
+            for link in link_targets(text):
                 if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:|^/", link):
                     continue
                 resolved = Path(os.path.normpath(doc_dir / link))
                 # A link that leaves the features directory resolves against
-                # the real tree, which canonization does not change.
+                # the real tree, which canonization changes only by its
+                # app-local deferrals.
                 rel = os.path.relpath(resolved, trial.parent)
                 where = resolved if not rel.startswith("..") else Path(os.path.normpath(feature.parent / rel))
-                if not where.exists():
+                if not where.exists() or os.path.realpath(where) in gone:
                     out.append(
                         f"{prefix(q)}{target_name(delta)}: DOCUMENT links {link}, which does not resolve after canonization; "
                         "reconcile the DOCUMENT text with what shipped"
@@ -662,12 +675,14 @@ def canonize(feature_dir, change, date, deltas_dir=None, repo=None, promoted=Non
 
     # DOCUMENT links are checked against a trial canonization in a copy of
     # the features directory, so they resolve against the bundle as it will
-    # be: written documents present, removed and deferred ones gone.
+    # be: written documents present, removed and deferred ones gone,
+    # app-local files the deferral deletes included.
     with tempfile.TemporaryDirectory() as tmp:
         trial = Path(tmp) / feature.parent.name
         shutil.copytree(feature.parent, trial, symlinks=True)
         apply_canonization(trial / feature.name, change, date, deltas, reconciled, writes, emptied)
-        dangling = dangling_links(feature, trial / feature.name, deltas)
+        deleted = [Path(repo) / path for path, text, _ in app_actions if text is None]
+        dangling = dangling_links(feature, trial / feature.name, deltas, deleted)
     if dangling:
         print("\n".join(dangling))
         return 1

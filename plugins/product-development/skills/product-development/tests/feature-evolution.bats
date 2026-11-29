@@ -651,6 +651,25 @@ stage_partial_first_version() {
   rm -rf "$WORK"
 }
 
+@test "first-version fixture: a reference-style link to a deferred facet is refused" {
+  stage_partial_first_version
+  mkdir -p "$WORK/ref-link"
+  cp "$FIRST/reconciled-partial/deltas/invitations.delta.md" "$WORK/ref-link/"
+  # Put the deferred Reminders row back as a reference-style link.
+  awk '{ print }
+    /^\| \[Invitations\]/ { print "| [Reminders][facet] | How invitees who accepted are reminded of the event | FR |" }
+    /^- Platform-level scenarios:/ { print ""; print "[facet]: ./reminders.md" }' \
+    "$FIRST/reconciled-partial/deltas/shared-calendars-spec.delta.md" > "$WORK/ref-link/shared-calendars-spec.delta.md"
+  grep -qx '\[facet\]: ./reminders.md' "$WORK/ref-link/shared-calendars-spec.delta.md"
+  local before
+  before="$(snapshot "$WORK")"
+  run python3 "$DELTAS" canonize "$FEATURE" event-invitations --date 2026-09-14 --deltas "$WORK/ref-link"
+  [ "$status" -eq 1 ]
+  [ "$output" = "shared-calendars-spec.md: DOCUMENT links ./reminders.md, which does not resolve after canonization; reconcile the DOCUMENT text with what shipped" ]
+  [ "$(snapshot "$WORK")" = "$before" ]
+  rm -rf "$WORK"
+}
+
 # Prints an overview delta that rewrites the document in $1 as the text in $2.
 overview_rewrite() {
   printf '%s\n' '---' 'type: delta' 'title: Overview delta' 'description: The overview rewritten.' 'status: stable' '---' '' \
@@ -691,6 +710,8 @@ overview_rewrite() {
   text=$(joined "$SCRIPT_DIR/references/changes-and-deltas.md")
   grep -q 'Canonization resolves every relative link in `DOCUMENT` text, including `./` forms, against the bundle as it will be after canonization, and refuses a link that does not resolve' <<< "$text"
   grep -q "A link to an existing document the change leaves alone resolves" <<< "$text"
+  grep -q "The rule covers reference-style links: each link reference definition's target resolves the same way" <<< "$text"
+  grep -q "or to an app-local scenario file the deferral deletes, does not" <<< "$text"
   refute_grep -q "it does not write" <<< "$text"
 }
 
@@ -796,6 +817,30 @@ stage_app_local() {
   [ "$status" -eq 1 ]
   [ "$output" = "$APP/quick-reply.feature: changed since the promotion PR merged; the maintainer reconciles the deferral" ]
   [ "$(snapshot "$WORK/docs"; snapshot "$WORK/apps")" = "$before" ]
+  rm -rf "$WORK"
+}
+
+# Prints a delta that writes feature f's overview, linking the path in $1.
+overview_linking() {
+  printf '%s\n' '# Delta: f-spec.md' '' '## DOCUMENT' '' 'Text:' '' '~~~markdown' '---' 'type: feature-spec-overview' \
+    'title: F' 'description: F.' 'status: stable' '---' '' '# F' '' "Web scenarios: [scenario]($1)" '~~~'
+}
+
+@test "helper: a DOCUMENT link to an app-local scenario file the deferral deletes is refused" {
+  stage_app_local none
+  local link="../../../../apps/web/docs/features/f/scenarios"
+  overview_linking "$link/drag-reschedule.feature" > "$WORK/reconciled/f-spec.delta.md"
+  local before
+  before="$(snapshot "$WORK/docs"; snapshot "$WORK/apps")"
+  run python3 "$DELTAS" canonize "$FEATURE" c --date 2026-12-01 --deltas "$WORK/reconciled" --repo "$WORK" --promoted "$PROMOTED"
+  [ "$status" -eq 1 ]
+  [ "$output" = "f-spec.md: DOCUMENT links $link/drag-reschedule.feature, which does not resolve after canonization; reconcile the DOCUMENT text with what shipped" ]
+  [ "$(snapshot "$WORK/docs"; snapshot "$WORK/apps")" = "$before" ]
+  # A file the deferral restores still resolves.
+  overview_linking "$link/quick-reply.feature" > "$WORK/reconciled/f-spec.delta.md"
+  run python3 "$DELTAS" canonize "$FEATURE" c --date 2026-12-01 --deltas "$WORK/reconciled" --repo "$WORK" --promoted "$PROMOTED"
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+  [ -f "$FEATURE/f-spec.md" ]
   rm -rf "$WORK"
 }
 
