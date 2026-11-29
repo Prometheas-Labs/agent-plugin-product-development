@@ -325,6 +325,47 @@ job["steps"][-1]["env"] = {"SUITE": "tests/ci-workflow.bats"}
     suites "$workflow"
 }
 
+@test "suites check rejects an option-like path in the docs block" {
+  local doc
+  doc="$(doc_with "$(printf '```bash\n%s\nnix develop -c bats --tap\n```' "$(ci_commands)")")"
+  assert_check_rejects "suite path starts with '-': --tap" suites "$WORKFLOW" "$doc"
+}
+
+@test "suites check rejects an option-like path in the matrix" {
+  local workflow
+  workflow="$(mutated_workflow 'w["jobs"]["bats"]["strategy"]["matrix"]["suite"].append("--tap")')"
+  assert_check_rejects "suite path starts with '-': --tap" suites "$workflow"
+}
+
+@test "suites check rejects an absolute suite path" {
+  local doc
+  doc="$(doc_with "$(printf '```bash\n%s\nnix develop -c bats %s\n```' "$(ci_commands)" "$REPO_ROOT/tests/ci-workflow.bats")")"
+  assert_check_rejects "suite path is not repository-relative: $REPO_ROOT/tests/ci-workflow.bats" \
+    suites "$WORKFLOW" "$doc"
+}
+
+@test "suites check rejects a suite path outside the repository" {
+  local doc
+  doc="$(doc_with "$(printf '```bash\n%s\nnix develop -c bats ../tests/ci-workflow.bats\n```' "$(ci_commands)")")"
+  assert_check_rejects "suite path is not repository-relative: ../tests/ci-workflow.bats" \
+    suites "$WORKFLOW" "$doc"
+}
+
+@test "suites check rejects a suite path that is not a .bats file" {
+  local doc
+  doc="$(doc_with "$(printf '```bash\n%s\nnix develop -c bats docs/development.md\n```' "$(ci_commands)")")"
+  assert_check_rejects "not a .bats file or a directory holding .bats files: docs/development.md" \
+    suites "$WORKFLOW" "$doc"
+}
+
+@test "suites check rejects a directory with no .bats file directly inside" {
+  local doc
+  [ -z "$(compgen -G "$REPO_ROOT/docs/*.bats")" ]
+  doc="$(doc_with "$(printf '```bash\n%s\nnix develop -c bats docs\n```' "$(ci_commands)")")"
+  assert_check_rejects "not a .bats file or a directory holding .bats files: docs" \
+    suites "$WORKFLOW" "$doc"
+}
+
 @test "suites check rejects a documented guard suite with no guard job" {
   local workflow
   workflow="$(mutated_workflow 'del w["jobs"]["guard"]')"

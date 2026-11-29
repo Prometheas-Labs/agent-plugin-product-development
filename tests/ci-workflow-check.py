@@ -277,12 +277,34 @@ def check_suites(workflow, args):
     for suite in documented:
         if suite not in ci:
             problems.append("in docs but not run by the workflow: %s" % suite)
-        if not (REPO_ROOT / suite).exists():
-            problems.append("documented suite does not exist: %s" % suite)
     for suite in ci:
         if suite not in documented:
             problems.append("run by the workflow but not in docs: %s" % suite)
+    for suite in dict.fromkeys(documented + ci):
+        problem = suite_path_problem(suite)
+        if problem:
+            problems.append("%s: %s" % (problem, suite))
     return problems
+
+
+def suite_path_problem(suite):
+    """Returns why `suite` is not a valid suite path, or None.
+
+    A suite is a repository-relative path to a `.bats` file, or to a
+    directory with a `.bats` file directly inside it (bats runs only those,
+    not subdirectories). A leading `-` would reach bats as an option.
+    """
+    if suite.startswith("-"):
+        return "suite path starts with '-'"
+    path = pathlib.PurePosixPath(suite)
+    if path.is_absolute() or ".." in path.parts:
+        return "suite path is not repository-relative"
+    full = REPO_ROOT / path
+    if full.is_file() and full.suffix == ".bats":
+        return None
+    if full.is_dir() and any(full.glob("*.bats")):
+        return None
+    return "not a .bats file or a directory holding .bats files"
 
 
 PINNED_ACTION = re.compile(r"[\w.-]+/[\w./-]+@[0-9a-f]{40}")
