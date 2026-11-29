@@ -492,6 +492,10 @@ def base_check(feature_dir, change_dir, deltas_dir=None):
 
 
 def apply_delta(target, entries):
+    if not any(e["kind"] in ("doc", "id") for e in entries):
+        # Only whole-file units: the story and scenario moves carry them,
+        # and the facet is left alone.
+        return
     lines = target.read_text().split("\n") if target.exists() else []
     for e in sorted(entries, key=lambda e: e["kind"] != "doc"):
         if e["kind"] == "doc":

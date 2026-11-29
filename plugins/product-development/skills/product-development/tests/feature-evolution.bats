@@ -1009,6 +1009,21 @@ overview_linking() {
   rm -rf "$work"
 }
 
+@test "helper: a delta with only whole-file units writes no facet" {
+  local work feature
+  work="$(mktemp -d)"
+  feature="$work/f"
+  mkdir -p "$feature/changes/c/deltas" "$feature/changes/c/scenarios"
+  printf '%s\n' '# A' '' '## Requirements' '' '### FR-01 One' '' 'One.' > "$feature/a.md"
+  printf '%s\n' 'Feature: Extra' '' '  Scenario: Extra' '    Given one' '    Then two' > "$feature/changes/c/scenarios/extra.feature"
+  printf '%s\n' '# Delta: extra.md' '' '## ADDED' '' '### scenarios/extra.feature' > "$feature/changes/c/deltas/extra.delta.md"
+  run python3 "$DELTAS" canonize "$feature" c --date 2026-12-01
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+  [ -f "$feature/scenarios/extra.feature" ]
+  [ ! -e "$feature/extra.md" ]
+  rm -rf "$work"
+}
+
 @test "helper: a stale whole-file base text is refused and changes nothing" {
   stage_fixture
   # The shipped scenario file drifts after decline-with-note recorded it as base text.
