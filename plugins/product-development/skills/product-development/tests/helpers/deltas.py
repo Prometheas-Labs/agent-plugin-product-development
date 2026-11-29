@@ -606,7 +606,7 @@ def canonize(feature_dir, change, date, deltas_dir=None):
         if others:
             print(
                 f"{q}: canonizing would delete this bundle, but it holds other changes: {', '.join(others)}; "
-                f"canonize them, move them to {feature.name}, or drop them first"
+                f"canonize them or move them to {feature.name} first, or drop those that have not shipped"
             )
             return 1
 

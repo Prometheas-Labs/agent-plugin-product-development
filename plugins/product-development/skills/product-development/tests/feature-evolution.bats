@@ -131,6 +131,17 @@ joined() {
   grep -q "No \`calendar-links\` directory remains" "$ref"
 }
 
+@test "a Shipped change cannot be dropped; withdrawing shipped behavior is a new change" {
+  local tmpl="$SCRIPT_DIR/templates/documents/lineage-log.md.tmpl" text
+  grep -qx -- "- State when dropped: <Shaping | In review | Ratified>" "$tmpl"
+  grep -q "A Shipped change cannot be dropped" "$tmpl"
+  text=$(joined "$SCRIPT_DIR/references/feature-bundles.md")
+  grep -q "A Shipped change cannot be dropped: withdrawing shipped behavior is a new change that removes it, shaped, ratified and canonized like any other" <<< "$text"
+  grep -q "A Shipped change in that bundle is canonized or moved, never dropped" <<< "$text"
+  grep -q "A Shipped change cannot be dropped" <<< "$(joined "$SCRIPT_DIR/references/changes-and-deltas.md")"
+  grep -q "drop it only if it has not shipped" "$SCRIPT_DIR/templates/features/AGENTS.md.tmpl"
+}
+
 # --- Changes and deltas ---
 
 @test "every PRD and TRD describes a change, including the first version" {
@@ -456,7 +467,7 @@ stage_merge() {
   before="$(snapshot "$WORK")"
   run python3 "$DELTAS" canonize "$FEATURE" absorb-calendar-links --date 2027-01-20
   [ "$status" -eq 1 ]
-  [ "$output" = "calendar-links: canonizing would delete this bundle, but it holds other changes: link-qr-codes; canonize them, move them to shared-calendars, or drop them first" ]
+  [ "$output" = "calendar-links: canonizing would delete this bundle, but it holds other changes: link-qr-codes; canonize them or move them to shared-calendars first, or drop those that have not shipped" ]
   [ "$(snapshot "$WORK")" = "$before" ]
   rm -rf "$WORK"
 }

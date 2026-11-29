@@ -58,6 +58,8 @@ A change's state comes from its path, plus two recorded signals:
 
 Ratified and Shipped share a path. Read the feature log to tell them apart: a Shipped change has a Shipped entry. In review is read from the forge, not the tree.
 
+A Shipped change cannot be dropped. Its behavior is live, so withdrawing it is a new change whose deltas remove that behavior, canonized like any other.
+
 ## Naming
 
 - `{change}` is lowercase kebab-case and names what the change does: `invite-expiry`, `decline-with-note`. A feature's first version is a change like any other; name it for what it delivers.
