@@ -981,6 +981,20 @@ overview_linking() {
   rm -rf "$work"
 }
 
+@test "helper: unterminated front matter is bad input, not a crash" {
+  local work feature
+  work="$(mktemp -d)"
+  feature="$work/f"
+  mkdir -p "$feature/changes/c/deltas"
+  printf '%s\n' '# A' '' '## Requirements' '' '### FR-01 One' '' 'One.' > "$feature/a.md"
+  printf '%s\n' '---' 'type: delta' 'title: d' '' '# Delta: a.md' '' '## REMOVED' '' '### FR-01' '' 'Base text:' '' '~~~markdown' '### FR-01 One' '' 'One.' '~~~' > "$feature/changes/c/deltas/a.delta.md"
+  run python3 "$DELTAS" base-check "$feature" "$feature/changes/c"
+  [ "$status" -eq 2 ]
+  grep -q "a.delta.md: front matter opens with '---' but has no closing '---' line" <<< "$output"
+  refute_grep -q "Traceback" <<< "$output"
+  rm -rf "$work"
+}
+
 @test "helper: a stale whole-file base text is refused and changes nothing" {
   stage_fixture
   # The shipped scenario file drifts after decline-with-note recorded it as base text.

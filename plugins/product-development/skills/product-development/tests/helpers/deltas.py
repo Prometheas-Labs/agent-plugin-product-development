@@ -61,9 +61,11 @@ def normalize(text):
     return "\n".join(lines)
 
 
-def split_front_matter(text):
+def split_front_matter(text, where="document"):
     if text.startswith("---\n"):
-        end = text.index("\n---\n", 4)
+        end = text.find("\n---\n", 3)
+        if end < 0:
+            raise InputError(f"{where}: front matter opens with '---' but has no closing '---' line")
         return text[: end + 5], text[end + 5 :]
     return "", text
 
@@ -78,7 +80,7 @@ def parse_delta(path):
     fields maps a label ("Text", "Base text", "New text", "Section") to its
     value. Fenced values keep their exact content.
     """
-    _, body = split_front_matter(path.read_text())
+    _, body = split_front_matter(path.read_text(), path)
     entries = []
     section = None
     entry = None
@@ -158,7 +160,7 @@ def parse_delta(path):
         elif fields != {"Text"}:
             raise InputError(f"{path}: DOCUMENT holds Text, or Base text and New text")
         text = e["fields"].get("Text", e["fields"].get("New text"))
-        front, _ = split_front_matter(text + "\n")
+        front, _ = split_front_matter(text + "\n", f"{path}: DOCUMENT text")
         missing = [k for k in ("type", "title", "description", "status") if not re.search(rf"^{k}: ", front, re.M)]
         if missing:
             raise InputError(f"{path}: DOCUMENT text lacks front matter: {', '.join(missing)}")
@@ -798,7 +800,7 @@ def apply_canonization(feature, change, date, deltas, reconciled, writes, emptie
     archive.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(str(change_dir), str(archive))
     for doc in archive.rglob("*.md"):
-        front, body = split_front_matter(doc.read_text())
+        front, body = split_front_matter(doc.read_text(), doc)
         if front:
             doc.write_text(front.replace("\nstatus: stable\n", "\nstatus: deprecated\n") + body)
 
