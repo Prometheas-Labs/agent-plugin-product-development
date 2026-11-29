@@ -80,9 +80,13 @@ List a scenario or story file in the delta of the facet whose behavior it covers
 
 A delta has up to three sections, `## ADDED`, `## MODIFIED` and `## REMOVED`, with one `###` entry per spec unit. An entry's heading is the unit's ID, or the path of a whole-file unit relative to the feature root. Unit text sits in a fenced block (`~~~markdown`, or `~~~gherkin` for a scenario file) exactly as it reads, or will read, in the feature spec, heading included.
 
+Fences follow CommonMark. The outer fence is a run of three or more tildes (or backticks), and the payload ends at the first line that holds only a run of the same character at least as long. When the unit itself contains a fenced block, make the outer fence longer than every fence inside it: wrap a unit that contains `~~~` in `~~~~markdown` and `~~~~`. A line of text after a payload's closing fence means an inner fence closed it early; the delta is refused.
+
+`Section:` names the heading of the section an added unit joins, and it must name exactly one heading in the target document. When two sections share a title, such as a `Requirements` section under both `Members` and `Guests`, give the heading path instead: `Section: Guests > Requirements`. An anchor that matches more than one heading is refused at the base check, and nothing is applied. A plain title that matches no heading starts a new `##` section at the end of the document.
+
 | Section | Entry holds |
 |---------|-------------|
-| `ADDED` | `Section:` the heading of the feature spec section the unit joins, then `Text:` and the unit. A whole-file unit holds nothing more: its content is the file in the change's `stories/` or `scenarios/`. |
+| `ADDED` | `Section:` the heading, or heading path, of the feature spec section the unit joins, then `Text:` and the unit. A whole-file unit holds nothing more: its content is the file in the change's `stories/` or `scenarios/`. |
 | `MODIFIED` | `Base text:` and the unit as it stood when the delta was written, then `New text:` and the unit as the change leaves it. A whole-file unit holds only the base text; the new version is the file in the change. |
 | `REMOVED` | `Base text:` and the unit as it stood when the delta was written. |
 
@@ -199,7 +203,7 @@ The base check finds drift between a delta's base text and the current feature s
 
 - `MODIFIED` and `REMOVED` unit: the recorded base text matches the unit in the feature spec, ignoring trailing whitespace.
 - `MODIFIED` and `REMOVED` whole-file unit: the base text matches the file at the feature root.
-- `ADDED` unit: no unit in the feature spec has its ID. `ADDED` whole-file unit: no file exists at its path at the feature root.
+- `ADDED` unit: no unit in the feature spec has its ID, and its `Section:` anchor names at most one heading in the target document. `ADDED` whole-file unit: no file exists at its path at the feature root.
 
 **Rebase** when a unit has drifted: write the change's edit again on top of the unit as it now stands, so the result keeps both the other change's edits and this one's. The maintainer confirms any change in meaning. The canonization applies the rebased text; the archive keeps the deltas as they were ratified, and the Canonized log entry records the rebase. An `ADDED` ID that is now taken is renumbered, with the PRD's references to it.
 

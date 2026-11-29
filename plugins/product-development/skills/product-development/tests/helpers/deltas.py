@@ -26,6 +26,7 @@ UNIT_ID = r"[A-Z][A-Z0-9]*-[0-9]+"
 HEADING = re.compile(r"^(#{1,6}) (.*?)\s*$")
 UNIT_HEADING = re.compile(r"^(#{1,6}) (" + UNIT_ID + r")(?: .*)?$")
 FILE_UNIT = re.compile(r"^(scenarios|stories)/[^/]+$")
+FENCE_OPEN = re.compile(r"^(~{3,}|`{3,})[^`~]*$")
 SECTIONS = ("ADDED", "MODIFIED", "REMOVED")
 NOT_SPEC = {"log.md", "index.md", "README.md", "AGENTS.md"}
 
@@ -67,15 +68,26 @@ def parse_delta(path):
     entry = None
     label = None
     fence = None
+    closed = None
     buf = []
     for line in body.split("\n"):
         if fence is not None:
-            if line == fence:
+            # CommonMark: the payload closes at a run of the fence character
+            # at least as long as the opening run, and nothing else.
+            if re.fullmatch(re.escape(fence[0]) + "{" + str(len(fence)) + r",}\s*", line):
                 entry["fields"][label] = "\n".join(buf)
+                closed = f"{entry['section']} {entry['unit']} '{label}'"
                 fence, label, buf = None, None, []
             else:
                 buf.append(line)
             continue
+        if closed and line.strip():
+            if not (line.startswith("#") or re.match(r"^(Section: |Text:$|Base text:$|New text:$)", line)):
+                raise InputError(
+                    f"{path}: text after the closing fence of {closed}; "
+                    "make the outer fence longer than any fence inside the unit"
+                )
+            closed = None
         if line.startswith("## "):
             name = line[3:].strip()
             section = name if name in SECTIONS else None
@@ -104,8 +116,9 @@ def parse_delta(path):
         if m:
             label = m.group(1)
             continue
-        if line.startswith("~~~") and label:
-            fence, buf = "~~~", []
+        m = FENCE_OPEN.match(line)
+        if m and label:
+            fence, buf = m.group(1), []
             continue
     if fence is not None:
         raise InputError(f"{path}: unterminated fence")
@@ -174,6 +187,40 @@ def all_unit_ids(feature_dir):
     return ids
 
 
+def section_matches(lines, anchor):
+    """Line indexes of the headings an ADDED entry's Section names.
+
+    The anchor is a heading title, or a heading path such as
+    "Guests > Requirements" that ends at the heading.
+    """
+    want = [part.strip() for part in anchor.split(">")]
+    stack, matches = [], []
+    for i, line in enumerate(lines):
+        h = HEADING.match(line)
+        if not h:
+            continue
+        level = len(h.group(1))
+        while stack and stack[-1][0] >= level:
+            stack.pop()
+        stack.append((level, h.group(2)))
+        if [title for _, title in stack][-len(want):] == want:
+            matches.append(i)
+    return matches
+
+
+def section_parents(lines, at):
+    """Indexes of the heading at `at` and its parent headings, outermost
+    first, without the document title."""
+    chain = [at]
+    level = len(HEADING.match(lines[at]).group(1))
+    for i in range(at - 1, -1, -1):
+        h = HEADING.match(lines[i])
+        if h and 1 < len(h.group(1)) < level:
+            chain.insert(0, i)
+            level = len(h.group(1))
+    return chain
+
+
 def unit_text(lines, span):
     return normalize("\n".join(lines[span[0] : span[1]]))
 
@@ -220,6 +267,18 @@ def base_check(feature_dir, change_dir, deltas_dir=None):
             if section == "ADDED":
                 if unit in ids:
                     problems.append(f"{unit}: added, but {ids[unit]} already has {unit}")
+                anchor = e["fields"]["Section"]
+                found = section_matches(lines, anchor)
+                if not found and ">" in anchor:
+                    problems.append(f"{unit}: section '{anchor}' names no heading in {target.name}")
+                if len(found) > 1:
+                    example = " > ".join(
+                        [HEADING.match(lines[j]).group(2) for j in section_parents(lines, found[0])]
+                    )
+                    problems.append(
+                        f"{unit}: section '{anchor}' matches {len(found)} headings in {target.name}; "
+                        f"name it by its heading path, such as '{example}'"
+                    )
             elif unit not in units:
                 problems.append(f"{unit}: {section.lower()}, but {target.name} has no {unit}")
             elif unit_text(lines, units[unit]) != normalize(e["fields"]["Base text"]):
@@ -247,18 +306,19 @@ def apply_delta(target, entries):
         else:
             new = e["fields"]["Text"].split("\n")
             title = e["fields"]["Section"]
+            found = section_matches(lines, title)
+            if len(found) > 1:
+                raise InputError(f"section '{title}' is ambiguous in {target.name}")
             at = None
-            for i, line in enumerate(lines):
-                h = HEADING.match(line)
-                if h and h.group(2) == title:
-                    level = len(h.group(1))
-                    at = len(lines)
-                    for j in range(i + 1, len(lines)):
-                        h2 = HEADING.match(lines[j])
-                        if h2 and len(h2.group(1)) <= level:
-                            at = j
-                            break
-                    break
+            if found:
+                i = found[0]
+                level = len(HEADING.match(lines[i]).group(1))
+                at = len(lines)
+                for j in range(i + 1, len(lines)):
+                    h2 = HEADING.match(lines[j])
+                    if h2 and len(h2.group(1)) <= level:
+                        at = j
+                        break
             if at is None:
                 lines += ["", "## " + title, ""] if lines else ["## " + title, ""]
                 at = len(lines)

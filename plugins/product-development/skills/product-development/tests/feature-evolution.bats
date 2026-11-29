@@ -167,6 +167,8 @@ joined() {
   grep -qE '^\| `MODIFIED` \| `Base text:` .* `New text:`' "$ref"
   grep -qE '^\| `REMOVED` \| `Base text:`' "$ref"
   grep -q "Copy base text from the current feature spec" "$ref"
+  grep -q "make the outer fence longer than every fence inside it" "$ref"
+  grep -q 'Section: Guests > Requirements' "$ref"
 }
 
 @test "overlap check runs at promotion and before merge, and catches two changes adding the same ID" {
@@ -423,6 +425,103 @@ stage_fixture() {
   grep -q "stories/US-001-respond-to-invitation.md: the change revises a feature-root file its deltas do not list" <<< "$output"
   [ -d "$FEATURE/changes/invite-expiry" ]
   rm -rf "$WORK"
+}
+
+@test "helper: an outer fence longer than any inner fence keeps the whole unit" {
+  local work feature
+  work="$(mktemp -d)"
+  feature="$work/f"
+  mkdir -p "$feature/changes/c/deltas"
+  printf '%s\n' '---' 'type: feature-spec-facet' 'title: A' 'description: A.' 'status: stable' '---' '' '# A' '' '## Requirements' '' '### FR-01 One' '' 'One.' > "$feature/a.md"
+  cat > "$feature/changes/c/deltas/a.delta.md" <<'DELTA'
+# Delta: a.md
+
+## ADDED
+
+### FR-02
+
+Section: Requirements
+
+Text:
+
+~~~~markdown
+### FR-02 Invitation email
+
+The invitation email has this subject line:
+
+~~~text
+You're invited: <event title>
+~~~
+
+The email links to the event.
+~~~~
+DELTA
+  run python3 "$DELTAS" canonize "$feature" c --date 2026-12-01
+  [ "$status" -eq 0 ]
+  grep -qx "You're invited: <event title>" "$feature/a.md"
+  [ "$(grep -cx '~~~text\|~~~' "$feature/a.md")" -eq 2 ]
+  grep -qx "The email links to the event." "$feature/a.md"
+  rm -rf "$work"
+}
+
+@test "helper: text after a payload's closing fence is refused" {
+  local work feature before
+  work="$(mktemp -d)"
+  feature="$work/f"
+  mkdir -p "$feature/changes/c/deltas"
+  printf '%s\n' '# A' '' '## Requirements' '' '### FR-01 One' '' 'One.' > "$feature/a.md"
+  # The outer fence is no longer than the inner one, so the payload ends early.
+  cat > "$feature/changes/c/deltas/a.delta.md" <<'DELTA'
+# Delta: a.md
+
+## ADDED
+
+### FR-02
+
+Section: Requirements
+
+Text:
+
+~~~markdown
+### FR-02 Invitation email
+
+~~~text
+You're invited: <event title>
+~~~
+
+The email links to the event.
+~~~
+DELTA
+  before="$(snapshot "$work")"
+  run python3 "$DELTAS" canonize "$feature" c --date 2026-12-01
+  [ "$status" -eq 2 ]
+  grep -q "text after the closing fence of ADDED FR-02 'Text'" <<< "$output"
+  [ "$(snapshot "$work")" = "$before" ]
+  rm -rf "$work"
+}
+
+@test "helper: an ambiguous insertion section is refused, and a heading path picks one" {
+  local work feature before
+  work="$(mktemp -d)"
+  feature="$work/f"
+  mkdir -p "$feature/changes/c/deltas"
+  printf '%s\n' '# Roles' '' '## Members' '' '### Requirements' '' '#### MEM-01 Join' '' 'A member joins.' '' \
+    '## Guests' '' '### Requirements' '' '#### MEM-02 Visit' '' 'A guest visits.' '' '## Glossary' '' 'Terms.' > "$feature/roles.md"
+  printf '%s\n' '# Delta: roles.md' '' '## ADDED' '' '### MEM-03' '' 'Section: Requirements' '' 'Text:' '' '~~~markdown' '#### MEM-03 Leave' '' 'A guest leaves.' '~~~' \
+    > "$feature/changes/c/deltas/roles.delta.md"
+  before="$(snapshot "$work")"
+  run python3 "$DELTAS" canonize "$feature" c --date 2026-12-01
+  [ "$status" -eq 1 ]
+  grep -qx "MEM-03: section 'Requirements' matches 2 headings in roles.md; name it by its heading path, such as 'Members > Requirements'" <<< "$output"
+  [ "$(snapshot "$work")" = "$before" ]
+
+  sed -i.bak 's/^Section: Requirements$/Section: Guests > Requirements/' "$feature/changes/c/deltas/roles.delta.md"
+  rm "$feature/changes/c/deltas/roles.delta.md.bak"
+  run python3 "$DELTAS" canonize "$feature" c --date 2026-12-01
+  [ "$status" -eq 0 ]
+  # MEM-03 lands in the Guests section, after MEM-02 and before the glossary.
+  [ "$(grep -n '^#### MEM-02\|^#### MEM-03\|^## Glossary' "$feature/roles.md" | cut -d' ' -f2 | tr '\n' ' ')" = "MEM-02 MEM-03 Glossary " ]
+  rm -rf "$work"
 }
 
 # --- The skill uses the change model ---
