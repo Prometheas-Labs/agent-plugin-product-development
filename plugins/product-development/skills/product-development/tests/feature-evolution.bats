@@ -228,3 +228,127 @@ joined() {
     refute_grep -qiE '\bwill\b|to be (created|built|added)|\bplanned\b|\bproposed\b|add and remove|\b(Create|Modify|Remove)\b|\bDependencies\b|\bif .* is approved\b|changelog' "$file"
   done
 }
+
+# --- Fixture: two canonizations against one feature ---
+
+FIXTURE="$SCRIPT_DIR/tests/fixtures/two-canonizations"
+DELTAS="$SCRIPT_DIR/tests/helpers/deltas.py"
+
+# Copies the start state into a temp features/ directory.
+stage_fixture() {
+  WORK="$(mktemp -d)"
+  cp -R "$FIXTURE/start/shared-calendars" "$WORK/shared-calendars"
+  FEATURE="$WORK/shared-calendars"
+}
+
+@test "fixture: overlap check flags a same-ID addition and a shared modified unit" {
+  run python3 "$DELTAS" overlap "$FIXTURE/start/shared-calendars/changes/invite-expiry" "$FIXTURE/drafts/decline-with-note"
+  [ "$status" -eq 1 ]
+  grep -qx "FR-03: invite-expiry modifies; decline-with-note modifies" <<< "$output"
+  grep -qx "FR-12: invite-expiry adds; decline-with-note adds" <<< "$output"
+}
+
+@test "fixture: after renumbering, the overlap check reports only the ordered FR-03" {
+  run python3 "$DELTAS" overlap "$FIXTURE/start/shared-calendars/changes/invite-expiry" "$FIXTURE/start/shared-calendars/changes/decline-with-note"
+  [ "$status" -eq 1 ]
+  grep -qx "FR-03: invite-expiry modifies; decline-with-note modifies" <<< "$output"
+  refute_grep -q "FR-12\|FR-13" <<< "$output"
+}
+
+@test "fixture: a change's stories and scenarios stay in the change until canonization" {
+  local root="$FIXTURE/start/shared-calendars"
+  [ ! -e "$root/stories/US-007-invitation-expiry.md" ]
+  [ ! -e "$root/scenarios/invitation-expiry.feature" ]
+  [ -f "$root/changes/invite-expiry/stories/US-007-invitation-expiry.md" ]
+  [ -f "$root/changes/invite-expiry/scenarios/invitation-expiry.feature" ]
+  # The revised scenario file differs from the shipped one until canonization.
+  refute_grep -q "decline note" "$root/scenarios/invitation-responses.feature"
+  grep -q "decline note" "$root/changes/decline-with-note/scenarios/invitation-responses.feature"
+}
+
+@test "fixture: the second canonization preserves the first one's edits" {
+  stage_fixture
+
+  run python3 "$DELTAS" canonize "$FEATURE" invite-expiry --date 2026-12-01
+  [ "$status" -eq 0 ]
+  grep -q "An expired invitation can no longer be accepted." "$FEATURE/invitations.md"
+  [ -f "$FEATURE/scenarios/invitation-expiry.feature" ]
+  # Canonizing one change leaves the other change's files in the change.
+  [ ! -e "$FEATURE/stories/US-008-decline-with-note.md" ]
+  refute_grep -q "decline note" "$FEATURE/scenarios/invitation-responses.feature"
+
+  # decline-with-note was written against FR-03 before invite-expiry
+  # changed it. The base check catches the drift.
+  run python3 "$DELTAS" base-check "$FEATURE" "$FEATURE/changes/decline-with-note"
+  [ "$status" -eq 1 ]
+  grep -qx "FR-03: base text differs from invitations.md" <<< "$output"
+  refute_grep -q "FR-05\|FR-13\|invitation-responses" <<< "$output"
+
+  # Canonizing with the stale delta is refused and changes nothing, so the
+  # first change's sentence can't be silently dropped.
+  local before
+  before="$(cat "$FEATURE/invitations.md")"
+  run python3 "$DELTAS" canonize "$FEATURE" decline-with-note --date 2026-12-15
+  [ "$status" -eq 1 ]
+  [ "$(cat "$FEATURE/invitations.md")" = "$before" ]
+  [ -d "$FEATURE/changes/decline-with-note" ]
+
+  # With the rebased delta, canonization runs and keeps both edits.
+  run python3 "$DELTAS" canonize "$FEATURE" decline-with-note --date 2026-12-15 \
+    --deltas "$FIXTURE/rebased/decline-with-note/deltas"
+  [ "$status" -eq 0 ]
+  grep -q "and can add a note when declining" "$FEATURE/invitations.md"
+  grep -q "An expired invitation can no longer be accepted." "$FEATURE/invitations.md"
+
+  run diff -r -x log.md "$FIXTURE/expected/shared-calendars" "$FEATURE"
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+  rm -rf "$WORK"
+}
+
+@test "fixture: the archive keeps the ratified deltas, not the rebased one" {
+  local start="$FIXTURE/start/shared-calendars/changes/decline-with-note/deltas/invitations.delta.md"
+  local archived="$FIXTURE/expected/shared-calendars/changes/archive/2026-12-15-decline-with-note/deltas/invitations.delta.md"
+  [ "$(sed 's/^status: stable$/status: deprecated/' "$start")" = "$(cat "$archived")" ]
+  grep -q "^status: deprecated$" "$archived"
+}
+
+@test "fixture: expected spec holds shipped behavior in durable tense" {
+  local spec="$FIXTURE/expected/shared-calendars/invitations.md"
+  refute_grep -qiE '\bwill\b|\bnow\b|\bnew\b|replaces|formerly' "$spec"
+}
+
+# --- Delta helper edge cases ---
+
+@test "helper: removing a unit needs matching base text, and an added ID must be free" {
+  local work feature change
+  work="$(mktemp -d)"
+  feature="$work/f"
+  change="$feature/changes/c"
+  mkdir -p "$change/deltas"
+  printf '%s\n' '---' 'type: feature-spec-facet' 'title: A' 'description: A.' 'status: stable' '---' '' '# A' '' '## Requirements' '' '### FR-01 One' '' 'One.' '' '### FR-02 Two' '' 'Two.' > "$feature/a.md"
+  printf '%s\n' '---' 'type: delta' 'title: d' 'description: d.' 'status: stable' '---' '' '# Delta: a.md' '' '## REMOVED' '' '### FR-02' '' 'Base text:' '' '~~~markdown' '### FR-02 Two' '' 'Two.' '~~~' > "$change/deltas/a.delta.md"
+
+  run python3 "$DELTAS" canonize "$feature" c --date 2026-12-01
+  [ "$status" -eq 0 ]
+  refute_grep -q "FR-02" "$feature/a.md"
+  grep -q "^### FR-01 One$" "$feature/a.md"
+  [ -d "$feature/changes/archive/2026-12-01-c" ]
+
+  mkdir -p "$feature/changes/d/deltas"
+  printf '%s\n' '# Delta: a.md' '' '## ADDED' '' '### FR-01' '' 'Section: Requirements' '' 'Text:' '' '~~~markdown' '### FR-01 Clash' '' 'Clash.' '~~~' > "$feature/changes/d/deltas/a.delta.md"
+  run python3 "$DELTAS" base-check "$feature" "$feature/changes/d"
+  [ "$status" -eq 1 ]
+  grep -qx "FR-01: added, but a.md already has FR-01" <<< "$output"
+  rm -rf "$work"
+}
+
+@test "helper: a change that revises a feature-root story its deltas don't list is refused" {
+  stage_fixture
+  cp "$FEATURE/stories/US-001-respond-to-invitation.md" "$FEATURE/changes/invite-expiry/stories/"
+  echo "- [ ] An extra criterion" >> "$FEATURE/changes/invite-expiry/stories/US-001-respond-to-invitation.md"
+  run python3 "$DELTAS" canonize "$FEATURE" invite-expiry --date 2026-12-01
+  [ "$status" -eq 1 ]
+  grep -q "stories/US-001-respond-to-invitation.md: the change revises a feature-root file its deltas do not list" <<< "$output"
+  [ -d "$FEATURE/changes/invite-expiry" ]
+  rm -rf "$WORK"
+}
