@@ -49,10 +49,7 @@ so that {benefit}.
 
 ### Personas
 
-Use personas from the PRD's user stories section. Common Eirene personas:
-
-- **Practitioner** — the person using the app for breathwork
-- **Developer** — the team building and maintaining the app
+Take personas from the PRD. The PRD names the people the feature serves; reuse those names exactly so every story traces to a persona the PRD defines. If a story needs a persona the PRD does not name, stop and add it to the PRD first.
 
 ### Acceptance criteria
 
@@ -82,7 +79,7 @@ Stories also preserve foundation alignment:
 
 ## Platform-Level Artifacts
 
-User stories describe **user intent**, not surface-specific interactions. A story like "As a practitioner, I want my breathwork errors reported automatically" applies to every surface. The surface-specific details (how errors manifest on mobile vs TV) are captured in BDD Scenarios.
+User stories describe **user intent**, not surface-specific interactions. A story like "As an invitee, I want to accept a calendar invitation, so that the event appears in my calendar" applies to every surface. The surface-specific details (tapping a notification on a phone or clicking a link in a browser) are captured in BDD Scenarios.
 
 If a story can only apply to one surface, note the surface in the story's metadata but keep the file at platform level. This makes it visible in cross-surface planning.
 

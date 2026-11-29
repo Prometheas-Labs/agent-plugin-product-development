@@ -439,3 +439,15 @@ refute_grep() {
   grep -q "## Decision ledger" "$SCRIPT_DIR/references/idea-discovery-and-spikes.md"
   grep -q "never in \`docs/product/\`" "$SCRIPT_DIR/references/idea-discovery-and-spikes.md"
 }
+
+# --- Generic examples ---
+
+@test "user stories reference takes personas from the PRD" {
+  grep -q "Take personas from the PRD" "$SCRIPT_DIR/references/user-stories.md"
+  refute_grep -q "Common .* personas" "$SCRIPT_DIR/references/user-stories.md"
+}
+
+@test "requirements reference points to the skill's structure instead of a project's feature folders" {
+  refute_grep -q "## Existing Examples" "$SCRIPT_DIR/references/requirements.md"
+  refute_grep -qE 'docs/product/features/[a-z]' "$SCRIPT_DIR/references/requirements.md"
+}

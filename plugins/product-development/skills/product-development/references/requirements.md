@@ -131,9 +131,6 @@ Supersede with a new document (rather than editing) when:
 
 The threshold is judgment-based: if the volume of changes would confuse someone reading the document relative to its original intent, create a new version.
 
-## Existing Examples
+## Templates
 
-Reference these existing PRD/TRD pairs as templates:
-- `docs/product/features/analytics/`
-- `docs/product/features/error-tracking/`
-- `docs/product/features/feature-flags/`
+The PRD Structure and TRD Structure sections above are the templates: use their required sections, in order. Once the project has ratified features in `docs/product/features/`, follow their local conventions as well, but the required sections still apply.
