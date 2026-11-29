@@ -1051,7 +1051,8 @@ Feature: Invitation expiry\
 '
   run python3 "$DELTAS" canonize "$FEATURE" invite-expiry --date 2026-12-01 --deltas "$WORK/reconciled"
   [ "$status" -eq 0 ]
-  grep -q "An unanswered invitation expires after 14 days" "$FEATURE/scenarios/invitation-expiry.feature"
+  grep -qx "  Scenario: An unanswered invitation expires after 14 days" "$FEATURE/scenarios/invitation-expiry.feature"
+  grep -qx "    Then the organizer is told that my invitation expired" "$FEATURE/scenarios/invitation-expiry.feature"
   refute_grep -q "An expired invitation can't be accepted" "$FEATURE/scenarios/invitation-expiry.feature"
   # The change's file, with the deferred scenario, stays in the archive.
   grep -q "An expired invitation can't be accepted" "$FEATURE/changes/archive/2026-12-01-invite-expiry/scenarios/invitation-expiry.feature"
