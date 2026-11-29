@@ -1,7 +1,9 @@
 #!/usr/bin/env bats
 
-# Tests for scripts/open-questions.py, which generates the index in
-# docs/product/open-questions.md and runs the open-questions check points.
+# Tests for open questions: the reference, the PRD and TRD table columns,
+# the check points named in the workflows, and scripts/open-questions.py,
+# which generates the index in docs/product/open-questions.md and runs the
+# check points.
 
 SCRIPT_DIR="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
@@ -44,6 +46,90 @@ index_block() {
 # Prints the index row for one question link, such as "$INVITE#oq-1".
 index_row() {
   index_block | grep -F "[$1]($1)"
+}
+
+# --- The reference ---
+
+@test "the reference defines the four blocking levels with their check points" {
+  [ -f "$REF" ]
+  local text
+  text=$(joined "$REF")
+  grep -qE '^\| `design` \| Ratification of the change \| When the promotion PR is prepared, and again just before it merges \|' "$REF"
+  grep -qE '^\| `implementation` \| Sending the handoff \| Before the handoff is sent \|' "$REF"
+  grep -qE '^\| `release` \| The ship decision, or a step in the delivery plan \| Before the ship signal fires, by whoever fires it\.' "$REF"
+  grep -qE '^\| `none yet` \| Nothing yet \| Must be classified before the change.s next check \|' "$REF"
+  grep -q "When merging the implementation PR is the ship signal, the implementation workflow checks before that merge" <<< "$text"
+}
+
+@test "the reference lists the resolution methods and the measurement rule" {
+  local text
+  text=$(joined "$REF")
+  for method in research spike "maintainer decision" "measurement after shipping"; do
+    grep -q "\`$method\`" "$REF" || { echo "missing resolution $method" >&2; return 1; }
+  done
+  grep -q "A question answered by measurement after shipping can't block that same ship decision" <<< "$text"
+}
+
+@test "the reference defines IDs with HTML anchors, applicability, deferral and homes" {
+  local text
+  text=$(joined "$REF")
+  grep -q '`OQ-3`' "$REF"
+  grep -qF '<a name="oq-3"></a>' "$REF"
+  grep -q "a table row creates no link target on its own" <<< "$text"
+  grep -qF '`<document path>#oq-3`' "$REF"
+  grep -q "A product-wide release question blocks only the targets it names" <<< "$text"
+  grep -q "An approved deferral satisfies the current check" <<< "$text"
+  grep -q "The target gets its own row that links back to the original" <<< "$text"
+  grep -q '`docs/product/open-questions.md`' "$REF"
+  grep -q "type \`open-questions\`" <<< "$text"
+  grep -q "so it has exactly one home" <<< "$text"
+  grep -qF "$HEADER" "$REF"
+}
+
+@test "the reference has a worked example from creation through deferral to the answer" {
+  local example
+  example=$(sed -n '/^## Worked example/,/^## [^W]/p' "$REF")
+  [ -n "$example" ]
+  grep -q "Created" <<< "$example"
+  grep -q "Deferred" <<< "$example"
+  grep -q "Answered" <<< "$example"
+  grep -q "scripts/open-questions.py" <<< "$example"
+}
+
+@test "SKILL.md links the reference and lists the script and the register template" {
+  grep -q '`references/open-questions.md`' "$SCRIPT_DIR/SKILL.md"
+  grep -q '`scripts/open-questions.py`' "$SCRIPT_DIR/SKILL.md"
+  grep -q '`templates/open-questions.md.tmpl`' "$SCRIPT_DIR/SKILL.md"
+}
+
+@test "the PRD and TRD templates' open-questions tables carry the register columns" {
+  local req="$SCRIPT_DIR/references/requirements.md" prd trd
+  prd=$(sed -n '/^## PRD Structure/,/^## TRD Structure/p' "$req")
+  trd=$(sed -n '/^## TRD Structure/,/^## Quality Criteria/p' "$req")
+  grep -q "Open Questions" <<< "$prd"
+  grep -q "Open Questions" <<< "$trd"
+  grep -qF "$HEADER" "$req"
+  grep -q "references/open-questions.md" <<< "$prd"
+  grep -q "references/open-questions.md" <<< "$trd"
+}
+
+@test "ratification, handoff and ship guidance each name the level they check" {
+  local skill="$SCRIPT_DIR/SKILL.md" promotion planning ship
+  promotion=$(sed -n '/^### Promotion/,/^### Implementation Planning/p' "$skill")
+  planning=$(sed -n '/^### Implementation Planning/,/^### Ship Signal/p' "$skill")
+  ship=$(sed -n '/^### Ship Signal/,/^## /p' "$skill")
+  grep -q "design-level" <<< "$promotion"
+  grep -q "implementation-level" <<< "$planning"
+  grep -q "handoff" <<< "$planning"
+  grep -q "release-level" <<< "$ship"
+  grep -q "design-level" "$SCRIPT_DIR/templates/AGENTS.md.tmpl"
+  grep -q "release-level" "$SCRIPT_DIR/templates/AGENTS.md.tmpl"
+  grep -q "design-level" "$SCRIPT_DIR/references/changes-and-deltas.md"
+  grep -q "release-level" "$SCRIPT_DIR/references/changes-and-deltas.md"
+}
+
+@test "docs/development.md lists this suite" {
+  grep -qF "nix develop -c bats plugins/product-development/skills/product-development/tests/open-questions.bats" "$REPO_ROOT/docs/development.md"
 }
 
 # --- Index generator ---

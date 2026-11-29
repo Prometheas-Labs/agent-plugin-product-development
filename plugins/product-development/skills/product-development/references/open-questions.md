@@ -1,0 +1,131 @@
+# Open Questions
+
+Load this reference when you record, defer, answer or check an open question in any product document, or regenerate the open-questions index. Terms follow the skill's glossary, [CONTEXT.md](../CONTEXT.md).
+
+An open question is an unchecked assumption or an undecided choice. It is recorded in the one document it concerns, together with what it blocks and how it will be answered. A question that should stop ratification must look different from one that can wait until after launch, so every question carries a blocking level.
+
+## What each question records
+
+### Blocking level
+
+What the question holds back, and when that is checked:
+
+| Blocking level | Blocks | Checked |
+|----------------|--------|---------|
+| `design` | Ratification of the change | When the promotion PR is prepared, and again just before it merges |
+| `implementation` | Sending the handoff | Before the handoff is sent |
+| `release` | The ship decision, or a step in the delivery plan | Before the ship signal fires, by whoever fires it. When merging the implementation PR is the ship signal, the implementation workflow checks before that merge. |
+| `none yet` | Nothing yet | Must be classified before the change's next check |
+
+A check passes when no open question that names its target sits at the checked level or an earlier one, and none is `none yet`. A design-level question that is still open at the handoff fails that check too: the change was ratified with it settled or deferred, so an open one means it was added later and needs a decision before work goes on. An approved deferral satisfies the check.
+
+The checks themselves, and how the maintainer works through the questions they find, belong to the ratification and handoff workflows. This reference defines what they check.
+
+### Resolution method
+
+How the question gets answered:
+
+- `research`: reading, interviews or analysis.
+- `spike`: a disposable prototype (`references/idea-discovery-and-spikes.md`).
+- `maintainer decision`: the maintainer chooses.
+- `measurement after shipping`: data gathered once the change is live.
+
+A question answered by measurement after shipping can't block that same ship decision. It is classified as `none yet`, or as `release` for a later step in the delivery plan.
+
+### What it applies to
+
+Each question names what it blocks, in its Blocks cell:
+
+- `this change`, for a question in a change's own documents (its shaping document, PRD or TRD). It means the change the document belongs to, `{feature}/{change}`, so the meaning survives the move from `shaping/` to `features/` at promotion.
+- `this document`, for a document's own questions, such as a question in the vision.
+- A change by name, `{feature}/{change}`, or a step in the delivery plan by path and anchor, such as `roadmap.md#invitation-extension`. Separate several targets with commas.
+
+A product-wide release question blocks only the targets it names. A question about regional sender rules for expiry notices that names `shared-calendars/invite-expiry` holds that change's ship decision and no other.
+
+## Identity
+
+Each question has an ID that is unique within its document, for example `OQ-3`, and its table row starts with an HTML anchor, `<a name="oq-3"></a>`, because a table row creates no link target on its own. Elsewhere it is referred to as `<document path>#oq-3`, as a link. A new question takes the next free number in its document; numbers are not reused, so an old link never points at a different question.
+
+When a document moves, links to its questions are updated like any other link in the bundle. The index generator refuses to run while any link to a question anchor does not resolve, which catches the ones that weren't.
+
+## The table
+
+Every document with open questions holds them in one table under an `## Open Questions` heading, with exactly these columns:
+
+```markdown
+## Open Questions
+
+| ID | Question | Blocking level | Blocks | Resolution | Deferred to | Approval |
+|----|----------|----------------|--------|------------|-------------|----------|
+| <a name="oq-1"></a>OQ-1 | Is 14 days the right expiry period for every calendar? | design | this change | maintainer decision | — | — |
+```
+
+- **Blocking level** and **Resolution** take the values above.
+- **Deferred to** and **Approval** stay `—` until the question is deferred.
+- A document with no open questions keeps the heading and the header row, or drops the section.
+
+The PRD and TRD templates in `references/requirements.md` use this table.
+
+## Deferral
+
+Deferring a question means recording it, getting maintainer approval, and naming the target: a shaping item, a later change, or a step in the delivery plan. The question's row records the target in **Deferred to**, as a link to the target's row, and the approval date and where the approval was given in **Approval**, such as `2026-11-18, promotion PR review comment` or `2026-11-18, issue comment`. An approved deferral satisfies the current check.
+
+The target gets its own row that links back to the original: its Question cell ends with `Deferred from [<label>](<path to the original>#oq-N).`. A target that doesn't exist yet is created then, such as a new shaping document or the delivery plan step.
+
+## Homes
+
+- A question about one document stays in that document's open-questions table.
+- Product-wide questions go in `docs/product/open-questions.md`, an OKF concept of type `open-questions`. `scripts/init.sh` scaffolds it. A product-wide question names its targets; `this change` has no meaning there.
+- That file also carries a generated index of every open or deferred question in `docs/product/`, with its ID, blocking level, targets and link.
+- When a question is answered, it leaves its table and drops out of the index at the next regeneration. The answer goes into the spec (the change's PRD, TRD or deltas), an ADR, or the feature log as a Decision entry, so it has exactly one home. When a deferred question is answered at its target, the target's row goes; the original row goes too, in the same PR, unless its document is in the change archive, which keeps it as history.
+
+Questions in the change archive, `features/{feature}/changes/archive/`, are history. The index leaves them out and the checks ignore them.
+
+## The index generator
+
+`scripts/open-questions.py` reads every product document in `docs/product/` except the reserved files (`index.md`, `log.md`, `README.md`, `AGENTS.md`) and the change archive.
+
+```bash
+# Rewrite the index in docs/product/open-questions.md.
+scripts/open-questions.py index docs/product
+
+# Exit 1 if the index is stale or a table or question link is invalid. Writes nothing; for CI.
+scripts/open-questions.py check docs/product
+
+# List the open questions that hold a target at a check point. Exit 1 if any do.
+scripts/open-questions.py blocking docs/product shared-calendars/invite-expiry --level design
+```
+
+Every command first validates the tables and refuses to continue on any of these: a table with other columns, an ID without its matching anchor, a duplicate ID in one document, an unknown blocking level or resolution method, a deferral without an approval that gives a date and where it was given, `this change` outside a change directory, a question answered by measurement after shipping that blocks ratification, the handoff or its own change's ship decision, and a link to a question anchor that does not resolve.
+
+The index sits between two marker comments in `docs/product/open-questions.md`. Regeneration replaces everything between them, so running it twice changes nothing. A register without the markers gains an `## Index` section at its end. Regenerate the index in the same PR that adds, defers, answers or moves a question.
+
+## Worked example
+
+One question on the change `invite-expiry` to the `shared-calendars` feature, from creation through deferral to its answer.
+
+**1. Created.** While the PRD is drafted in `shaping/shared-calendars--invite-expiry/`, the maintainer asks whether an organizer can extend an invitation once it expires. Nobody knows yet, and the answer changes the requirements, so it blocks ratification. The PRD gets a row:
+
+```markdown
+| <a name="oq-2"></a>OQ-2 | Can an organizer extend an invitation that has expired? | design | this change | maintainer decision | — | — |
+```
+
+`scripts/open-questions.py index docs/product` adds it to the index as `shaping/shared-calendars--invite-expiry/PRD.md#oq-2`, blocking `shared-calendars/invite-expiry`.
+
+**2. Deferred.** When the promotion PR is prepared, the design-level check lists OQ-2. The maintainer rules that extension is a change of its own and approves the deferral in a review comment on 2026-11-18. The PR creates the shaping document `shaping/shared-calendars--extend-invitations/shaping.md` with the target row:
+
+```markdown
+| <a name="oq-1"></a>OQ-1 | Can an organizer extend an invitation that has expired? Deferred from [invite-expiry OQ-2](../shared-calendars--invite-expiry/PRD.md#oq-2). | design | this change | maintainer decision | — | — |
+```
+
+and records the deferral on the original:
+
+```markdown
+| <a name="oq-2"></a>OQ-2 | Can an organizer extend an invitation that has expired? | design | this change | maintainer decision | [extend-invitations OQ-1](../shared-calendars--extend-invitations/shaping.md#oq-1) | 2026-11-18, promotion PR review comment |
+```
+
+The check passes again just before the merge. The promotion PR moves the PRD to `features/shared-calendars/changes/invite-expiry/PRD.md`, so it updates both links: the back-link in the shaping document becomes `../../features/shared-calendars/changes/invite-expiry/PRD.md#oq-2`, and the PRD's link becomes `../../../../shaping/shared-calendars--extend-invitations/shaping.md#oq-1`. Had it missed one, the regeneration in the same PR would have refused to run and named the broken link. The index now lists both rows: the original as deferred, the target as open.
+
+**3. Answered.** Months later the maintainer shapes `extend-invitations` and decides: an organizer can extend an expired invitation once, by 7 days. The answer becomes a requirement in that change's PRD and delta, and the row leaves the shaping document's table. `invite-expiry` was canonized in the meantime, so its PRD sits in the change archive and keeps its deferred row as history. The next regeneration drops the question from the index.
+
+The skill's test fixture, `tests/fixtures/open-questions/`, holds these documents, and `tests/open-questions.bats` runs the generator against them.

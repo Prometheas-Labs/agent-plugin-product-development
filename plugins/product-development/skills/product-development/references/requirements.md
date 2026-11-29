@@ -49,7 +49,17 @@ The Product Requirements Document describes **what** and **why**.
 8. **Success Metrics** — measurable criteria with pass/fail or target values
 9. **Constitution Alignment** — table checking every current constitutional principle or standard with PASS/RISK/FAIL/N/A
 10. **Vision Alignment** — explicit check that target users, value proposition, platform principles, and relevant surface vision match approved `docs/product/vision.md`
-11. **Open Questions** — unresolved decisions to address during implementation
+11. **Open Questions** — the change's unchecked assumptions and undecided choices, in the open-questions table below
+
+### Open questions table
+
+The PRD and the TRD each end with an `## Open Questions` section holding this table. Each row starts with the question's anchor, names what the question blocks and how it will be answered, and records a deferral with its approval. Consult `references/open-questions.md` for the blocking levels, resolution methods, deferral rule and homes.
+
+| ID | Question | Blocking level | Blocks | Resolution | Deferred to | Approval |
+|----|----------|----------------|--------|------------|-------------|----------|
+| <a name="oq-1"></a>OQ-1 | [The undecided choice or unchecked assumption] | design / implementation / release / none yet | this change | research / spike / maintainer decision / measurement after shipping | — | — |
+
+A question about the whole product goes in `docs/product/open-questions.md` instead. An answered question leaves the table; its answer goes into the requirements, an ADR or the feature log.
 
 ### Constitution alignment check
 
@@ -89,6 +99,7 @@ The Technical Requirements Document describes **how**, architecturally.
 9. **Vendor Configuration** — SDK configuration, API keys, options (if applicable)
 10. **Testing Strategy** — unit tests (with specific test cases) and manual verification steps
 11. **Risks and Mitigations** — table with likelihood, impact, and mitigation per risk
+12. **Open Questions** — the technical questions this change leaves open, in the open-questions table (see the PRD's [open questions table](#open-questions-table) and `references/open-questions.md`)
 
 Dependencies and Files are change-scoped plans. They say what this change will add, remove, create and modify, and they stay in the change's TRD as that change's plan. Once the change ships, the manifest and the code are the source of truth, and the archived TRD reads as the record of what the change planned. The feature spec holds no file lists and no add-and-remove dependency tables. A current dependency or footprint map, where a project wants one, belongs in engineering documentation outside `docs/product/`.
 
@@ -108,6 +119,7 @@ A PRD is ready for User Stories when:
 - User stories have clear acceptance criteria
 - Functional requirements are prioritized
 - Privacy model is explicit about what is and isn't collected
+- Every open question has a blocking level, a target and a resolution method; `none yet` is fine until promotion
 - Provenance names the affected consumers, compatibility constraints, decisions with who made them and when, evidence with the claim each source supports, rejected alternatives, and non-goals and boundaries for the delivery team
 
 Deltas are ready when:
