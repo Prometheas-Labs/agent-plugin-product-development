@@ -21,7 +21,7 @@ Product governance and cross-surface specifications. Artifacts here describe wha
 
 Surface-specific specifications. Artifacts here describe behaviors and interactions that are bound to a specific surface's interaction model.
 
-- `features/{feature}/scenarios/` — surface-specific `.feature` files (e.g., {{SURFACE_SCENARIO_EXAMPLE}})
+- `features/{feature}/scenarios/` — surface-specific `.feature` files (e.g., {{SURFACE_SCENARIO_EXAMPLE}}), written before the change's promotion PR, which lists them so the maintainer ratifies them with the rest of the change
 
 Step definitions (automation code that implements both platform and surface scenarios) live in each app's test directory, not in `docs/`.
 
@@ -65,9 +65,9 @@ User Stories (decompose PRD requirements into user-facing narratives)
   ↓
 Platform Scenarios (verify stories' acceptance criteria as behavioral contracts)
   ↓
-Promotion PR (merge ratifies the change and moves it into features/)
+Surface Scenarios (extend with interaction-specific behaviors, written before promotion)
   ↓
-Surface Scenarios (extend with interaction-specific behaviors)
+Promotion PR (merge ratifies the change, moves it into features/ and lists its app-local scenarios)
   ↓
 Step Definitions (automate scenarios as executable tests)
 ```

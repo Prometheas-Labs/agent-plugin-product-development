@@ -629,6 +629,16 @@ EOF
   refute_grep -q "Surface-specific scenarios and step definitions are created during implementation" "$TEST_PROJECT/docs/product/AGENTS.md"
   grep -q "lists each app-local scenario file" "$SCRIPT_DIR/SKILL.md"
   grep -q "before promotion" "$SCRIPT_DIR/references/bdd-scenarios.md"
+
+  # In the generated README's artifact flow, platform and surface scenarios
+  # come together, before the promotion PR.
+  local readme="$TEST_PROJECT/docs/product/README.md" platform surface promotion
+  platform=$(grep -n "^Platform Scenarios" "$readme" | cut -d: -f1)
+  surface=$(grep -n "^Surface Scenarios" "$readme" | cut -d: -f1)
+  promotion=$(grep -n "^Promotion PR" "$readme" | cut -d: -f1)
+  [ -n "$platform" ] && [ -n "$surface" ] && [ -n "$promotion" ]
+  [ "$surface" -eq $((platform + 2)) ]
+  [ "$surface" -lt "$promotion" ]
 }
 
 @test "every spike ledger decision lands in one of four destinations before the ledger is deleted" {
