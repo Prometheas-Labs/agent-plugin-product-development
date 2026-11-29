@@ -129,7 +129,141 @@ def check_suites(workflow, args):
     return problems
 
 
+# A minimal evaluator for GitHub Actions expressions: string literals,
+# true/false/null, dotted context names, !, ==, !=, && and ||, and
+# parentheses. Enough to evaluate the concurrency settings.
+EXPRESSION_TOKEN = re.compile(r"\s*(?:(==|!=|&&|\|\||!|\(|\))|'((?:[^']|'')*)'|([A-Za-z_][\w.-]*))")
+
+
+def evaluate(expression, context):
+    tokens, position = [], 0
+    expression = expression.strip()
+    while position < len(expression):
+        match = EXPRESSION_TOKEN.match(expression, position)
+        if not match or match.end() == position:
+            raise CheckFailed("cannot parse expression: %r" % expression)
+        operator, string, name = match.groups()
+        if operator:
+            tokens.append(("op", operator))
+        elif string is not None:
+            tokens.append(("value", string.replace("''", "'")))
+        else:
+            literals = {"true": True, "false": False, "null": None}
+            if name in literals:
+                tokens.append(("value", literals[name]))
+            else:
+                value = context
+                for part in name.split("."):
+                    value = value.get(part) if isinstance(value, dict) else None
+                tokens.append(("value", value))
+        position = match.end()
+
+    def peek():
+        return tokens[0] if tokens else (None, None)
+
+    def take(operator):
+        if peek() == ("op", operator):
+            tokens.pop(0)
+            return True
+        return False
+
+    def parse_or():
+        left = parse_and()
+        while take("||"):
+            right = parse_and()
+            left = left if left else right
+        return left
+
+    def parse_and():
+        left = parse_equality()
+        while take("&&"):
+            right = parse_equality()
+            left = right if left else left
+        return left
+
+    def parse_equality():
+        left = parse_unary()
+        if take("=="):
+            return left == parse_unary()
+        if take("!="):
+            return left != parse_unary()
+        return left
+
+    def parse_unary():
+        if take("!"):
+            return not parse_unary()
+        if take("("):
+            value = parse_or()
+            if not take(")"):
+                raise CheckFailed("unbalanced parentheses: %r" % expression)
+            return value
+        kind, value = tokens.pop(0) if tokens else (None, None)
+        if kind != "value":
+            raise CheckFailed("unexpected token in expression: %r" % expression)
+        return value
+
+    value = parse_or()
+    if tokens:
+        raise CheckFailed("trailing tokens in expression: %r" % expression)
+    return value
+
+
+def render(value, context):
+    """Evaluates a workflow value that may hold ${{ }} expressions."""
+    if not isinstance(value, str):
+        return value
+    whole = re.fullmatch(r"\$\{\{(.*)\}\}", value.strip(), re.S)
+    if whole and "}}" not in whole.group(1):
+        return evaluate(whole.group(1), context)
+
+    def text(match):
+        result = evaluate(match.group(1), context)
+        if result is None:
+            return ""
+        if isinstance(result, bool):
+            return "true" if result else "false"
+        return str(result)
+
+    return re.sub(r"\$\{\{(.*?)\}\}", text, value)
+
+
+def check_concurrency(workflow, args):
+    """Simulates runs to check which ones share a group and cancel.
+
+    Each push to main must get its own group: in a shared group, a third
+    push cancels a queued second one. Commits on one pull request share a
+    group with cancel-in-progress, so a new commit replaces the old run.
+    """
+    concurrency = workflow.get("concurrency")
+    if not isinstance(concurrency, dict) or "group" not in concurrency:
+        raise CheckFailed("workflow must set concurrency.group")
+
+    def run(event, ref, run_id):
+        context = {"github": {"workflow": workflow.get("name", ""), "event_name": event, "ref": ref, "run_id": run_id}}
+        group = render(concurrency["group"], context)
+        cancel = render(concurrency.get("cancel-in-progress", False), context)
+        return str(group), cancel in (True, "true")
+
+    push_a, push_b = run("push", "refs/heads/main", "101"), run("push", "refs/heads/main", "102")
+    pr_a, pr_b = run("pull_request", "refs/pull/7/merge", "103"), run("pull_request", "refs/pull/7/merge", "104")
+    other_pr = run("pull_request", "refs/pull/8/merge", "105")
+
+    problems = []
+    if push_a[0] == push_b[0]:
+        problems.append("two pushes to main share concurrency group %r; a queued push run can be canceled" % push_a[0])
+    if pr_a[0] != pr_b[0]:
+        problems.append("commits on one pull request get different groups (%r, %r); superseded runs are not canceled" % (pr_a[0], pr_b[0]))
+    if not pr_a[1]:
+        problems.append("pull request runs must set cancel-in-progress")
+    if pr_a[0] == other_pr[0]:
+        problems.append("different pull requests share concurrency group %r" % pr_a[0])
+    if pr_a[0] in (push_a[0], push_b[0]):
+        problems.append("a pull request run shares a group with a push run: %r" % pr_a[0])
+    return problems
+
+
 CHECKS = {
+    "concurrency": check_concurrency,
     "suites": check_suites,
 }
 

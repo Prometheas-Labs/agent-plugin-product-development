@@ -13,8 +13,11 @@ on:
 permissions:
   contents: read
 
+# Runs for one pull request share a group, so a new commit cancels the
+# superseded run. Each push to main gets its own group, keyed by run ID: in a
+# shared group, a later push would cancel a push run still waiting in the queue.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

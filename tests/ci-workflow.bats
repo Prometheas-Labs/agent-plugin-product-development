@@ -86,6 +86,34 @@ if push.get("branches") != ["main"]:
   [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
 }
 
+@test "push runs never cancel each other; pull request runs cancel superseded ones" {
+  assert_check_passes concurrency
+}
+
+@test "concurrency check rejects one group shared by all pushes to main" {
+  local workflow
+  workflow="$(broken_copy "$WORKFLOW" tests.yml \
+    "github.event_name == 'pull_request' && github.ref || github.run_id" \
+    "github.ref")"
+  assert_check_rejects "two pushes to main share concurrency group" concurrency "$workflow"
+}
+
+@test "concurrency check rejects pull request runs that do not cancel" {
+  local workflow
+  workflow="$(broken_copy "$WORKFLOW" tests.yml \
+    "cancel-in-progress: \${{ github.event_name == 'pull_request' }}" \
+    "cancel-in-progress: false")"
+  assert_check_rejects "pull request runs must set cancel-in-progress" concurrency "$workflow"
+}
+
+@test "concurrency check rejects a group per pull request commit" {
+  local workflow
+  workflow="$(broken_copy "$WORKFLOW" tests.yml \
+    "github.event_name == 'pull_request' && github.ref || github.run_id" \
+    "github.run_id")"
+  assert_check_rejects "commits on one pull request get different groups" concurrency "$workflow"
+}
+
 @test "workflow runs exactly the suites listed in docs/development.md" {
   assert_check_passes suites
 }

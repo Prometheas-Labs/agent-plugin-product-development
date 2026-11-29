@@ -143,7 +143,9 @@ git diff --check
 whatever its base branch, and on each push to `main`. It installs Nix and runs
 each suite in its own job with the same `nix develop -c bats <suite>` command,
 so CI uses the flake's pinned tool versions and a failing job names its suite.
-`git diff --check` runs locally only.
+`git diff --check` runs locally only. A new commit on a pull request cancels
+that pull request's running checks; runs for pushes to `main` never cancel or
+replace each other.
 
 When you add a suite, add it to both the list above and the `suite` matrix in
 the workflow. `tests/ci-workflow.bats` fails when the two differ, and when the
