@@ -567,6 +567,43 @@ FIRST="$SCRIPT_DIR/tests/fixtures/first-version"
   rm -rf "$WORK"
 }
 
+# Copies the first version's start state and writes reconciled deltas that
+# defer the reminders facet but keep the overview's DOCUMENT text as ratified.
+stage_partial_first_version() {
+  WORK="$(mktemp -d)"
+  cp -R "$FIRST/start/shared-calendars" "$WORK/"
+  FEATURE="$WORK/shared-calendars"
+  mkdir -p "$WORK/unreconciled"
+  cp "$FEATURE/changes/event-invitations/deltas/invitations.delta.md" \
+    "$FEATURE/changes/event-invitations/deltas/shared-calendars-spec.delta.md" "$WORK/unreconciled/"
+}
+
+@test "first-version fixture: a deferred facet's DOCUMENT text is not published" {
+  stage_partial_first_version
+  local before
+  before="$(snapshot "$WORK")"
+  # The overview's DOCUMENT text still describes the deferred reminders.
+  run python3 "$DELTAS" canonize "$FEATURE" event-invitations --date 2026-09-14 --deltas "$WORK/unreconciled"
+  [ "$status" -eq 1 ]
+  grep -qx "shared-calendars-spec.md: DOCUMENT links reminders.md, which canonization does not write; reconcile the DOCUMENT text with what shipped" <<< "$output"
+  [ "$(snapshot "$WORK")" = "$before" ]
+  rm -rf "$WORK"
+}
+
+@test "first-version fixture: a partly shipped first version publishes only what shipped" {
+  stage_partial_first_version
+  run python3 "$DELTAS" canonize "$FEATURE" event-invitations --date 2026-09-14 --deltas "$FIRST/reconciled-partial/deltas"
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+  grep -qx "deferred: scenarios/event-reminders.feature stays in changes/archive/2026-09-14-event-invitations" <<< "$output"
+  [ ! -e "$FEATURE/reminders.md" ]
+  [ ! -e "$FEATURE/scenarios/event-reminders.feature" ]
+  refute_grep -rqi "remind" "$FEATURE/shared-calendars-spec.md" "$FEATURE/invitations.md" "$FEATURE/scenarios" "$FEATURE/stories"
+  [ -f "$FEATURE/changes/archive/2026-09-14-event-invitations/scenarios/event-reminders.feature" ]
+  [ -f "$FEATURE/changes/archive/2026-09-14-event-invitations/deltas/reminders.delta.md" ]
+  grep -q "^| \[Invitations\](invitations.md) |" "$FEATURE/shared-calendars-spec.md"
+  rm -rf "$WORK"
+}
+
 @test "helper: units for a missing document without a DOCUMENT entry are refused" {
   WORK="$(mktemp -d)"
   cp -R "$FIRST/start/shared-calendars" "$WORK/"
@@ -591,6 +628,15 @@ FIRST="$SCRIPT_DIR/tests/fixtures/first-version"
   grep -q '^## DOCUMENT$' "$SCRIPT_DIR/templates/documents/delta.md.tmpl"
   grep -qE '^\| `DOCUMENT` \|' "$SCRIPT_DIR/references/changes-and-deltas.md"
   grep -q "metadata-only" "$tmpl"
+}
+
+@test "canonization reconciles DOCUMENT text with what shipped" {
+  local text
+  text=$(joined "$SCRIPT_DIR/references/changes-and-deltas.md")
+  grep -q "their text is reconciled like a changed unit, with the maintainer's approval" <<< "$text"
+  grep -q "links to deferred facet specs, stories or scenarios are removed" <<< "$text"
+  grep -q 'accounts for each requirement, scenario and `DOCUMENT` entry' <<< "$text"
+  grep -q "the \`DOCUMENT\` text is reconciled too" <<< "$(joined "$SCRIPT_DIR/references/feature-bundles.md")"
 }
 
 # --- Delta helper edge cases ---

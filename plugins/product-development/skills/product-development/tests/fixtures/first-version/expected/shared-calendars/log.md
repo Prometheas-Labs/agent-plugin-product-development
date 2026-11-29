@@ -17,4 +17,4 @@ Dated history of the shared-calendars feature and the reasons behind each change
 ## 2026-09-14 Canonized: event-invitations
 
 - Change: [event-invitations](changes/archive/2026-09-14-event-invitations/)
-- Outcome: Wrote the overview and the invitations facet spec. Added FR-01, FR-02, `stories/US-001-respond-to-invitation.md` and `scenarios/invitation-responses.feature`. Nothing deferred.
+- Outcome: Wrote the overview and the invitations and reminders facet specs. Added FR-01, FR-02, FR-03, `stories/US-001-respond-to-invitation.md`, `scenarios/invitation-responses.feature` and `scenarios/event-reminders.feature`. Nothing deferred.

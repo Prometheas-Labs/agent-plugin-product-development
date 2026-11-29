@@ -24,3 +24,4 @@ An organizer invites people to an event and sees each response.
 |----|-------------|----------|
 | FR-01 | An invitee will be able to accept or decline an invitation. | Must |
 | FR-02 | Invitations will be delivered by email and in the app. | Must |
+| FR-03 | Invitees who accepted will be reminded an hour before the event. | Should |

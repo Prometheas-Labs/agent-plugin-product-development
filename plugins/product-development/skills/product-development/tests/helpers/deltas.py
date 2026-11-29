@@ -493,6 +493,49 @@ def held_files(change_dir):
     return held
 
 
+def dangling_links(feature, deltas, writes, reconciled):
+    """Links in DOCUMENT text to a spec document, story or scenario that
+    canonization leaves missing, such as a deferred facet or scenario file.
+    DOCUMENT text is reconciled with what shipped like any changed unit."""
+    out = []
+    written = {}
+    for delta, q in deltas:
+        written.setdefault(q, set()).add(target_name(delta))
+    for (q, rel), _ in writes:
+        written.setdefault(q, set()).add(rel)
+    removed = {(q, rel) for (q, rel), (section, _) in reconciled.items() if section == "REMOVED"}
+
+    def present(q, rel):
+        if rel in written.get(q, set()):
+            return True
+        return (feature_of(feature, q) / rel).is_file() and (q, rel) not in removed
+
+    for delta, q in deltas:
+        for e in parse_delta(delta):
+            if e["kind"] != "doc":
+                continue
+            text = e["fields"].get("Text", e["fields"].get("New text"))
+            for link in re.findall(r"\]\(([^)\s#]+)", text):
+                if re.match(r"^[a-z]+:|^/|\.\./", link):
+                    continue
+                top = link.split("/", 1)[0]
+                if link.endswith("/") and top in ("stories", "scenarios"):
+                    d = feature_of(feature, q) / top
+                    ok = any(r.startswith(link) for r in written.get(q, set())) or any(
+                        present(q, f"{top}/{f.name}") for f in (d.glob("*") if d.is_dir() else [])
+                    )
+                elif top in ("stories", "scenarios") or ("/" not in link and link.endswith(".md")):
+                    ok = link in ("log.md", "index.md") or present(q, link)
+                else:
+                    ok = True
+                if not ok:
+                    out.append(
+                        f"{prefix(q)}{target_name(delta)}: DOCUMENT links {link}, which canonization does not write; "
+                        "reconcile the DOCUMENT text with what shipped"
+                    )
+    return out
+
+
 def emptied_bundles(feature, deltas):
     """The other features whose bundles canonization would leave with no
     spec units and no stories or scenarios."""
@@ -553,6 +596,10 @@ def canonize(feature_dir, change, date, deltas_dir=None):
     # A lineage change that empties another feature's bundle deletes it, so
     # it waits until that bundle holds no other change.
     deltas = delta_files(change_dir, deltas_dir)
+    dangling = dangling_links(feature, deltas, writes, reconciled)
+    if dangling:
+        print("\n".join(dangling))
+        return 1
     emptied = emptied_bundles(feature, deltas)
     for q in emptied:
         others = sorted(d.name for d in (feature_of(feature, q) / "changes").glob("*") if d.is_dir() and d.name != "archive")
