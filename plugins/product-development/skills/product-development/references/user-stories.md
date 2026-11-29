@@ -2,8 +2,9 @@
 
 ## Inputs
 
-- Approved PRD at `docs/product/shaping/{feature}/PRD.md`
+- Approved PRD at `docs/product/shaping/{feature}/PRD.md` while the change is drafted
 - TRD at `docs/product/shaping/{feature}/TRD.md` (for technical feasibility context)
+- For a feature that already has ratified documents, also read the baseline in `docs/product/features/{feature}/`: its PRD, TRD and existing stories
 - Approved, versioned product constitution at `docs/product/constitution.md`
 - Approved, versioned product vision at `docs/product/vision.md`
 

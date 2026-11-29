@@ -4,8 +4,9 @@ Scenarios are **living + self-verifying** artifacts (see `docs/METHODOLOGY.md`).
 
 ## Inputs
 
-- User stories at `docs/product/shaping/{feature}/stories/`
+- User stories at `docs/product/shaping/{feature}/stories/` while the change is drafted
 - TRD at `docs/product/shaping/{feature}/TRD.md` (for technical context on what is feasible)
+- For a feature that already has ratified documents, also read the baseline in `docs/product/features/{feature}/`: its stories, TRD and existing scenarios
 - Approved, versioned product constitution at `docs/product/constitution.md`
 - Approved, versioned product vision at `docs/product/vision.md`
 
