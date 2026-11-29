@@ -94,6 +94,7 @@ The init script scaffolds `docs/product/` from templates:
 | `docs/product/ideas/AGENTS.md` | `ideas/` stage guidance: no requirements authority, read only when named or through idea discovery |
 | `docs/product/shaping/AGENTS.md` | `shaping/` stage guidance: tentative context for the change being shaped, promotion rule |
 | `docs/product/features/AGENTS.md` | `features/` stage guidance: requirements, admitted only by a merged promotion PR |
+| `docs/product/open-questions.md` | Product-wide open questions and the generated open-questions index (`scripts/open-questions.py`) |
 
 Files that already exist are never overwritten. Each file renders to a temp
 file beside it and is published with a hard link, so a concurrent run or a file
@@ -137,6 +138,7 @@ nix develop -c bats tests/marketplace-package.bats
 nix develop -c bats plugins/product-development/tests/plugin-package.bats
 nix develop -c bats plugins/product-development/skills/product-development/tests/init.bats
 nix develop -c bats plugins/product-development/skills/product-development/tests/feature-evolution.bats
+nix develop -c bats plugins/product-development/skills/product-development/tests/open-questions.bats
 nix develop -c bats plugins/delivery-engineering/tests/plugin-package.bats
 nix develop -c bats plugins/okf-bundle/tests/plugin-package.bats
 nix develop -c bats plugins/branch-guard/tests

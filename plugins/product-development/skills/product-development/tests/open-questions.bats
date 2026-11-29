@@ -1,0 +1,272 @@
+#!/usr/bin/env bats
+
+# Tests for scripts/open-questions.py, which generates the index in
+# docs/product/open-questions.md and runs the open-questions check points.
+
+SCRIPT_DIR="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
+OQ="$SCRIPT_DIR/scripts/open-questions.py"
+REF="$SCRIPT_DIR/references/open-questions.md"
+FIXTURE="$SCRIPT_DIR/tests/fixtures/open-questions/bundle"
+HEADER='| ID | Question | Blocking level | Blocks | Resolution | Deferred to | Approval |'
+
+setup() {
+  WORK="$(mktemp -d)"
+  cp -R "$FIXTURE" "$WORK/product"
+  B="$WORK/product"
+  INVITE="shaping/shared-calendars--invite-expiry/PRD.md"
+  EXTEND="shaping/shared-calendars--extend-invitations/shaping.md"
+}
+
+teardown() {
+  rm -rf "$WORK"
+}
+
+# Fails unless grep runs and finds no match. A bare `! grep` mid-test never
+# fails a bats test, and a missing file must not pass as "no match".
+refute_grep() {
+  local rc=0
+  grep "$@" >/dev/null || rc=$?
+  [ "$rc" -eq 1 ] || { echo "refute_grep $* exited $rc" >&2; return 1; }
+}
+
+# Prints a file with wrapped lines joined, so a sentence matches wherever
+# it breaks.
+joined() {
+  tr -s '\n ' '  ' < "$1"
+}
+
+# Prints the generated index block of the register.
+index_block() {
+  sed -n '/open-questions index: begin/,/open-questions index: end/p' "$B/open-questions.md"
+}
+
+# Prints the index row for one question link, such as "$INVITE#oq-1".
+index_row() {
+  index_block | grep -F "[$1]($1)"
+}
+
+# --- Index generator ---
+
+@test "lists an open question with its ID, blocking level and link" {
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ]
+  local row
+  row=$(index_row "$INVITE#oq-1")
+  grep -qF "| design |" <<< "$row"
+  grep -qF "| shared-calendars/invite-expiry |" <<< "$row"
+  grep -qF "Is 14 days the right expiry period for every calendar?" <<< "$row"
+  grep -qF "| — |" <<< "$row"
+}
+
+@test "lists a deferred question with its target, and the target's own row" {
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ]
+  local row
+  row=$(index_row "$INVITE#oq-2")
+  grep -qF "[$EXTEND#oq-1]($EXTEND#oq-1)" <<< "$row"
+  index_row "$EXTEND#oq-1" | grep -qF "| design | shared-calendars/extend-invitations |"
+}
+
+@test "an answered question drops out at the next regeneration" {
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ]
+  index_row "$INVITE#oq-1"
+
+  # The maintainer answers OQ-1; the answer goes into the PRD's requirements.
+  sed -i.bak '/name="oq-1"/d' "$B/$INVITE" && rm "$B/$INVITE.bak"
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ]
+  refute_grep -qF "$INVITE#oq-1" "$B/open-questions.md"
+  index_row "$INVITE#oq-2"
+}
+
+@test "a second regeneration adds no duplicates" {
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ]
+  cp "$B/open-questions.md" "$WORK/first.md"
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ]
+  cmp "$WORK/first.md" "$B/open-questions.md"
+  [ "$(grep -cF "[$INVITE#oq-1]" "$B/open-questions.md")" -eq 1 ]
+  [ "$(grep -c "open-questions index: begin" "$B/open-questions.md")" -eq 1 ]
+  run "$OQ" check "$B"
+  [ "$status" -eq 0 ]
+}
+
+@test "a link still resolves after its document moves" {
+  # Promotion moves invite-expiry from shaping/ into its feature bundle.
+  local moved="features/shared-calendars/changes/invite-expiry/PRD.md"
+  mkdir -p "$B/features/shared-calendars/changes"
+  mv "$B/shaping/shared-calendars--invite-expiry" "$B/features/shared-calendars/changes/invite-expiry"
+
+  # Links not yet updated are caught, and nothing is written.
+  cp "$B/open-questions.md" "$WORK/before.md"
+  run "$OQ" index "$B"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"$EXTEND"*"PRD.md#oq-2"*"does not resolve"* ]]
+  [[ "$output" == *"$moved"*"shaping.md#oq-1"*"does not resolve"* ]]
+  cmp "$WORK/before.md" "$B/open-questions.md"
+
+  # The promotion PR updates them like any other link in the bundle.
+  sed -i.bak 's#(\.\./shared-calendars--invite-expiry/PRD\.md#(../../features/shared-calendars/changes/invite-expiry/PRD.md#' "$B/$EXTEND"
+  sed -i.bak 's#(\.\./shared-calendars--extend-invitations/shaping\.md#(../../../../shaping/shared-calendars--extend-invitations/shaping.md#' "$B/$moved"
+  rm "$B/$EXTEND.bak" "$B/$moved.bak"
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ]
+  index_row "$moved#oq-1" | grep -qF "| shared-calendars/invite-expiry |"
+  refute_grep -qF "$INVITE" "$B/open-questions.md"
+  grep -qF '<a name="oq-1"></a>OQ-1' "$B/$moved"
+  run "$OQ" check "$B"
+  [ "$status" -eq 0 ]
+}
+
+@test "a product-wide release question blocks only its named target" {
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ]
+  index_row "open-questions.md#oq-1" | grep -qF "| release | shared-calendars/invite-expiry |"
+
+  run "$OQ" blocking "$B" shared-calendars/invite-expiry --level release
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"open-questions.md#oq-1"* ]]
+  [[ "$output" != *"open-questions.md#oq-2"* ]]
+
+  run "$OQ" blocking "$B" shared-calendars/decline-with-note --level release
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"open-questions.md#oq-1"* ]]
+}
+
+@test "a check holds on open questions at its level or earlier, never on approved deferrals" {
+  run "$OQ" blocking "$B" shared-calendars/invite-expiry --level design
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"$INVITE#oq-1"* ]]
+  [[ "$output" != *"$INVITE#oq-2"* ]]
+  [[ "$output" != *"open-questions.md#oq-1"* ]]
+
+  sed -i.bak '/name="oq-1"/d' "$B/$INVITE" && rm "$B/$INVITE.bak"
+  run "$OQ" blocking "$B" shared-calendars/invite-expiry --level design
+  [ "$status" -eq 0 ]
+
+  # The release check still holds on the product-wide question.
+  run "$OQ" blocking "$B" shared-calendars/invite-expiry --level release
+  [ "$status" -eq 1 ]
+}
+
+@test "an unclassified question holds every check on its target" {
+  printf '%s\n' '| <a name="oq-3"></a>OQ-3 | Do declined invitations count toward the invite limit? | none yet | this change | research | — | — |' \
+    >> "$B/shaping/shared-calendars--decline-with-note/PRD.md"
+  run "$OQ" blocking "$B" shared-calendars/decline-with-note --level design
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"decline-with-note/PRD.md#oq-3"* ]]
+}
+
+@test "archived changes are left out of the index" {
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ]
+  refute_grep -q "changes/archive" "$B/open-questions.md"
+}
+
+@test "check reports a stale index and writes nothing" {
+  cp "$B/open-questions.md" "$WORK/before.md"
+  run "$OQ" check "$B"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"stale"* ]]
+  cmp "$WORK/before.md" "$B/open-questions.md"
+}
+
+@test "an empty bundle gets an index that says so" {
+  sed -i.bak '/name="oq-/d' "$B/open-questions.md" "$B/$INVITE" "$B/$EXTEND" && rm "$B"/open-questions.md.bak "$B/$INVITE.bak" "$B/$EXTEND.bak"
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ]
+  index_block | grep -q "No open or deferred questions."
+}
+
+@test "a register without index markers gains an index section once" {
+  sed -i.bak '/open-questions index:/d' "$B/open-questions.md" && rm "$B/open-questions.md.bak"
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ]
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ]
+  [ "$(grep -c "open-questions index: begin" "$B/open-questions.md")" -eq 1 ]
+  index_row "$INVITE#oq-1"
+}
+
+@test "a missing register is refused with a pointer to init.sh" {
+  rm "$B/open-questions.md"
+  run "$OQ" index "$B"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"init.sh"* ]]
+  [ ! -e "$B/open-questions.md" ]
+}
+
+# --- Row validation ---
+
+# Appends a row to the decline-with-note PRD, runs the index, and expects it
+# refused with a message matching $2 and the register unchanged.
+expect_refused() {
+  printf '%s\n' "$1" >> "$B/shaping/shared-calendars--decline-with-note/PRD.md"
+  cp "$B/open-questions.md" "$WORK/before.md"
+  run "$OQ" index "$B"
+  [ "$status" -eq 1 ] || { echo "status $status: $output" >&2; return 1; }
+  [[ "$output" == *"$2"* ]] || { echo "output: $output" >&2; return 1; }
+  cmp "$WORK/before.md" "$B/open-questions.md"
+}
+
+@test "a deferral without an approval record is refused" {
+  expect_refused '| <a name="oq-1"></a>OQ-1 | Can a note be edited? | design | this change | maintainer decision | shared-calendars/edit-notes | — |' \
+    "approval"
+}
+
+@test "an approval without a date and where it was given is refused" {
+  expect_refused '| <a name="oq-1"></a>OQ-1 | Can a note be edited? | design | this change | maintainer decision | shared-calendars/edit-notes | approved |' \
+    "approval"
+}
+
+@test "an unknown blocking level is refused" {
+  expect_refused '| <a name="oq-1"></a>OQ-1 | Can a note be edited? | urgent | this change | maintainer decision | — | — |' \
+    "blocking level"
+}
+
+@test "an unknown resolution method is refused" {
+  expect_refused '| <a name="oq-1"></a>OQ-1 | Can a note be edited? | design | this change | guess | — | — |' \
+    "resolution"
+}
+
+@test "a row without a matching anchor is refused" {
+  expect_refused '| OQ-1 | Can a note be edited? | design | this change | maintainer decision | — | — |' \
+    "anchor"
+  expect_refused '| <a name="oq-2"></a>OQ-3 | Can a note be edited? | design | this change | maintainer decision | — | — |' \
+    "anchor"
+}
+
+@test "a duplicate ID within one document is refused" {
+  printf '%s\n' '| <a name="oq-1"></a>OQ-1 | Can a note be edited? | design | this change | maintainer decision | — | — |' \
+    >> "$B/shaping/shared-calendars--decline-with-note/PRD.md"
+  expect_refused '| <a name="oq-1"></a>OQ-1 | Can a note be deleted? | design | this change | maintainer decision | — | — |' \
+    "duplicate"
+}
+
+@test "a question answered by measurement after shipping cannot block its own change's ship decision" {
+  expect_refused '| <a name="oq-1"></a>OQ-1 | Do invitees write notes? | release | this change | measurement after shipping | — | — |' \
+    "measurement after shipping"
+  sed -i.bak '$d' "$B/shaping/shared-calendars--decline-with-note/PRD.md" && rm "$B/shaping/shared-calendars--decline-with-note/PRD.md.bak"
+  expect_refused '| <a name="oq-1"></a>OQ-1 | Do invitees write notes? | design | this change | measurement after shipping | — | — |' \
+    "measurement after shipping"
+}
+
+@test "this change outside a change directory is refused" {
+  local row='| <a name="oq-3"></a>OQ-3 | Which regions need their own sender? | release | this change | research | — | — |'
+  awk -v row="$row" '{ print } /name="oq-2"/ { print row }' "$B/open-questions.md" > "$WORK/register.md"
+  mv "$WORK/register.md" "$B/open-questions.md"
+  run "$OQ" index "$B"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"this change"* ]]
+}
+
+@test "a table with the wrong columns is refused" {
+  printf '\n%s\n%s\n' '| ID | Question | Blocking level | Blocks |' '|----|----------|----------------|--------|' \
+    >> "$B/shaping/shared-calendars--decline-with-note/PRD.md"
+  run "$OQ" index "$B"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"columns"* ]]
+}
