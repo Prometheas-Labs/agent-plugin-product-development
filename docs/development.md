@@ -128,6 +128,7 @@ should reflect the target project's domain.
 
 ```bash
 nix develop -c bats tests/marketplace-package.bats
+nix develop -c bats tests/ci-workflow.bats
 nix develop -c bats plugins/product-development/tests/plugin-package.bats
 nix develop -c bats plugins/product-development/skills/product-development/tests/init.bats
 nix develop -c bats plugins/delivery-engineering/tests/plugin-package.bats

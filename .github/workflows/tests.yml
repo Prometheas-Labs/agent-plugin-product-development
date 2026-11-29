@@ -1,0 +1,45 @@
+name: Tests
+
+# Runs every bats suite listed under "Running Tests" in docs/development.md.
+# Adding a suite means adding it to both that list and the matrix below;
+# tests/ci-workflow.bats fails when they differ.
+
+on:
+  # No branch filter: pull requests into any base branch run the suites.
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  bats:
+    name: bats ${{ matrix.suite }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        suite:
+          - tests/marketplace-package.bats
+          - tests/ci-workflow.bats
+          - plugins/product-development/tests/plugin-package.bats
+          - plugins/product-development/skills/product-development/tests/init.bats
+          - plugins/delivery-engineering/tests/plugin-package.bats
+          - plugins/okf-bundle/tests/plugin-package.bats
+          - plugins/branch-guard/tests
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Run suite
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: nix develop -c bats "$SUITE"
