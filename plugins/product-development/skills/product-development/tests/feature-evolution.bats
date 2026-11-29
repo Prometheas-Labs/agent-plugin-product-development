@@ -906,6 +906,7 @@ overview_linking() {
   grep -q 'Every story and scenario file the change adds or revises in the feature bundle has a whole-file entry' <<< "$req"
   grep -q 'Every app-local scenario file the change adds or changes is listed by path under `## App-local scenario files`, with its base text when the file existed before the change' <<< "$req"
   grep -q '^Base text:$' <<< "$(sed -n '/^## App-local scenario files$/,$p' "$SCRIPT_DIR/templates/documents/delta.md.tmpl")"
+  grep -q "the canonization PR restores it from that base text, or deletes it when the change added it and there is no base to restore" <<< "$(joined "$SCRIPT_DIR/references/bdd-scenarios.md")"
 }
 
 # --- Delta helper edge cases ---
