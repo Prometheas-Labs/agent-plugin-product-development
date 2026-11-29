@@ -105,15 +105,15 @@ joined() {
   # changes/<change>/ is gone once the change is canonized, so no entry links it.
   refute_grep -qE '\]\(changes/[^/)]+/\)' "$tmpl" "$SCRIPT_DIR/references/feature-bundles.md" \
     "$FIXTURE"/*/shared-calendars/log.md
-  entry=$(sed -n '/^## <YYYY-MM-DD> Ratified/,/^## /p' "$tmpl")
+  entry=$(sed -n '/^### Ratified/,/^##/p' "$tmpl")
   grep -q '^- Links: Promotion PR #<n>$' <<< "$entry"
   # The promotion PR writes the Ratified entry, so it can't hold its own merge commit.
   refute_grep -q 'merge commit' "$tmpl" "$SCRIPT_DIR/docs/METHODOLOGY.md"
   refute_grep -rq 'Promotion PR.*merge commit' "$SCRIPT_DIR/tests/fixtures"
   grep -q "A Ratified entry links the promotion PR only" <<< "$(joined "$SCRIPT_DIR/references/feature-bundles.md")"
-  entry=$(sed -n '/^## <YYYY-MM-DD> Shipped/,/^## /p' "$tmpl")
+  entry=$(sed -n '/^### Shipped/,/^##/p' "$tmpl")
   grep -q '^- Evidence: ' <<< "$entry"
-  entry=$(sed -n '/^## <YYYY-MM-DD> Canonized/,$p' "$tmpl")
+  entry=$(sed -n '/^### Canonized/,$p' "$tmpl")
   grep -q '](changes/archive/<YYYY-MM-DD>-<change>/)' <<< "$entry"
   grep -qE '^\| Ratified \| .*a link to the promotion PR \|$' "$SCRIPT_DIR/references/feature-bundles.md"
 }
@@ -294,6 +294,18 @@ joined() {
   done
 }
 
+@test "log entries sit under OKF date headings, one event heading each" {
+  local tmpl
+  for tmpl in "$SCRIPT_DIR"/templates/documents/{feature,lineage}-log.md.tmpl; do
+    # OKF v0.3 requires a log.md date heading to be the date alone.
+    refute_grep -qE '^## .*[^>]$' "$tmpl"
+    grep -qx '## <YYYY-MM-DD>' "$tmpl"
+    grep -qE '^### [A-Z]' "$tmpl"
+  done
+  grep -q 'under date headings in the `## YYYY-MM-DD` form, which OKF v0.3 requires of every `log.md`' \
+    <<< "$(joined "$SCRIPT_DIR/references/feature-bundles.md")"
+}
+
 @test "feature spec templates contain no planning-tense prompts" {
   for tmpl in feature-spec-overview feature-spec-facet; do
     local file="$SCRIPT_DIR/templates/documents/$tmpl.md.tmpl"
@@ -393,9 +405,11 @@ stage_fixture() {
 @test "fixture: feature logs run in date order and only append" {
   local log dates
   for log in "$FIXTURE"/*/shared-calendars/log.md; do
-    dates=$(sed -n 's/^## \([0-9-]\{10\}\) .*/\1/p' "$log")
+    dates=$(sed -n 's/^## \([0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}\)$/\1/p' "$log")
     [ -n "$dates" ]
-    [ "$dates" = "$(sort <<< "$dates")" ] || { echo "$log: entries out of date order" >&2; return 1; }
+    # One date heading per day, oldest first.
+    [ "$dates" = "$(sort -u <<< "$dates")" ] || { echo "$log: date headings out of order or repeated" >&2; return 1; }
+    refute_grep -qE '^## [0-9]{4}-[0-9]{2}-[0-9]{2} ' "$log"
   done
   # Canonization appends its entries: the expected log starts with the start log.
   local start="$FIXTURE/start/shared-calendars/log.md"
@@ -593,8 +607,8 @@ SPLIT="$SCRIPT_DIR/tests/fixtures/feature-split"
   grep -q '^type: feature-spec-overview$' "$overview"
   refute_grep -q '^## Facets\|sharing.md' "$overview"
   [ "$(ls "$SPLIT/start/calendar-links")" = "$(printf '%s\n' calendar-links-spec.md log.md)" ]
-  grep -qx "## 2027-03-01 Ratified: shared-calendars/split-calendar-links" "$SPLIT/start/calendar-links/log.md"
-  grep -qx "## 2027-03-01 Ratified: split-calendar-links" "$SPLIT/start/shared-calendars/log.md"
+  grep -qx "### Ratified: shared-calendars/split-calendar-links" "$SPLIT/start/calendar-links/log.md"
+  grep -qx "### Ratified: split-calendar-links" "$SPLIT/start/shared-calendars/log.md"
   grep -q "the split moves FR-03 and FR-04 to a new feature, calendar-links" "$SPLIT/start/shared-calendars/log.md"
 }
 

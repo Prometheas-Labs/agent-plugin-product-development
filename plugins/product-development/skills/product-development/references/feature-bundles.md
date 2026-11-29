@@ -92,10 +92,12 @@ Surface-specific scenarios stay with their app, under `apps/{surface}/docs/featu
 
 Each feature bundle has a `log.md`, the feature log: the feature's dated history and the reasons behind each change. It replaces the changelog tables that PRDs and TRDs used to end with. As an OKF reserved file it has no front matter. Template: `templates/documents/feature-log.md.tmpl`.
 
-Entries are append-only and in date order, oldest first. Each entry has a heading with the date and the event, then the change, the reason and links:
+Entries are append-only and in date order, oldest first. They sit under date headings in the `## YYYY-MM-DD` form, which OKF v0.3 requires of every `log.md`; entries from the same day share one date heading. Each entry has a `###` heading naming the event, then the change, the reason and links:
 
 ```markdown
-## 2026-12-01 Canonized: invite-expiry
+## 2026-12-01
+
+### Canonized: invite-expiry
 
 - Change: [invite-expiry](changes/archive/2026-12-01-invite-expiry/)
 - Reason: Invitees left invitations unanswered for weeks, so organizers could not plan.
@@ -120,7 +122,7 @@ Change events go in the log, never in the feature spec.
 
 ## Lineage log
 
-`docs/product/features/log.md` is the lineage log: the product-wide record of events that a single feature log can't hold. Template: `templates/documents/lineage-log.md.tmpl`. Write an entry, with a reason, for each:
+`docs/product/features/log.md` is the lineage log: the product-wide record of events that a single feature log can't hold. Template: `templates/documents/lineage-log.md.tmpl`. Its entries use the feature log's format: a `## YYYY-MM-DD` date heading and a `###` heading for each event. Write an entry, with a reason, for each:
 
 - **Feature split**: one feature becomes two or more.
 - **Feature merge**: two or more features become one.
@@ -152,7 +154,9 @@ The overlap check for the promotion PR compares these deltas with the changes in
 When the change is canonized, the canonization PR deletes `features/calendar-links/` and adds to the lineage log:
 
 ```markdown
-## 2027-01-20 Feature merge: calendar-links into shared-calendars
+## 2027-01-20
+
+### Feature merge: calendar-links into shared-calendars
 
 - Reason: A calendar link is one way to share a calendar; two features split one concept.
 - Change: [absorb-calendar-links](shared-calendars/changes/archive/2027-01-20-absorb-calendar-links/)
@@ -167,7 +171,9 @@ No `calendar-links` directory remains. Its history is in this entry, in the arch
 The change `recurring-invitations` was ratified, then the maintainer withdrew it before it shipped. The PR that drops it deletes `features/shared-calendars/changes/recurring-invitations/` and adds:
 
 ```markdown
-## 2027-02-03 Dropped change: shared-calendars/recurring-invitations
+## 2027-02-03
+
+### Dropped change: shared-calendars/recurring-invitations
 
 - Reason: Usage showed organizers re-invite per event; the series model added cost without demand.
 - State when dropped: Ratified
