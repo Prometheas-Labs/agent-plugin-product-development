@@ -995,6 +995,20 @@ overview_linking() {
   rm -rf "$work"
 }
 
+@test "helper: an empty ADDED text is refused by the heading check" {
+  local work feature
+  work="$(mktemp -d)"
+  feature="$work/f"
+  mkdir -p "$feature/changes/c/deltas"
+  printf '%s\n' '# A' '' '## Requirements' '' '### FR-01 One' '' 'One.' > "$feature/a.md"
+  printf '%s\n' '# Delta: a.md' '' '## ADDED' '' '### FR-02' '' 'Section: Requirements' '' 'Text:' '' '~~~markdown' '~~~' > "$feature/changes/c/deltas/a.delta.md"
+  run python3 "$DELTAS" base-check "$feature" "$feature/changes/c"
+  [ "$status" -eq 2 ]
+  grep -q "a.delta.md: text for FR-02 does not start with its heading" <<< "$output"
+  refute_grep -q "Traceback" <<< "$output"
+  rm -rf "$work"
+}
+
 @test "helper: a stale whole-file base text is refused and changes nothing" {
   stage_fixture
   # The shipped scenario file drifts after decline-with-note recorded it as base text.

@@ -183,7 +183,7 @@ def parse_delta(path):
             if field not in e["fields"]:
                 raise InputError(f"{path}: {e['section']} {e['unit']} lacks '{field}'")
         if e["kind"] == "id" and ("Text" in e["fields"] or "New text" in e["fields"]):
-            text = e["fields"].get("Text") or e["fields"].get("New text")
+            text = e["fields"]["Text"] if "Text" in e["fields"] else e["fields"]["New text"]
             m = UNIT_HEADING.match(text.split("\n", 1)[0])
             if not m or m.group(2) != e["unit"]:
                 raise InputError(f"{path}: text for {e['unit']} does not start with its heading")
