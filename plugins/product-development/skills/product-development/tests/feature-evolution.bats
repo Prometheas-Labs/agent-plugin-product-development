@@ -725,6 +725,84 @@ overview_rewrite() {
   grep -q "the \`DOCUMENT\` text is reconciled too" <<< "$(joined "$SCRIPT_DIR/references/feature-bundles.md")"
 }
 
+# --- App-local scenario files ---
+
+# Builds a repository whose feature f has a shipped change c. Before c, the
+# app had one scenario file, quick-reply.feature; c revised it in place and
+# added drag-reschedule.feature. PROMOTED is the promotion PR's merge commit.
+# $1 lists the app-local entries the reconciled deltas keep: "all" or "none".
+stage_app_local() {
+  WORK="$(mktemp -d)"
+  FEATURE="$WORK/docs/product/features/f"
+  APP="apps/web/docs/features/f/scenarios"
+  mkdir -p "$FEATURE/changes/c/deltas" "$WORK/$APP" "$WORK/reconciled"
+  printf '%s\n' '# F' '' '## Requirements' '' '### FR-01 One' '' 'One.' > "$FEATURE/a.md"
+  BASE="$(printf '%s\n' 'Feature: Quick reply' '' '  Scenario: Reply from a notification' '    When I reply from a notification' '    Then the reply is sent')"
+  printf '%s\n' "$BASE" '' '  Scenario: Reply with an emoji' '    When I reply with an emoji' '    Then the emoji is sent' > "$WORK/$APP/quick-reply.feature"
+  printf '%s\n' 'Feature: Drag to reschedule' '' '  Scenario: Drag an event' '    When I drag an event to another day' '    Then it moves to that day' > "$WORK/$APP/drag-reschedule.feature"
+  local added
+  added="$(printf '%s\n' '# Delta: a.md' '' '## ADDED' '' '### FR-02' '' 'Section: Requirements' '' 'Text:' '' '~~~markdown' '### FR-02 Two' '' 'Two.' '~~~')"
+  local entries
+  entries="$(printf '%s\n' '' '## App-local scenario files' '' "### $APP/quick-reply.feature" '' 'Base text:' '' '~~~gherkin' "$BASE" '~~~' '' "### $APP/drag-reschedule.feature")"
+  printf '%s\n%s\n' "$added" "$entries" > "$FEATURE/changes/c/deltas/a.delta.md"
+  if [ "$1" = all ]; then
+    printf '%s\n%s\n' "$added" "$entries" > "$WORK/reconciled/a.delta.md"
+  else
+    printf '%s\n' "$added" > "$WORK/reconciled/a.delta.md"
+  fi
+  git -C "$WORK" init -q
+  git -C "$WORK" add -A
+  git -C "$WORK" -c user.name=t -c user.email=t@example.invalid commit -qm promote
+  PROMOTED="$(git -C "$WORK" rev-parse HEAD)"
+}
+
+@test "helper: shipped app-local scenario files stay as the promotion PR left them" {
+  stage_app_local all
+  local before
+  before="$(cat "$WORK/$APP/quick-reply.feature" "$WORK/$APP/drag-reschedule.feature")"
+  run python3 "$DELTAS" canonize "$FEATURE" c --date 2026-12-01 --deltas "$WORK/reconciled"
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+  [ "$(cat "$WORK/$APP/quick-reply.feature" "$WORK/$APP/drag-reschedule.feature")" = "$before" ]
+  rm -rf "$WORK"
+}
+
+@test "helper: deferred app-local scenario files are restored from their base text" {
+  stage_app_local none
+  run python3 "$DELTAS" canonize "$FEATURE" c --date 2026-12-01 --deltas "$WORK/reconciled" --repo "$WORK" --promoted "$PROMOTED"
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+  grep -qx "deferred: $APP/quick-reply.feature restored to its base text" <<< "$output"
+  grep -qx "deferred: $APP/drag-reschedule.feature removed; the change added it" <<< "$output"
+  [ "$(cat "$WORK/$APP/quick-reply.feature")" = "$BASE" ]
+  [ ! -e "$WORK/$APP/drag-reschedule.feature" ]
+  grep -qx "### FR-02 Two" "$FEATURE/a.md"
+  rm -rf "$WORK"
+}
+
+@test "helper: a deferred app-local scenario file another change has edited is refused" {
+  stage_app_local none
+  printf '%s\n' '' '  Scenario: Reply offline' '    When I reply while offline' '    Then the reply is sent when I reconnect' >> "$WORK/$APP/quick-reply.feature"
+  git -C "$WORK" -c user.name=t -c user.email=t@example.invalid commit -qam "another change"
+  local before
+  before="$(snapshot "$WORK/docs"; snapshot "$WORK/apps")"
+  run python3 "$DELTAS" canonize "$FEATURE" c --date 2026-12-01 --deltas "$WORK/reconciled" --repo "$WORK" --promoted "$PROMOTED"
+  [ "$status" -eq 1 ]
+  [ "$output" = "$APP/quick-reply.feature: changed since the promotion PR merged; the maintainer reconciles the deferral" ]
+  [ "$(snapshot "$WORK/docs"; snapshot "$WORK/apps")" = "$before" ]
+  rm -rf "$WORK"
+}
+
+@test "app-local scenario files are listed by path with base text in the delta and in the readiness checklist" {
+  local text req
+  text=$(joined "$SCRIPT_DIR/references/changes-and-deltas.md")
+  grep -q 'An entry for a file the change revises holds `Base text:` with the file as it stood before the change' <<< "$text"
+  grep -q "the canonization PR restores it from the recorded base text, or deletes a file the change added" <<< "$text"
+  grep -q "if another change has edited it since, canonization refuses and the maintainer reconciles the file" <<< "$text"
+  req=$(joined "$SCRIPT_DIR/references/requirements.md")
+  grep -q 'Every story and scenario file the change adds or revises in the feature bundle has a whole-file entry' <<< "$req"
+  grep -q 'Every app-local scenario file the change adds or changes is listed by path under `## App-local scenario files`, with its base text when the file existed before the change' <<< "$req"
+  grep -q '^Base text:$' <<< "$(sed -n '/^## App-local scenario files$/,$p' "$SCRIPT_DIR/templates/documents/delta.md.tmpl")"
+}
+
 # --- Delta helper edge cases ---
 
 @test "helper: removing a unit needs matching base text, and an added ID must be free" {

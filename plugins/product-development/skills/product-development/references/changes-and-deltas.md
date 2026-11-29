@@ -102,7 +102,7 @@ List each story and scenario file the change adds or revises in the delta of the
 
 ### Format
 
-A delta has up to three unit sections, `## ADDED`, `## MODIFIED` and `## REMOVED`, with one `###` entry per spec unit, and may open with a `## DOCUMENT` section for the whole document. An entry's heading is the unit's ID, or the path of a whole-file unit relative to the feature root. Unit text sits in a fenced block (`~~~markdown`, or `~~~gherkin` for a scenario file) exactly as it reads, or will read, in the feature spec, heading included.
+A delta has up to three unit sections, `## ADDED`, `## MODIFIED` and `## REMOVED`, with one `###` entry per spec unit, and may open with a `## DOCUMENT` section for the whole document and end with a `## App-local scenario files` section. An entry's heading is the unit's ID, or the path of a whole-file unit relative to the feature root. Unit text sits in a fenced block (`~~~markdown`, or `~~~gherkin` for a scenario file) exactly as it reads, or will read, in the feature spec, heading included.
 
 Fences follow CommonMark. The outer fence is a run of three or more tildes (or backticks), and the payload ends at the first line that holds only a run of the same character at least as long. When the unit itself contains a fenced block, make the outer fence longer than every fence inside it: wrap a unit that contains `~~~` in `~~~~markdown` and `~~~~`. A line of text after a payload's closing fence means an inner fence closed it early; the delta is refused.
 
@@ -113,6 +113,7 @@ Fences follow CommonMark. The outer fence is a run of three or more tildes (or b
 | `ADDED` | `Section:` the heading, or heading path, of the feature spec section the unit joins, then `Text:` and the unit. A whole-file unit holds nothing more: its content is the file in the change's `stories/` or `scenarios/`. A reconciled entry for a split file carries `Text:` with the shipped part (see [Deferred stories and scenarios](#deferred-stories-and-scenarios)). |
 | `MODIFIED` | `Base text:` and the unit as it stood when the delta was written, then `New text:` and the unit as the change leaves it. A whole-file unit holds only the base text; the new version is the file in the change. A reconciled entry for a split file adds `New text:` with the shipped part. |
 | `REMOVED` | `Base text:` and the unit as it stood when the delta was written. |
+| `App-local scenario files` | One entry per app-local scenario file, headed by its path from the repository root: `Base text:` with the file before the change for a revised file, nothing for an added one (see [App-local scenario files](#app-local-scenario-files)). |
 | `DOCUMENT` | No `###` entry. `Text:` and the front matter, title and summary of a document the delta writes; or `Base text:` and `New text:` with the whole document, before and after, for a rewrite. A rewrite holds no other entries. |
 
 ```markdown
@@ -183,7 +184,15 @@ The overlap check reads the pair as the change's own move. It reports the unit o
 
 ### App-local scenario files
 
-Surface-specific scenarios stay with their app, under `apps/{surface}/docs/features/{feature}/scenarios/`, and are written before promotion. The change lists each app-local scenario file it adds or changes in a `## App-local scenario files` section of the relevant delta, one path per line. The promotion PR edits those files in place, so canonization does not move them. Read an app-local scenario as it stood at the promotion PR's merge commit, resolved from the PR (`git show <merge-sha>:<path>`), because a later change may already be editing the working copy. The overlap check compares these paths too.
+Surface-specific scenarios stay with their app, under `apps/{surface}/docs/features/{feature}/scenarios/`, and are written before promotion. The change lists each app-local scenario file it adds or changes in a `## App-local scenario files` section of the relevant delta, one `###` entry per file, headed by its path from the repository root. An entry for a file the change revises holds `Base text:` with the file as it stood before the change; an entry for a file the change adds holds nothing more. These entries are not whole-file units: the promotion PR edits the files in place, so canonization does not move them. Read an app-local scenario as it stood at the promotion PR's merge commit, resolved from the PR (`git show <merge-sha>:<path>`), because a later change may already be editing the working copy. The overlap check compares these paths too.
+
+Canonization accounts for each app-local file as it does for the change's other scenario files:
+
+- **Shipped:** the reconciled delta keeps the file's entry as listed, and the file stays as the promotion PR left it.
+- **Deferred:** the reconciled delta drops the entry, and the canonization PR restores it from the recorded base text, or deletes a file the change added.
+- **Partly shipped:** the reconciled entry carries `New text:` with the base text plus the shipped scenarios, and the canonization PR writes that text.
+
+Before it restores or rewrites a file, canonization compares it with the file at the promotion PR's merge commit; if another change has edited it since, canonization refuses and the maintainer reconciles the file. The shaping item a deferral creates starts from the file at the promotion PR's merge commit.
 
 ## A change's stories and scenarios
 
@@ -212,6 +221,7 @@ Canonization's accounting decides each story and scenario file, as it decides ea
 - **Shipped or changed:** the reconciled delta keeps the file's entry, and canonization moves the file to the feature root.
 - **Deferred:** the reconciled delta drops the file's entry. The file stays in the archived change, and the shaping item the deferral creates starts from a copy of it. A deferred file never reaches the feature root.
 - **Partly shipped:** a file that holds both shipped and deferred scenarios is split. The reconciled entry carries the shipped scenarios as its text, `Text:` for an added file or `New text:` for a revised one, and canonization writes that text at the feature root. The change's own file, with the deferred scenarios, stays in the archived change for the shaping item. A story whose acceptance criteria shipped only in part is split the same way.
+- **App-local scenario files:** the promotion PR edited them in place, so a deferral restores the file from its recorded base text (see [App-local scenario files](#app-local-scenario-files)).
 - **`DOCUMENT` entries:** their text is reconciled like a changed unit, with the maintainer's approval. A description, summary or Facets row that describes deferred behavior is rewritten to describe only what shipped, and links to deferred facet specs, stories or scenarios are removed. A facet spec whose units are all deferred is not written: its delta is left out of the reconciled deltas and stays in the archived change. Canonization resolves every relative link in `DOCUMENT` text, including `./` forms, against the bundle as it will be after canonization, and refuses a link that does not resolve. A link to an existing document the change leaves alone resolves; a link to a deferred facet spec, story or scenario, or to a file the change removes, does not. The first-version fixture, `tests/fixtures/first-version/`, defers a whole facet this way.
 
 ## Overlap check

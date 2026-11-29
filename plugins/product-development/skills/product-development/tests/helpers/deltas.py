@@ -13,10 +13,15 @@ change is identified by its feature and name.
 A delta in deltas/{feature-id}/ targets another feature, a sibling of
 FEATURE_DIR.
 
+App-local scenario files sit outside the bundle, at paths from the
+repository root. Deferring one needs --repo, the repository root, and
+--promoted, the promotion PR's merge commit.
+
 Usage:
   deltas.py overlap CHANGE_DIR [CHANGE_DIR ...]
   deltas.py base-check FEATURE_DIR CHANGE_DIR [--deltas DIR]
   deltas.py canonize FEATURE_DIR CHANGE --date YYYY-MM-DD [--deltas DIR]
+                     [--repo DIR --promoted REV]
 
 Exit status: 0 on success, 1 when a check finds a problem (nothing is
 changed), 2 on bad input.
@@ -26,6 +31,7 @@ import argparse
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -34,6 +40,8 @@ UNIT_ID = r"[A-Z][A-Z0-9]*-[0-9]+"
 HEADING = re.compile(r"^(#{1,6}) (.*?)\s*$")
 UNIT_HEADING = re.compile(r"^(#{1,6}) (" + UNIT_ID + r")(?: .*)?$")
 FILE_UNIT = re.compile(r"^(scenarios|stories)/[^/]+$")
+APP_LOCAL = re.compile(r"^apps/[^/\s]+/docs/features/[^/\s]+/scenarios/[^/\s]+\.feature$")
+APP_SECTION = "App-local scenario files"
 FENCE_OPEN = re.compile(r"^(~{3,}|`{3,})[^`~]*$")
 SECTIONS = ("ADDED", "MODIFIED", "REMOVED")
 NOT_SPEC = {"log.md", "index.md", "README.md", "AGENTS.md"}
@@ -98,7 +106,7 @@ def parse_delta(path):
             closed = None
         if line.startswith("## "):
             name = line[3:].strip()
-            section = name if name in SECTIONS + ("DOCUMENT",) else None
+            section = name if name in SECTIONS + ("DOCUMENT", APP_SECTION) else None
             entry = None
             if section == "DOCUMENT":
                 # The whole document: its front matter, title and summary for
@@ -110,7 +118,11 @@ def parse_delta(path):
             continue
         if line.startswith("### ") and section != "DOCUMENT":
             unit = line[4:].strip()
-            if re.fullmatch(UNIT_ID, unit):
+            if section == APP_SECTION:
+                if not APP_LOCAL.match(unit):
+                    raise InputError(f"{path}: app-local entry '{unit}' is not an apps/{{surface}}/docs/features/{{feature}}/scenarios/ path")
+                kind = "app"
+            elif re.fullmatch(UNIT_ID, unit):
                 kind = "id"
             elif FILE_UNIT.match(unit):
                 kind = "file"
@@ -151,6 +163,10 @@ def parse_delta(path):
         if missing:
             raise InputError(f"{path}: DOCUMENT text lacks front matter: {', '.join(missing)}")
     for e in entries:
+        if e["kind"] == "app":
+            if "Base text" in e["fields"] and "Text" in e["fields"]:
+                raise InputError(f"{path}: app-local {e['unit']} holds New text, not Text, with its base text")
+            continue
         if e["kind"] == "doc":
             continue
         need = {
@@ -329,6 +345,8 @@ def overlap(change_dirs):
                 if e["kind"] == "doc":
                     unit = target_name(delta)
                     verb = "writes" if "Text" in e["fields"] else "rewrites"
+                elif e["kind"] == "app":
+                    unit, verb = e["unit"], "changes"
                 else:
                     unit = e["unit"]
                     verb = {"ADDED": "adds", "MODIFIED": "modifies", "REMOVED": "removes"}[e["section"]]
@@ -403,7 +421,7 @@ def base_check(feature_dir, change_dir, deltas_dir=None):
                 problems.append(f"{name}: the document does not exist, and the delta has no DOCUMENT entry to write it")
         units = find_units(lines)
         for e in entries:
-            if e["kind"] == "doc":
+            if e["kind"] in ("doc", "app"):
                 continue
             unit, section = e["unit"], e["section"]
             label = pre + unit
@@ -537,7 +555,7 @@ def emptied_bundles(feature, deltas):
             if dq != q:
                 continue
             for e in parse_delta(delta):
-                if e["kind"] == "doc":
+                if e["kind"] in ("doc", "app"):
                     continue
                 pool = units if e["kind"] == "id" else files
                 (pool.discard if e["section"] == "REMOVED" else pool.add)(e["unit"])
@@ -546,7 +564,49 @@ def emptied_bundles(feature, deltas):
     return out
 
 
-def canonize(feature_dir, change, date, deltas_dir=None):
+def app_local(deltas):
+    """Map each app-local scenario path the deltas list to its entry fields."""
+    return {e["unit"]: e["fields"] for delta, _ in deltas for e in parse_delta(delta) if e["kind"] == "app"}
+
+
+def app_local_plan(change_dir, deltas_dir, repo, promoted):
+    """Decide each app-local scenario file the ratified deltas list.
+
+    The promotion PR edited these files in place. A file whose entry the
+    reconciled deltas keep without new text shipped as it is. A dropped
+    entry defers the file: it goes back to its recorded base text, or is
+    deleted when the change added it. An entry with New text (or Text) is a
+    partly shipped file, written with that text. Either way the file must
+    still read as the promotion PR's merge commit left it; otherwise another
+    change has edited it, and the maintainer reconciles it.
+
+    Returns (actions, problems); an action is (path, text or None, note).
+    """
+    ratified = app_local(delta_files(change_dir))
+    reconciled = app_local(delta_files(change_dir, deltas_dir))
+    actions, problems = [], []
+    for path, fields in ratified.items():
+        kept = reconciled.get(path)
+        shipped = kept.get("New text", kept.get("Text")) if kept is not None else None
+        if kept is not None and shipped is None:
+            continue
+        if kept is not None:
+            actions.append((path, shipped, "keeps only its shipped scenarios"))
+        elif "Base text" in fields:
+            actions.append((path, fields["Base text"], "restored to its base text"))
+        else:
+            actions.append((path, None, "removed; the change added it"))
+    if actions and not (repo and promoted):
+        raise InputError("deferring app-local scenario files needs --repo and --promoted")
+    for path, _, _ in actions:
+        current = Path(repo) / path
+        merged = subprocess.run(["git", "-C", str(repo), "show", f"{promoted}:{path}"], capture_output=True, text=True)
+        if merged.returncode != 0 or not current.is_file() or normalize(current.read_text()) != normalize(merged.stdout):
+            problems.append(f"{path}: changed since the promotion PR merged; the maintainer reconciles the deferral")
+    return actions, problems
+
+
+def canonize(feature_dir, change, date, deltas_dir=None, repo=None, promoted=None):
     feature = Path(feature_dir)
     change_dir = feature / "changes" / change
     if not change_dir.is_dir():
@@ -580,6 +640,13 @@ def canonize(feature_dir, change, date, deltas_dir=None):
         writes.append((key, text))
     deferred = [key for key in held if key not in reconciled]
 
+    # App-local scenario files: the promotion PR edited them in place, so a
+    # deferral puts back what was there before the change.
+    app_actions, app_problems = app_local_plan(change_dir, deltas_dir, repo, promoted)
+    if app_problems:
+        print("\n".join(app_problems))
+        return 1
+
     # A lineage change that empties another feature's bundle deletes it, so
     # it waits until that bundle holds no other change.
     deltas = delta_files(change_dir, deltas_dir)
@@ -606,6 +673,13 @@ def canonize(feature_dir, change, date, deltas_dir=None):
         return 1
 
     archive = apply_canonization(feature, change, date, deltas, reconciled, writes, emptied)
+    for path, text, note in app_actions:
+        target = Path(repo) / path
+        if text is None:
+            target.unlink()
+        else:
+            target.write_text(text.rstrip("\n") + "\n")
+        print(f"deferred: {path} {note}")
     for key in deferred:
         print(f"deferred: {prefix(key[0])}{key[1]} stays in {archive.relative_to(feature)}")
     for q in emptied:
@@ -666,6 +740,8 @@ def main(argv):
     p.add_argument("change")
     p.add_argument("--date", required=True)
     p.add_argument("--deltas")
+    p.add_argument("--repo")
+    p.add_argument("--promoted")
     args = parser.parse_args(argv)
     try:
         if args.cmd == "overlap":
@@ -674,7 +750,7 @@ def main(argv):
             return base_check(args.feature, args.change, args.deltas)
         if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", args.date):
             raise InputError("--date must be YYYY-MM-DD")
-        return canonize(args.feature, args.change, args.date, args.deltas)
+        return canonize(args.feature, args.change, args.date, args.deltas, args.repo, args.promoted)
     except InputError as err:
         print(f"error: {err}", file=sys.stderr)
         return 2

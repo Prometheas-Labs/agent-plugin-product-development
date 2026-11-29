@@ -30,7 +30,7 @@ apps/{surface}/docs/features/{feature}/scenarios/
 └── ...
 ```
 
-Write surface-specific scenarios with the change, before promotion. The change lists each app-local scenario file it adds or changes in its deltas, and the promotion PR lists them too.
+Write surface-specific scenarios with the change, before promotion. The change lists each app-local scenario file it adds or changes in its deltas, with the file's base text when it existed before the change, and the promotion PR lists them too. If canonization defers one, the canonization PR restores it from that base text.
 
 **Step definitions** (test automation, always app-local):
 ```
