@@ -543,6 +543,14 @@ SPLIT="$SCRIPT_DIR/tests/fixtures/feature-split"
   rm -rf "$WORK"
 }
 
+@test "a split's receiving overview links the owning feature's archived change, not its own archive" {
+  local tmpl="$SCRIPT_DIR/templates/documents/feature-spec-overview.md.tmpl"
+  grep -q 'Link `changes/archive/` only when this bundle has one' <<< "$(joined "$tmpl")"
+  grep -q "a split's receiving bundle links the owning feature's archived change instead" <<< "$(joined "$tmpl")"
+  refute_grep -qF '(changes/archive/)' "$SPLIT/start/calendar-links/calendar-links-spec.md" "$SPLIT/expected/calendar-links/calendar-links-spec.md"
+  grep -q '(../shared-calendars/changes/archive/2027-03-10-split-calendar-links/)' "$SPLIT/expected/calendar-links/calendar-links-spec.md"
+}
+
 @test "split fixture: a split into a feature its promotion PR did not initialize is refused" {
   WORK="$(mktemp -d)"
   cp -R "$SPLIT/start/shared-calendars" "$WORK/"

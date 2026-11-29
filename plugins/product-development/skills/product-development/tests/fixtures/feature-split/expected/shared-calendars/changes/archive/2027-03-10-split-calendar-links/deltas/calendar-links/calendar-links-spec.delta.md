@@ -24,7 +24,7 @@ tags: []
 
 ## History
 
-The feature log, [log.md](log.md), records each change to this feature and its reasons. Canonized changes are kept in [changes/archive/](changes/archive/).
+The feature log, [log.md](log.md), records each change to this feature and its reasons, starting with the split that created it.
 ~~~
 
 New text:
@@ -50,5 +50,5 @@ A calendar link shows a calendar to anyone who opens it, without an account.
 
 ## History
 
-The feature log, [log.md](log.md), records each change to this feature and its reasons, starting with the split that created it.
+The feature log, [log.md](log.md), records each change to this feature and its reasons, starting with the split that created it. The split's change is archived with the feature it left: [shared-calendars/split-calendar-links](../shared-calendars/changes/archive/2027-03-10-split-calendar-links/).
 ~~~
