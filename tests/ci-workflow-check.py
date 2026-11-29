@@ -6,8 +6,8 @@ Usage: ci-workflow-check.py <check> [--workflow PATH] [--doc PATH]
 Checks:
   shape   the workflow equals EXPECTED, apart from the suite list and the
           action commit SHAs
-  suites  the workflow matrix lists exactly the suites in the "Running
-          Tests" block of docs/development.md
+  suites  the guard job and the workflow matrix together run exactly the
+          suites in the "Running Tests" block of docs/development.md
   pins    every action is pinned to a full commit SHA with a `# v<version>`
           comment
 
@@ -80,6 +80,23 @@ def suite_list(value):
         return "expected a list of suite paths, found %r" % (value,)
 
 
+# The suite that runs these checks. The guard job runs it on its own.
+GUARD_SUITE = "tests/ci-workflow.bats"
+GUARD_RUN = "nix develop -c bats " + GUARD_SUITE
+
+
+def suite_steps(run_step):
+    """The steps every suite job runs: checkout, Nix, then `run_step`."""
+    return [
+        {"uses": pinned("actions/checkout"), "with": {"persist-credentials": False}},
+        {
+            "uses": pinned("cachix/install-nix-action"),
+            "with": {"github_access_token": "${{ secrets.GITHUB_TOKEN }}"},
+        },
+        run_step,
+    ]
+
+
 # The one supported workflow. Every key and value must match exactly,
 # except the two placeholders: the matrix suite list (checked by `suites`)
 # and the action commit SHAs (checked by `pins`). To change anything else
@@ -98,23 +115,25 @@ EXPECTED = {
         "cancel-in-progress": "${{ github.event_name == 'pull_request' }}",
     },
     "jobs": {
+        # Runs the guard suite outside the matrix, so editing the matrix
+        # cannot drop it.
+        "guard": {
+            "name": "bats " + GUARD_SUITE,
+            "runs-on": "ubuntu-latest",
+            "steps": suite_steps({"name": "Run suite", "run": GUARD_RUN}),
+        },
         "bats": {
             "name": "bats ${{ matrix.suite }}",
             "runs-on": "ubuntu-latest",
             "strategy": {"fail-fast": False, "matrix": {"suite": suite_list}},
-            "steps": [
-                {"uses": pinned("actions/checkout"), "with": {"persist-credentials": False}},
-                {
-                    "uses": pinned("cachix/install-nix-action"),
-                    "with": {"github_access_token": "${{ secrets.GITHUB_TOKEN }}"},
-                },
+            "steps": suite_steps(
                 {
                     "name": "Run suite",
                     "env": {"SUITE": "${{ matrix.suite }}"},
                     "run": 'nix develop -c bats "$SUITE"',
-                },
-            ],
-        }
+                }
+            ),
+        },
     },
 }
 
@@ -228,7 +247,18 @@ def duplicates(items):
     return sorted({item for item in items if items.count(item) > 1})
 
 
+def guard_suites(workflow):
+    """Returns [GUARD_SUITE] when the guard job's last step runs it, else []."""
+    try:
+        run = workflow["jobs"]["guard"]["steps"][-1]["run"]
+    except (KeyError, IndexError, TypeError):
+        return []
+    return [GUARD_SUITE] if run == GUARD_RUN else []
+
+
 def check_suites(workflow, args):
+    """Compares the documented suites with the suites CI runs: the guard
+    job's suite plus the matrix."""
     documented = documented_suites(args.doc)
     try:
         matrix = workflow["jobs"]["bats"]["strategy"]["matrix"]["suite"]
@@ -237,20 +267,21 @@ def check_suites(workflow, args):
     problem = suite_list(matrix)
     if problem:
         raise CheckFailed("jobs.bats.strategy.matrix.suite: " + problem)
+    ci = guard_suites(workflow) + matrix
 
     problems = []
     for suite in duplicates(documented):
         problems.append("listed twice in docs: %s" % suite)
-    for suite in duplicates(matrix):
-        problems.append("listed twice in the workflow matrix: %s" % suite)
+    for suite in duplicates(ci):
+        problems.append("run twice by the workflow: %s" % suite)
     for suite in documented:
-        if suite not in matrix:
-            problems.append("in docs but not in the workflow matrix: %s" % suite)
+        if suite not in ci:
+            problems.append("in docs but not run by the workflow: %s" % suite)
         if not (REPO_ROOT / suite).exists():
             problems.append("documented suite does not exist: %s" % suite)
-    for suite in matrix:
+    for suite in ci:
         if suite not in documented:
-            problems.append("in the workflow matrix but not in docs: %s" % suite)
+            problems.append("run by the workflow but not in docs: %s" % suite)
     return problems
 
 

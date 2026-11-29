@@ -1,11 +1,12 @@
 name: Tests
 
 # Runs every bats suite listed under "Running Tests" in docs/development.md.
-# Adding a suite means adding it to both that list and the matrix below;
-# tests/ci-workflow.bats fails when they differ. That suite also requires
-# this file to match EXPECTED in tests/ci-workflow-check.py, apart from the
-# suite list and the action commit SHAs. Any other change to this file needs
-# the same change there.
+# The guard job always runs tests/ci-workflow.bats; the bats job runs every
+# other suite from its matrix. Adding a suite means adding it to both that
+# list and the matrix below; tests/ci-workflow.bats fails when they differ.
+# That suite also requires this file to match EXPECTED in
+# tests/ci-workflow-check.py, apart from the suite list and the action commit
+# SHAs. Any other change to this file needs the same change there.
 
 on:
   # No branch filter: pull requests into any base branch run the suites.
@@ -24,6 +25,21 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # A fixed job rather than a matrix entry, so a change to the matrix cannot
+  # drop the check that compares the matrix with the docs.
+  guard:
+    name: bats tests/ci-workflow.bats
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Run suite
+        run: nix develop -c bats tests/ci-workflow.bats
+
   bats:
     name: bats ${{ matrix.suite }}
     runs-on: ubuntu-latest
@@ -32,7 +48,6 @@ jobs:
       matrix:
         suite:
           - tests/marketplace-package.bats
-          - tests/ci-workflow.bats
           - plugins/product-development/tests/plugin-package.bats
           - plugins/product-development/skills/product-development/tests/init.bats
           - plugins/delivery-engineering/tests/plugin-package.bats

@@ -147,9 +147,11 @@ so CI uses the flake's pinned tool versions and a failing job names its suite.
 that pull request's running checks; runs for pushes to `main` never cancel or
 replace each other.
 
-When you add a suite, add it to both the list above and the `suite` matrix in
-the workflow. `tests/ci-workflow.bats` fails when the two differ, when this
-section holds more than one code block, and when the block holds a command
+`tests/ci-workflow.bats` runs in its own `guard` job instead of the matrix, so
+an edit to the matrix cannot drop it. When you add a suite, add it to both the
+list above and the `suite` matrix in the workflow. `tests/ci-workflow.bats`
+fails when the list differs from the guard job's suite plus the matrix, when
+this section holds more than one code block, and when the block holds a command
 other than `nix develop -c bats <path>` or `git diff --check`. Its checks live
 in `tests/ci-workflow-check.py`.
 
