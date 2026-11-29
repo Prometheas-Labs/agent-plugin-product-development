@@ -229,21 +229,39 @@ def spec_docs(feature_dir):
     return sorted(p for p in Path(feature_dir).glob("*.md") if p.name not in NOT_SPEC)
 
 
+def headings(lines):
+    """Map line index -> (level, title) for each ATX heading outside fenced
+    code blocks. A heading inside a code example is text, not structure."""
+    found, fence = {}, None
+    for i, line in enumerate(lines):
+        if fence is not None:
+            if re.fullmatch(r" {0,3}" + re.escape(fence[0]) + "{" + str(len(fence)) + r",}\s*", line):
+                fence = None
+            continue
+        m = re.match(r" {0,3}(~{3,}|`{3,})", line)
+        if m and not (m.group(1)[0] == "`" and "`" in line[m.end() :]):
+            fence = m.group(1)
+            continue
+        h = HEADING.match(line)
+        if h:
+            found[i] = (len(h.group(1)), h.group(2))
+    return found
+
+
+def section_end(lines, heads, at):
+    """Index of the first heading after `at` at its level or higher."""
+    level = heads[at][0]
+    return next((j for j in sorted(heads) if j > at and heads[j][0] <= level), len(lines))
+
+
 def find_units(lines):
     """Map unit ID -> (start, end) line indexes, end exclusive."""
+    heads = headings(lines)
     units = {}
-    for i, line in enumerate(lines):
-        m = UNIT_HEADING.match(line)
-        if not m:
-            continue
-        level = len(m.group(1))
-        end = len(lines)
-        for j in range(i + 1, len(lines)):
-            h = HEADING.match(lines[j])
-            if h and len(h.group(1)) <= level:
-                end = j
-                break
-        units[m.group(2)] = (i, end)
+    for i in heads:
+        m = UNIT_HEADING.match(lines[i])
+        if m:
+            units[m.group(2)] = (i, section_end(lines, heads, i))
     return units
 
 
@@ -263,14 +281,10 @@ def section_matches(lines, anchor):
     """
     want = [part.strip() for part in anchor.split(">")]
     stack, matches = [], []
-    for i, line in enumerate(lines):
-        h = HEADING.match(line)
-        if not h:
-            continue
-        level = len(h.group(1))
+    for i, (level, title) in sorted(headings(lines).items()):
         while stack and stack[-1][0] >= level:
             stack.pop()
-        stack.append((level, h.group(2)))
+        stack.append((level, title))
         if [title for _, title in stack][-len(want):] == want:
             matches.append(i)
     return matches
@@ -279,13 +293,13 @@ def section_matches(lines, anchor):
 def section_parents(lines, at):
     """Indexes of the heading at `at` and its parent headings, outermost
     first, without the document title."""
+    heads = headings(lines)
     chain = [at]
-    level = len(HEADING.match(lines[at]).group(1))
-    for i in range(at - 1, -1, -1):
-        h = HEADING.match(lines[i])
-        if h and 1 < len(h.group(1)) < level:
+    level = heads[at][0]
+    for i in sorted((i for i in heads if i < at), reverse=True):
+        if 1 < heads[i][0] < level:
             chain.insert(0, i)
-            level = len(h.group(1))
+            level = heads[i][0]
     return chain
 
 
@@ -387,9 +401,8 @@ def base_check(feature_dir, change_dir, deltas_dir=None):
                 if not found and ">" in anchor:
                     problems.append(f"{label}: section '{anchor}' names no heading in {name}")
                 if len(found) > 1:
-                    example = " > ".join(
-                        [HEADING.match(lines[j]).group(2) for j in section_parents(lines, found[0])]
-                    )
+                    heads = headings(lines)
+                    example = " > ".join(heads[j][1] for j in section_parents(lines, found[0]))
                     problems.append(
                         f"{label}: section '{anchor}' matches {len(found)} headings in {name}; "
                         f"name it by its heading path, such as '{example}'"
@@ -430,16 +443,7 @@ def apply_delta(target, entries):
             found = section_matches(lines, title)
             if len(found) > 1:
                 raise InputError(f"section '{title}' is ambiguous in {target.name}")
-            at = None
-            if found:
-                i = found[0]
-                level = len(HEADING.match(lines[i]).group(1))
-                at = len(lines)
-                for j in range(i + 1, len(lines)):
-                    h2 = HEADING.match(lines[j])
-                    if h2 and len(h2.group(1)) <= level:
-                        at = j
-                        break
+            at = section_end(lines, headings(lines), found[0]) if found else None
             if at is None:
                 lines += ["", "## " + title, ""] if lines else ["## " + title, ""]
                 at = len(lines)

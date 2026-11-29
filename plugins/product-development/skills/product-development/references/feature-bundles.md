@@ -76,7 +76,7 @@ Only canonization changes the meaning of a feature spec. Edits that don't change
 
 A spec unit is an independently changeable section of a feature spec with a stable ID. Deltas add, modify and remove whole units, so the unit is the smallest thing two changes can collide on.
 
-- A unit is a heading whose text starts with the unit's ID, then a space and a short name: `### FR-12 Invitation expiry`. The unit runs to the next heading at the same level or higher. Headings inside a unit sit at a deeper level.
+- A unit is a heading whose text starts with the unit's ID, then a space and a short name: `### FR-12 Invitation expiry`. The unit runs to the next heading at the same level or higher. Headings inside a unit sit at a deeper level. A heading inside a fenced code block is text: it neither starts nor ends a unit, and a `Section:` anchor never names it.
 - An ID is an uppercase prefix, a hyphen and a number: `FR-12`, `NFR-03`, `MEM-02`. `FR` and `NFR` are for functional and non-functional requirements. A facet may declare its own prefix, such as `MEM` for membership rules; the feature overview lists each facet's prefixes.
 - IDs are unique within the feature and never reused, even after the unit is removed. A new unit takes the next free number for its prefix, checked against the feature spec, the change archive and the changes in flight.
 - A unit keeps its ID when it moves between facet specs of the same feature. A unit that moves to another feature keeps its ID when the receiving feature has not used it, and otherwise takes the next free ID there. See [Moving a unit](changes-and-deltas.md#moving-a-unit).

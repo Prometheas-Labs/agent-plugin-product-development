@@ -80,6 +80,7 @@ joined() {
   grep -q "A unit is a heading whose text starts with the unit's ID" <<< "$text"
   grep -q "IDs are unique within the feature and never reused" <<< "$text"
   grep -q "A scenario file at the feature root is a spec unit as a whole file" <<< "$text"
+  grep -q "A heading inside a fenced code block is text: it neither starts nor ends a unit" <<< "$text"
 }
 
 @test "feature spec is written in durable tense and changes only by canonization" {
@@ -737,6 +738,93 @@ DELTA
   [ "$status" -eq 0 ]
   # MEM-03 lands in the Guests section, after MEM-02 and before the glossary.
   [ "$(grep -n '^#### MEM-02\|^#### MEM-03\|^## Glossary' "$feature/roles.md" | cut -d' ' -f2 | tr '\n' ' ')" = "MEM-02 MEM-03 Glossary " ]
+  rm -rf "$work"
+}
+
+@test "helper: headings inside a fenced code example are not sections or unit boundaries" {
+  local work feature
+  work="$(mktemp -d)"
+  feature="$work/f"
+  mkdir -p "$feature/changes/c/deltas"
+  cat > "$feature/export.md" <<'DOC'
+# Export
+
+## Requirements
+
+### FR-01 Export header
+
+An exported calendar file starts with this header:
+
+~~~markdown
+## Requirements
+# Calendar export
+~~~
+
+The events follow the header.
+
+### FR-02 Export format
+
+An export is a Markdown file.
+DOC
+  cat > "$feature/changes/c/deltas/export.delta.md" <<'DELTA'
+# Delta: export.md
+
+## ADDED
+
+### FR-03
+
+Section: Requirements
+
+Text:
+
+~~~markdown
+### FR-03 Export name
+
+An export is named for its calendar.
+~~~
+
+## MODIFIED
+
+### FR-01
+
+Base text:
+
+~~~~markdown
+### FR-01 Export header
+
+An exported calendar file starts with this header:
+
+~~~markdown
+## Requirements
+# Calendar export
+~~~
+
+The events follow the header.
+~~~~
+
+New text:
+
+~~~~markdown
+### FR-01 Export header
+
+An exported calendar file starts with this header:
+
+~~~markdown
+## Requirements
+# Calendar export
+~~~
+
+The events follow the header, oldest first.
+~~~~
+DELTA
+  run python3 "$DELTAS" base-check "$feature" "$feature/changes/c"
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+  run python3 "$DELTAS" canonize "$feature" c --date 2026-12-01
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+  grep -qx "The events follow the header, oldest first." "$feature/export.md"
+  [ "$(grep -cx '## Requirements' "$feature/export.md")" -eq 2 ]
+  # FR-03 joins the real Requirements section, after FR-02.
+  [ "$(grep -o '^### FR-0[0-9]' "$feature/export.md" | tr '\n' ' ')" = "### FR-01 ### FR-02 ### FR-03 " ]
   rm -rf "$work"
 }
 
