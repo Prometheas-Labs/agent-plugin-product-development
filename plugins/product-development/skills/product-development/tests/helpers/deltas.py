@@ -509,26 +509,53 @@ def apply_delta(target, entries):
         units = find_units(lines)
         if e["section"] == "MODIFIED":
             s, t = units[e["unit"]]
-            lines[s:t] = e["fields"]["New text"].split("\n") + [""]
+            new = payload(e["fields"]["New text"])
+            lines[s:t] = new + [""]
+            squeeze(lines, s + len(new))
+            squeeze(lines, s)
         elif e["section"] == "REMOVED":
             s, t = units[e["unit"]]
             del lines[s:t]
+            squeeze(lines, s)
         else:
-            new = e["fields"]["Text"].split("\n")
+            new = payload(e["fields"]["Text"])
             title = e["fields"]["Section"]
             found = section_matches(lines, title)
             if len(found) > 1:
                 raise InputError(f"section '{title}' is ambiguous in {target.name}")
             at = section_end(lines, headings(lines), found[0]) if found else None
             if at is None:
+                while lines and not lines[-1].strip():
+                    lines.pop()
                 lines += ["", "## " + title, ""] if lines else ["## " + title, ""]
                 at = len(lines)
-            while at > 0 and lines[at - 1] == "":
+            while at > 0 and not lines[at - 1].strip():
                 at -= 1
             lines[at:at] = [""] + new + [""]
-    text = "\n".join(lines)
-    text = re.sub(r"\n{3,}", "\n\n", text).rstrip("\n") + "\n"
-    target.write_text(text)
+            squeeze(lines, at + 1 + len(new))
+            squeeze(lines, at)
+    target.write_text("\n".join(lines).rstrip("\n") + "\n")
+
+
+def payload(text):
+    """A unit's lines from its delta text, without trailing blank lines."""
+    lines = text.split("\n")
+    while lines and not lines[-1].strip():
+        lines.pop()
+    return lines
+
+
+def squeeze(lines, at):
+    """Collapse the run of blank lines at an edit boundary, index `at`, to
+    one. Blank lines elsewhere, such as inside an untouched unit's fenced
+    example, are left as they are."""
+    s, e = at, at
+    while s > 0 and not lines[s - 1].strip():
+        s -= 1
+    while e < len(lines) and not lines[e].strip():
+        e += 1
+    if e - s > 1:
+        lines[s:e] = [""]
 
 
 def held_files(change_dir):

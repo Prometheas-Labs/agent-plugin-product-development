@@ -1024,6 +1024,25 @@ overview_linking() {
   rm -rf "$work"
 }
 
+@test "helper: editing one unit keeps blank lines inside another" {
+  local work feature before
+  work="$(mktemp -d)"
+  feature="$work/f"
+  mkdir -p "$feature/changes/c/deltas"
+  # FR-01's fenced example holds two blank lines in a row, which are part
+  # of its literal text and of any base text recorded for it.
+  printf '%s\n' '# A' '' '## Requirements' '' '### FR-01 One' '' '~~~text' 'first' '' '' 'second' '~~~' '' '### FR-02 Two' '' 'Two.' '' '### FR-03 Three' '' 'Three.' > "$feature/a.md"
+  before="$(sed -n '/^### FR-01/,/^### FR-02/p' "$feature/a.md")"
+  printf '%s\n' '# Delta: a.md' '' '## MODIFIED' '' '### FR-02' '' 'Base text:' '' '~~~markdown' '### FR-02 Two' '' 'Two.' '~~~' '' \
+    'New text:' '' '~~~markdown' '### FR-02 Two' '' 'Two, revised.' '~~~' '' '## REMOVED' '' '### FR-03' '' 'Base text:' '' '~~~markdown' '### FR-03 Three' '' 'Three.' '~~~' \
+    > "$feature/changes/c/deltas/a.delta.md"
+  run python3 "$DELTAS" canonize "$feature" c --date 2026-12-01
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+  [ "$(sed -n '/^### FR-01/,/^### FR-02/p' "$feature/a.md")" = "$before" ]
+  [ "$(cat "$feature/a.md")" = "$(printf '%s\n' '# A' '' '## Requirements' '' '### FR-01 One' '' '~~~text' 'first' '' '' 'second' '~~~' '' '### FR-02 Two' '' 'Two, revised.')" ]
+  rm -rf "$work"
+}
+
 @test "helper: a stale whole-file base text is refused and changes nothing" {
   stage_fixture
   # The shipped scenario file drifts after decline-with-note recorded it as base text.
