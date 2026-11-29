@@ -61,7 +61,7 @@ Before a design or plan, run idea discovery: a subagent reads `ideas/` and repor
 
 ### Project Setup
 
-**Trigger:** The project does not yet have a `docs/product/` directory, or the user asks to "initialize product docs" or "set up product documentation."
+**Trigger:** The project does not yet have a `docs/product/` directory or is missing one of the scaffold files listed under Output, or the user asks to "initialize product docs" or "set up product documentation."
 
 **Process:** Run the initialization script (`scripts/init.sh`) to scaffold the documentation structure, including the three stage directories. The script uses templates with placeholders, auto-detects project context (name, surfaces), and prompts the user for domain-specific values. Consult `references/initialization.md` for the full workflow.
 
@@ -70,7 +70,7 @@ Before a design or plan, run idea discovery: a subagent reads `ideas/` and repor
 - `docs/product/AGENTS.md` — agent guidance for organizing product docs
 - `docs/product/ideas/AGENTS.md`, `docs/product/shaping/AGENTS.md`, `docs/product/features/AGENTS.md` — the three stage directories, each with its agent guidance
 
-**This workflow runs once per project.** Skip if `docs/product/README.md` already exists.
+**This workflow runs once per project.** Skip only when every scaffold file exists: `docs/product/README.md`, `docs/product/AGENTS.md`, `docs/product/ideas/AGENTS.md`, `docs/product/shaping/AGENTS.md` and `docs/product/features/AGENTS.md`. If any is missing, for example after an interrupted run, re-run `scripts/init.sh`. It never overwrites, so it fills only the gaps.
 
 ### Foundation workflow
 

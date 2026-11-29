@@ -641,6 +641,30 @@ EOF
   [ "$surface" -lt "$promotion" ]
 }
 
+@test "re-running after a partial run fills the missing scaffold files and keeps the rest" {
+  mkdir -p "$TEST_PROJECT/docs/product"
+  echo "kept README" > "$TEST_PROJECT/docs/product/README.md"
+
+  run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
+  [ "$status" -eq 0 ]
+  [ "$(cat "$TEST_PROJECT/docs/product/README.md")" = "kept README" ]
+  [ -f "$TEST_PROJECT/docs/product/AGENTS.md" ]
+  for stage in ideas shaping features; do
+    [ -f "$TEST_PROJECT/docs/product/$stage/AGENTS.md" ]
+  done
+}
+
+@test "Project Setup skips only when every scaffold file exists" {
+  local setup
+  setup=$(sed -n '/^### Project Setup/,/^### Foundation workflow/p' "$SCRIPT_DIR/SKILL.md")
+  grep -q "Skip only when every scaffold file exists" <<< "$setup"
+  grep -q 're-run `scripts/init.sh`' <<< "$setup"
+  refute_grep -q 'Skip if `docs/product/README.md` already exists' <<< "$setup"
+  for file in README.md AGENTS.md ideas/AGENTS.md shaping/AGENTS.md features/AGENTS.md; do
+    grep -qF "docs/product/$file" <<< "$setup"
+  done
+}
+
 @test "changes to ratified specs go through shaping and promotion, not in-place edits" {
   run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
   [ "$status" -eq 0 ]

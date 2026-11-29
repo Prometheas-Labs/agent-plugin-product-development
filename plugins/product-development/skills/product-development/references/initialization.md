@@ -14,7 +14,7 @@ Set up the `docs/product/` directory structure for a project that will use the p
 | `docs/product/shaping/AGENTS.md` | `shaping/` stage: changes being worked out, including draft PRDs and TRDs |
 | `docs/product/features/AGENTS.md` | `features/` stage: ratified changes and shipped feature specs |
 
-Each stage directory gets its own `AGENTS.md` that says when agents read the stage and when they stay out. Files that already exist are skipped — the script never overwrites. A stage directory that already exists keeps its content and gains an `AGENTS.md` only if it has none.
+Each stage directory gets its own `AGENTS.md` that says when agents read the stage and when they stay out. Files that already exist are skipped — the script never overwrites. If any scaffold file is missing, for example after an interrupted run, run the script again: it creates only the missing files. A stage directory that already exists keeps its content and gains an `AGENTS.md` only if it has none.
 
 ## Running the script
 
