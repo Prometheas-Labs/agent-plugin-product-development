@@ -21,7 +21,7 @@ Before shaping, classify what discovery found. Each class is a change, or a line
 |----------------|------|
 | Independent new feature | A change in `shaping/` that creates a new feature bundle when ratified |
 | Incremental amendment | A small change, with deltas against the existing feature spec |
-| Evolution or migration | A change in `shaping/` whose shaping document names its target feature with `x-amends: <feature-id>`. The ratified feature spec stays in force while the change is worked out. |
+| Evolution or migration | A change in `shaping/` whose shaping document names its target feature with `x-amends: {feature}`. The ratified feature spec stays in force while the change is worked out. |
 | Fundamental change | A change whose deltas replace most of the feature's spec units, or a lineage event (split, merge or drop) recorded in the lineage log `features/log.md` |
 
 There is no competing feature directory for work on an existing feature. Work that evolves a feature is a change to that feature's bundle, so the feature keeps one lineage. Creating a new feature beside an existing one, or splitting one, is a decision the maintainer makes through the promotion PR.
@@ -33,45 +33,45 @@ A change's state comes from its path, plus two recorded signals:
 | State | Where the change sits | Signal | OKF `status` |
 |-------|----------------------|--------|--------------|
 | Idea | `ideas/` | — | `draft` |
-| Shaping | `shaping/<feature-id>--<change>/` | — | `draft` |
-| In review | `shaping/<feature-id>--<change>/` | Its promotion PR is open | `draft` |
-| Ratified | `features/<feature-id>/changes/<change>/` | Its promotion PR merged | `stable` |
-| Shipped | `features/<feature-id>/changes/<change>/` | A feature-log entry records the ship signal | `stable` |
-| Canonized | `features/<feature-id>/changes/archive/YYYY-MM-DD-<change>/` | — | `deprecated` |
+| Shaping | `shaping/{feature}--{change}/` | — | `draft` |
+| In review | `shaping/{feature}--{change}/` | Its promotion PR is open | `draft` |
+| Ratified | `features/{feature}/changes/{change}/` | Its promotion PR merged | `stable` |
+| Shipped | `features/{feature}/changes/{change}/` | A feature-log entry records the ship signal | `stable` |
+| Canonized | `features/{feature}/changes/archive/YYYY-MM-DD-{change}/` | — | `deprecated` |
 | Dropped | Deleted | A lineage-log entry records the drop and its reason | — |
 
 Ratified and Shipped share a path. Read the feature log to tell them apart: a Shipped change has a Shipped entry. In review is read from the forge, not the tree.
 
 ## Naming
 
-- `<change>` is lowercase kebab-case and names what the change does: `invite-expiry`, `decline-with-note`. A feature's first version is a change like any other; name it for what it delivers.
+- `{change}` is lowercase kebab-case and names what the change does: `invite-expiry`, `decline-with-note`. A feature's first version is a change like any other; name it for what it delivers.
 - A change name is unique within its feature, including the change archive.
-- While shaped, a change lives in `shaping/<feature-id>--<change>/`, one directory per change. `<feature-id>` is the feature it creates or amends. A shaping directory never holds more than one change.
-- A change to an existing feature names it in its shaping document's front matter, `x-amends: <feature-id>`. A change that creates a feature has no `x-amends`.
+- While shaped, a change lives in `shaping/{feature}--{change}/`, one directory per change. `{feature}` is the feature it creates or amends. A shaping directory never holds more than one change.
+- A change to an existing feature names it in its shaping document's front matter, `x-amends: {feature}`. A change that creates a feature has no `x-amends`.
 
 ## Change directory
 
 ```
-shaping/<feature-id>--<change>/          while shaped and in review
-  <change>.md                            shaping document (type: shaping)
+shaping/{feature}--{change}/          while shaped and in review
+  {change}.md                            shaping document (type: shaping)
   PRD.md                                 type: prd
   TRD.md                                 type: trd
-  deltas/<facet>.delta.md                type: delta
+  deltas/{facet}.delta.md                type: delta
   stories/US-<NNN>-<short-name>.md       type: story
   scenarios/*.feature
 
-features/<feature-id>/changes/<change>/  once ratified, until canonized
+features/{feature}/changes/{change}/  once ratified, until canonized
   (the same files)
 ```
 
-The promotion PR moves the PRD, TRD, deltas, stories and scenarios from the shaping directory to `features/<feature-id>/changes/<change>/`, sets their `status` to `stable`, adds a Ratified entry to the feature log, and deletes the shaping directory. The shaping document either moves with the change or is absorbed into the PRD; the PRD keeps the evidence and the rejected alternatives either way. For a new feature, the promotion PR also creates the feature bundle: the feature overview, `log.md` and `changes/`.
+The promotion PR moves the PRD, TRD, deltas, stories and scenarios from the shaping directory to `features/{feature}/changes/{change}/`, sets their `status` to `stable`, adds a Ratified entry to the feature log, and deletes the shaping directory. The shaping document either moves with the change or is absorbed into the PRD; the PRD keeps the evidence and the rejected alternatives either way. For a new feature, the promotion PR also creates the feature bundle: the feature overview, `log.md` and `changes/`.
 
 ## Deltas
 
 A delta lists the spec units a change adds, modifies or removes in one feature spec document. Write one delta per document the change touches:
 
-- `deltas/<facet>.delta.md` targets the facet spec `<facet>.md`.
-- `deltas/<feature-id>-spec.delta.md` targets the feature overview.
+- `deltas/{facet}.delta.md` targets the facet spec `{facet}.md`.
+- `deltas/{feature}-spec.delta.md` targets the feature overview.
 - A delta that creates a new facet spec targets a document that does not exist yet; canonization creates it from the delta's added units.
 
 List a scenario or story file in the delta of the facet whose behavior it covers. Template: `templates/documents/delta.md.tmpl`.
@@ -171,7 +171,7 @@ The overlap check finds concurrent changes that target the same spec units, so t
 
 **When:** when a change's promotion PR is prepared, and again just before it merges.
 
-**Compare** the change's deltas against every other change to the same feature that has not been canonized: ratified and shipped changes in `features/<feature-id>/changes/`, changes in `shaping/<feature-id>--*/`, and open promotion PRs for the feature. Report every unit that:
+**Compare** the change's deltas against every other change to the same feature that has not been canonized: ratified and shipped changes in `features/{feature}/changes/`, changes in `shaping/{feature}--*/`, and open promotion PRs for the feature. Report every unit that:
 
 - another change also modifies or removes;
 - another change adds with the same ID, even when the two units mean different things;
@@ -246,12 +246,12 @@ The skill's test fixture, `tests/fixtures/two-canonizations/`, runs exactly thes
 
 ## Shipping and canonization
 
-Each project names its **ship signal**, the event that makes a change live: a merge to the default branch, a release, a feature flag reaching everyone. When it fires, a Shipped entry in the feature log records the evidence. The change stays in `changes/<change>/`; it is now Shipped, and canonization is due.
+Each project names its **ship signal**, the event that makes a change live: a merge to the default branch, a release, a feature flag reaching everyone. When it fires, a Shipped entry in the feature log records the evidence. The change stays in `changes/{change}/`; it is now Shipped, and canonization is due.
 
-**Canonization** makes the shipped change part of the feature spec. It accounts for each requirement and scenario in the change as shipped, changed or deferred, runs the base check, applies the deltas as reconciled with that accounting, moves the change's stories and scenarios to the feature root, archives the change to `changes/archive/YYYY-MM-DD-<change>/` dated the day of canonization, and writes a Canonized entry in the feature log. Deferred units are left out of the spec and become shaping items; changed units carry the text the maintainer approved. The archive keeps the ratified deltas unchanged.
+**Canonization** makes the shipped change part of the feature spec. It accounts for each requirement and scenario in the change as shipped, changed or deferred, runs the base check, applies the deltas as reconciled with that accounting, moves the change's stories and scenarios to the feature root, archives the change to `changes/archive/YYYY-MM-DD-{change}/` dated the day of canonization, and writes a Canonized entry in the feature log. Deferred units are left out of the spec and become shaping items; changed units carry the text the maintainer approved. The archive keeps the ratified deltas unchanged.
 
 The step-by-step canonization workflow comes with #21 (canonize shipped changes into the feature spec). This reference defines the contract it consumes.
 
 ## Changing a ratified change
 
-A ratified change records an approval, so a change in its meaning needs one too. Draft the revision in `shaping/<feature-id>--<change>/` and open a promotion PR for it. Its destination, `changes/<change>/`, already exists, so promotion stops and the maintainer decides how the revision lands. Edits that don't change meaning (typos, links, clarifications) may go in directly.
+A ratified change records an approval, so a change in its meaning needs one too. Draft the revision in `shaping/{feature}--{change}/` and open a promotion PR for it. Its destination, `changes/{change}/`, already exists, so promotion stops and the maintainer decides how the revision lands. Edits that don't change meaning (typos, links, clarifications) may go in directly.

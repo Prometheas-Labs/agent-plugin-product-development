@@ -2,7 +2,8 @@
 
 The Product Development methodology as a portable agent plugin. It guides
 features through the product development lifecycle from idea to implementation
-plan, producing artifacts that feed the next workflow.
+plan, producing artifacts that feed the next workflow, and keeps each feature's
+spec true as its changes ship.
 
 The canonical methodology lives in
 `skills/product-development/`. Marketplace manifests and adapter wrappers expose
@@ -17,7 +18,7 @@ This plugin guides agents through product artifacts in a deliberate sequence,
 with human review gates between each workflow:
 
 ```text
-Project Setup  ->  Foundation workflow  ->  Discovery and Design  ->  Requirements  ->  User Stories  ->  BDD Scenarios  ->  Promotion  ->  Implementation Planning
+Project Setup  ->  Foundation workflow  ->  Discovery and Design  ->  Requirements  ->  User Stories  ->  BDD Scenarios  ->  Promotion  ->  Implementation Planning  ->  Canonization
                                                                    |                 |                 |                  |              |
                                                             Design Approval  PRD/TRD Approval   Story Approval    Scenario Approval Ratification
                                                            + Foundation Gate
@@ -36,6 +37,14 @@ changes being worked out, including draft PRDs and TRDs. `features/` holds
 ratified changes and shipped feature specs, which are the requirements.
 Merging a change's promotion PR ratifies it and moves it into `features/`.
 Code alone never admits a spec.
+
+Each feature has a feature bundle in `features/{feature}/`. Its feature spec
+describes shipped behavior only. Every PRD and TRD describes a change, including
+a feature's first version, and each change carries deltas: the spec units it
+adds, modifies or removes, with base text for each one it modifies or removes.
+When a change ships, canonization applies its deltas to the feature spec and
+archives the change. An overlap check and a base check stop two changes to one
+feature from silently overwriting each other.
 
 ## Start A Product Workflow
 
@@ -74,14 +83,16 @@ At each gate, you can:
 | Project Setup | Documentation structure | `docs/product/README.md`, `docs/product/AGENTS.md` |
 | Foundation workflow | Constitution | `docs/product/constitution.md`, `docs/product/constitutions/constitution-vX.Y.Z.md` |
 | Foundation workflow | Product vision | `docs/product/vision.md`, `docs/product/visions/vision-vX.Y.Z.md` |
-| Discovery and Design | Shaping document | `docs/product/shaping/{feature}/` |
-| Requirements | PRD | `docs/product/shaping/{feature}/PRD.md` |
-| Requirements | TRD | `docs/product/shaping/{feature}/TRD.md` |
-| User Stories | User stories | `docs/product/shaping/{feature}/stories/*.md` |
-| BDD Scenarios | Platform scenarios | `docs/product/shaping/{feature}/scenarios/*.feature` |
+| Discovery and Design | Shaping document | `docs/product/shaping/{feature}--{change}/` |
+| Requirements | PRD | `docs/product/shaping/{feature}--{change}/PRD.md` |
+| Requirements | TRD | `docs/product/shaping/{feature}--{change}/TRD.md` |
+| Requirements | Deltas | `docs/product/shaping/{feature}--{change}/deltas/{facet}.delta.md` |
+| User Stories | User stories | `docs/product/shaping/{feature}--{change}/stories/*.md` |
+| BDD Scenarios | Platform scenarios | `docs/product/shaping/{feature}--{change}/scenarios/*.feature` |
 | BDD Scenarios | Surface scenarios | `apps/{surface}/docs/features/{feature}/scenarios/*.feature` |
-| Promotion | Ratified change | `docs/product/features/{feature}/` |
+| Promotion | Ratified change | `docs/product/features/{feature}/changes/{change}/` |
 | Implementation Planning | Implementation plan | `docs/plans/YYYY-MM-DD-<topic>.md` |
+| Ship Signal and Canonization | Feature spec, feature log, archived change | `docs/product/features/{feature}/` |
 
 Platform-level artifacts describe what the product does regardless of which app
 surface delivers it. Surface-specific artifacts capture behavior tied to a
@@ -139,18 +150,23 @@ All TRDs must follow the vendor-agnostic facade pattern.
 
 ## Specification Evolution
 
-Product specs are living artifacts:
+Product specs evolve through ratified changes:
 
-- PRDs and TRDs keep a changelog recording date, change, and rationale.
+- The feature spec describes shipped behavior in durable tense and changes only
+  when a shipped change is canonized into it.
 - A change to requirements, stories or scenarios is drafted in `shaping/` and
   ratified by a promotion PR, like a new feature. Only edits that don't change
   meaning (typos, links, clarifications) go directly into ratified documents.
-- User stories progress through a lifecycle from Draft to Ready to In Progress
-  to Done to Archived.
+- A change's PRD and TRD are its dated record, so planning tense is fine in
+  them. They have no changelog: each feature's `log.md` records its history and
+  reasons, and `features/log.md` records feature splits, merges and drops.
+- A change keeps its own stories and scenarios until canonization moves them to
+  the feature root.
 - BDD scenarios are living and self-verifying; when behavior changes, scenarios
   update and the test suite validates the spec.
 - Governance docs such as constitution and vision are never edited after
   approval; a new version supersedes the old one.
 
-When incremental updates are insufficient, supersede with a new document instead
-of editing beyond recognition.
+A change that would replace most of a feature's spec units is a fundamental
+change: its deltas replace them, or it is a feature split, merge or drop
+recorded in the lineage log.

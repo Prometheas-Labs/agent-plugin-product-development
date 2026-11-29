@@ -58,8 +58,8 @@ joined() {
 @test "feature bundle reference lays out the bundle, its changes and its archive" {
   local ref="$SCRIPT_DIR/references/feature-bundles.md"
   [ -f "$ref" ]
-  for entry in 'log.md' '<feature-id>-spec.md' '<facet>.md' 'changes/<change>/' \
-      'deltas/<facet>.delta.md' 'changes/archive/YYYY-MM-DD-<change>/' 'stories/' 'scenarios/\*.feature'; do
+  for entry in 'log.md' '{feature}-spec.md' '{facet}.md' 'changes/{change}/' \
+      'deltas/{facet}.delta.md' 'changes/archive/YYYY-MM-DD-{change}/' 'stories/' 'scenarios/\*.feature'; do
     grep -q "^ *$entry" "$ref" || { echo "layout misses $entry" >&2; return 1; }
   done
   grep -q "The feature root holds shipped behavior only" "$ref"
@@ -69,9 +69,9 @@ joined() {
 @test "feature bundle reference maps OKF status from the path" {
   local ref="$SCRIPT_DIR/references/feature-bundles.md"
   grep -qE '^\| `ideas/`, `shaping/` \| `draft` \|$' "$ref"
-  grep -qE '^\| `features/<feature-id>/changes/<change>/` .*\| `stable` \|$' "$ref"
+  grep -qE '^\| `features/{feature}/changes/{change}/` .*\| `stable` \|$' "$ref"
   grep -qE '^\| Feature spec, .*\| `stable` \|$' "$ref"
-  grep -qE '^\| `features/<feature-id>/changes/archive/` \| `deprecated` \|$' "$ref"
+  grep -qE '^\| `features/{feature}/changes/archive/` \| `deprecated` \|$' "$ref"
 }
 
 @test "spec units are headings that start with a stable ID, and scenario files are whole-file units" {
@@ -126,24 +126,24 @@ joined() {
   for class in "Independent new feature" "Incremental amendment" "Evolution or migration" "Fundamental change"; do
     grep -qE "^\| $class \|" "$ref" || { echo "missing classification $class" >&2; return 1; }
   done
-  grep -q 'x-amends: <feature-id>' "$ref"
+  grep -q 'x-amends: {feature}' "$ref"
 }
 
 @test "change states come from the path and two signals, with the OKF status mapping" {
   local ref="$SCRIPT_DIR/references/changes-and-deltas.md"
   grep -qE '^\| Idea \| `ideas/` \| — \| `draft` \|$' "$ref"
-  grep -qE '^\| Shaping \| `shaping/<feature-id>--<change>/` \| — \| `draft` \|$' "$ref"
-  grep -qE '^\| In review \| `shaping/<feature-id>--<change>/` \| Its promotion PR is open \| `draft` \|$' "$ref"
-  grep -qE '^\| Ratified \| `features/<feature-id>/changes/<change>/` \| Its promotion PR merged \| `stable` \|$' "$ref"
-  grep -qE '^\| Shipped \| `features/<feature-id>/changes/<change>/` \| A feature-log entry records the ship signal \| `stable` \|$' "$ref"
-  grep -qE '^\| Canonized \| `features/<feature-id>/changes/archive/YYYY-MM-DD-<change>/` \| — \| `deprecated` \|$' "$ref"
+  grep -qE '^\| Shaping \| `shaping/{feature}--{change}/` \| — \| `draft` \|$' "$ref"
+  grep -qE '^\| In review \| `shaping/{feature}--{change}/` \| Its promotion PR is open \| `draft` \|$' "$ref"
+  grep -qE '^\| Ratified \| `features/{feature}/changes/{change}/` \| Its promotion PR merged \| `stable` \|$' "$ref"
+  grep -qE '^\| Shipped \| `features/{feature}/changes/{change}/` \| A feature-log entry records the ship signal \| `stable` \|$' "$ref"
+  grep -qE '^\| Canonized \| `features/{feature}/changes/archive/YYYY-MM-DD-{change}/` \| — \| `deprecated` \|$' "$ref"
   grep -qE '^\| Dropped \| Deleted \| A lineage-log entry records the drop and its reason \| — \|$' "$ref"
 }
 
 @test "a shaping directory holds one change and is named for its feature and change" {
   local text
   text=$(joined "$SCRIPT_DIR/references/changes-and-deltas.md")
-  grep -q 'While shaped, a change lives in `shaping/<feature-id>--<change>/`, one directory per change' <<< "$text"
+  grep -q 'While shaped, a change lives in `shaping/{feature}--{change}/`, one directory per change' <<< "$text"
   grep -q "A change name is unique within its feature, including the change archive" <<< "$text"
 }
 
@@ -351,4 +351,101 @@ stage_fixture() {
   grep -q "stories/US-001-respond-to-invitation.md: the change revises a feature-root file its deltas do not list" <<< "$output"
   [ -d "$FEATURE/changes/invite-expiry" ]
   rm -rf "$WORK"
+}
+
+# --- The skill uses the change model ---
+
+@test "skill links the feature bundle and change references and summarizes the model" {
+  grep -q "references/feature-bundles.md" "$SCRIPT_DIR/SKILL.md"
+  grep -q "references/changes-and-deltas.md" "$SCRIPT_DIR/SKILL.md"
+  grep -q "^## Feature Bundles and Changes" "$SCRIPT_DIR/SKILL.md"
+  grep -q "^### Ship Signal and Canonization" "$SCRIPT_DIR/SKILL.md"
+  grep -q "#21 (canonize shipped changes into the feature spec)" "$SCRIPT_DIR/SKILL.md"
+}
+
+@test "lifecycle map ends with the ship signal and canonization" {
+  local map
+  map=$(sed -n '/^## Lifecycle Map/,/^## Stages/p' "$SCRIPT_DIR/SKILL.md")
+  grep -q "overlap check; promotion PR moves the change to features/{feature}/changes/{change}/" <<< "$map"
+  grep -q "ship signal fires" <<< "$map"
+  grep -q "^Canonization .*base check" <<< "$map"
+}
+
+@test "discovery classifies the work and never creates a competing feature directory" {
+  local text
+  text=$(joined "$SCRIPT_DIR/SKILL.md")
+  grep -q "Classify the work as a new feature, an incremental amendment, an evolution or migration, or a fundamental change" <<< "$text"
+  grep -q "never a competing feature directory" <<< "$text"
+  grep -q 'x-amends: {feature}' <<< "$text"
+}
+
+@test "requirements produce the change's PRD, TRD and deltas" {
+  grep -q 'docs/product/shaping/{feature}--{change}/deltas/{facet}.delta.md' "$SCRIPT_DIR/SKILL.md"
+  grep -q "^## Deltas" "$SCRIPT_DIR/references/requirements.md"
+  grep -q "Every PRD and TRD describes a change, including a feature's first version" "$SCRIPT_DIR/references/requirements.md"
+}
+
+@test "no workflow file still uses the one-directory-per-feature shaping layout" {
+  for file in SKILL.md docs/METHODOLOGY.md references/requirements.md references/user-stories.md \
+      references/bdd-scenarios.md templates/AGENTS.md.tmpl templates/README.md.tmpl \
+      templates/shaping/AGENTS.md.tmpl templates/features/AGENTS.md.tmpl; do
+    refute_grep -q 'shaping/{feature}/' "$SCRIPT_DIR/$file"
+  done
+  refute_grep -q 'shaping/{feature}/' "$REPO_ROOT/plugins/product-development/README.md"
+}
+
+@test "PRDs and TRDs carry no changelog; the feature log records history" {
+  refute_grep -q "^## Changelog" "$SCRIPT_DIR/references/requirements.md"
+  refute_grep -q "Every PRD and TRD ends with a changelog" "$SCRIPT_DIR/references/requirements.md"
+  refute_grep -q "^## Changelog" "$SCRIPT_DIR/docs/METHODOLOGY.md"
+  refute_grep -q "Living document with changelog" "$SCRIPT_DIR/docs/METHODOLOGY.md" "$SCRIPT_DIR/SKILL.md"
+  grep -q "^## Feature Log Conventions" "$SCRIPT_DIR/docs/METHODOLOGY.md"
+  grep -q "PRDs and TRDs have no changelog section" "$SCRIPT_DIR/references/requirements.md"
+  refute_grep -q "PRDs and TRDs keep a changelog" "$REPO_ROOT/plugins/product-development/README.md"
+}
+
+@test "change records may use planning tense; TRD Dependencies and Files are change-scoped plans" {
+  local req="$SCRIPT_DIR/references/requirements.md"
+  grep -q "^## Tense" "$req"
+  grep -q "planning tense is correct in them" "$req"
+  grep -q "They are not re-tensed after the change ships" "$req"
+  grep -qE '^5\. \*\*Dependencies\*\* \(change-scoped plan\)' "$req"
+  grep -qE '^6\. \*\*Files\*\* \(change-scoped plan\)' "$req"
+  grep -q "Dependencies and Files are change-scoped plans" "$req"
+  grep -q "The feature spec holds no file lists and no add-and-remove dependency tables" "$req"
+}
+
+@test "methodology defines the change model, both checks, both logs and the classifications" {
+  local m="$SCRIPT_DIR/docs/METHODOLOGY.md"
+  grep -q "^## The Change Model" "$m"
+  for term in "feature spec" "change" "spec unit" "Canonization" "feature log" "lineage log" "overlap check" "base check"; do
+    grep -q "\*\*$term\*\*" "$m" || { echo "methodology misses $term" >&2; return 1; }
+  done
+  grep -q "^## Classifying a Change" "$m"
+  grep -q "ADR 0002" "$m"
+  grep -q "ADR 0003" "$m"
+}
+
+@test "stories follow their change instead of carrying a status field" {
+  local us="$SCRIPT_DIR/references/user-stories.md"
+  refute_grep -q '^\*\*Status:\*\*' "$us"
+  grep -q "A story has no status field of its own" "$us"
+  grep -q '^type: story$' "$us"
+}
+
+@test "scaffolded docs describe feature bundles, changes and canonization" {
+  local work
+  work="$(mktemp -d)"
+  run "$SCRIPT_DIR/scripts/init.sh" "$work" --non-interactive --project-name "X"
+  [ "$status" -eq 0 ]
+  grep -q 'changes/{change}/' "$work/docs/product/README.md"
+  grep -q 'features/log.md' "$work/docs/product/README.md"
+  grep -q '^Canonization' "$work/docs/product/README.md"
+  grep -q 'Every PRD and TRD describes a change' "$work/docs/product/AGENTS.md"
+  grep -q 'Run the overlap check' "$work/docs/product/AGENTS.md"
+  grep -q 'canonize the change' "$work/docs/product/AGENTS.md"
+  grep -q '{feature}--{change}/' "$work/docs/product/shaping/AGENTS.md"
+  grep -q 'changes/{change}/' "$work/docs/product/features/AGENTS.md"
+  grep -q 'not left as a stub' "$work/docs/product/features/AGENTS.md"
+  rm -rf "$work"
 }

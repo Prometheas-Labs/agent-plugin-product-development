@@ -15,9 +15,9 @@ Every product document carries front matter with `type`, `title`, `description` 
 | Path | OKF `status` |
 |------|--------------|
 | `ideas/`, `shaping/` | `draft` |
-| `features/<feature-id>/changes/<change>/` (ratified or shipped change) | `stable` |
+| `features/{feature}/changes/{change}/` (ratified or shipped change) | `stable` |
 | Feature spec, and stories at the feature root | `stable` |
-| `features/<feature-id>/changes/archive/` | `deprecated` |
+| `features/{feature}/changes/archive/` | `deprecated` |
 
 Moving a document between these paths changes its `status` in the same pull request.
 
@@ -29,24 +29,24 @@ Each feature has one feature bundle, named for the feature's ID in lowercase keb
 docs/product/features/
   index.md                       OKF listing, generated
   log.md                         lineage log: splits, merges, drops, dropped changes, closed promotion PRs
-  <feature-id>/
+  {feature}/
     index.md                     OKF listing, generated
     log.md                       feature log: dated history and reasons
-    <feature-id>-spec.md         feature overview
-    <facet>.md                   facet specs: one user type, workflow or contract each
+    {feature}-spec.md         feature overview
+    {facet}.md                   facet specs: one user type, workflow or contract each
     stories/                     stories for shipped behavior
     scenarios/*.feature          scenarios for shipped behavior
-    changes/<change>/            a ratified change waiting to ship, or shipped and waiting for canonization
+    changes/{change}/            a ratified change waiting to ship, or shipped and waiting for canonization
       PRD.md
       TRD.md
-      deltas/<facet>.delta.md
+      deltas/{facet}.delta.md
       stories/                   stories the change adds or revises
       scenarios/*.feature        scenarios the change adds or revises
-    changes/archive/YYYY-MM-DD-<change>/
+    changes/archive/YYYY-MM-DD-{change}/
                                  a canonized change, kept as history
 ```
 
-The feature root holds shipped behavior only. Everything about a change that has not been canonized stays in its `changes/<change>/` directory, including its stories and scenarios, so an expectation that hasn't shipped never sits beside shipped ones.
+The feature root holds shipped behavior only. Everything about a change that has not been canonized stays in its `changes/{change}/` directory, including its stories and scenarios, so an expectation that hasn't shipped never sits beside shipped ones.
 
 A feature bundle exists from the day its first change is ratified. Until that change is canonized, the bundle holds the feature overview, the log and the change, and no facet specs.
 
@@ -54,8 +54,8 @@ A feature bundle exists from the day its first change is ratified. Until that ch
 
 The feature spec is the feature overview plus its facet specs. It describes the feature's shipped behavior and nothing else.
 
-- **Feature overview**, `<feature-id>-spec.md`, type `feature-spec-overview`. It summarizes what the feature is for, lists its facet specs with the spec-unit prefixes each one uses, and holds the feature's metadata in its front matter. Template: `templates/documents/feature-spec-overview.md.tmpl`.
-- **Facet spec**, `<facet>.md`, type `feature-spec-facet`. It covers one face of the feature, such as one user type, one workflow or one contract. Its subject goes in `tags`. Template: `templates/documents/feature-spec-facet.md.tmpl`.
+- **Feature overview**, `{feature}-spec.md`, type `feature-spec-overview`. It summarizes what the feature is for, lists its facet specs with the spec-unit prefixes each one uses, and holds the feature's metadata in its front matter. Template: `templates/documents/feature-spec-overview.md.tmpl`.
+- **Facet spec**, `{facet}.md`, type `feature-spec-facet`. It covers one face of the feature, such as one user type, one workflow or one contract. Its subject goes in `tags`. Template: `templates/documents/feature-spec-facet.md.tmpl`.
 
 ### Durable tense
 
@@ -107,7 +107,7 @@ Write an entry for each of these events:
 | Canonized | The canonization PR | The archived change, what was applied, what changed in meaning with the maintainer's approval, what was deferred and where it went, any rebased delta |
 | Decision | Whoever records it | A decision about the feature that no change record holds, such as a spike finding |
 
-A Shipped entry is how a reader tells a Shipped change from a Ratified one: both sit in `changes/<change>/` (ADR 0001). A decision that is hard to reverse, surprising and the result of a real trade-off also gets an ADR; the log entry links it.
+A Shipped entry is how a reader tells a Shipped change from a Ratified one: both sit in `changes/{change}/` (ADR 0001). A decision that is hard to reverse, surprising and the result of a real trade-off also gets an ADR; the log entry links it.
 
 Change events go in the log, never in the feature spec.
 
