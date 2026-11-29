@@ -462,6 +462,9 @@ copy_skill() {
 
 @test "ADR records that stage directories carry authority" {
   [ -f "$REPO_ROOT/docs/adr/0001-stage-directories-carry-authority.md" ]
+  grep -q "The path settles authority, not every lifecycle state" "$REPO_ROOT/docs/adr/0001-stage-directories-carry-authority.md"
+  grep -q "Ratified and Shipped share a path" "$REPO_ROOT/docs/adr/0001-stage-directories-carry-authority.md"
+  refute_grep -q "a change's state will come from its path" "$REPO_ROOT/docs/adr/0001-stage-directories-carry-authority.md"
 }
 
 # --- Stage guidance ---

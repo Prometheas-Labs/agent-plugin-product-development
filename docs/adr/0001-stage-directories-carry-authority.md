@@ -1,6 +1,8 @@
 # Stage directories carry authority
 
-The product-development skill files product documents into three stages, `ideas/`, `shaping/` and `features/`, and a document's stage comes from the directory it sits in, not from a status field. Later, a change's state will come from its path in the same way. A status field drifts once code ships unless someone remembers to update it; a path moves in the same pull request as the work, so an agent reading the tree always sees the authority a document has.
+The product-development skill files product documents into three stages, `ideas/`, `shaping/` and `features/`, and a document's stage, the authority it carries, comes from the directory it sits in, not from a status field. A status field drifts once code ships unless someone remembers to update it; a path moves in the same pull request as the work, so an agent reading the tree always sees the authority a document has.
+
+The path settles authority, not every lifecycle state. Some change states also depend on recorded events. Merging the promotion PR marks a change Ratified. The project's ship signal, recorded in the feature log, marks it Shipped. Ratified and Shipped share a path, so a reader tells them apart by those records, not by the directory.
 
 ## Considered options
 
