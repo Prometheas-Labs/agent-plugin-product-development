@@ -19,10 +19,16 @@ blocking  Lists the open questions that hold <target> at a check point: those
           deferrals don't hold it. Exits 1 if any do.
           <target> is a change as `{feature}/{change}`, or a document path
           relative to <docs/product>, with an optional `#anchor`, such as
-          the delivery-plan step `roadmap.md#broader-rollout`.
+          the delivery-plan step `roadmap.md#broader-rollout`. Exits 1 if
+          a document target does not resolve: its file, and the heading
+          or HTML anchor it names.
 
 Every command first validates each open-questions table and every link to a
-question anchor (`#oq-N`), and exits 1 on any problem. A table is an
+question anchor (`#oq-N`), and exits 1 on any problem. Each Blocks target
+that names a document, by a path ending in `.md` or by a path and anchor,
+must resolve to its file and to the heading or HTML anchor it names, so a
+renamed heading or a moved document fails the check instead of silently
+clearing the block. A table is an
 open-questions table when it sits under an Open Questions heading, starts with
 ID and Question columns, or has a row with a question ID; its header must then
 match the columns exactly. Tables are read with or without outer pipes,
@@ -588,7 +594,39 @@ def scan(bundle, pending=frozenset()):
         check_links(bundle, rel, text, errors, pending)
     questions.sort(key=lambda q: (q.path, q.number))
     check_deferrals(questions, errors)
+    check_targets(bundle, questions, errors, pending)
     return questions, errors
+
+
+def is_document_target(target):
+    """Whether a Blocks target names a document, or a step in one, rather
+    than a change: it has an anchor, or its path is a Markdown file."""
+    path, hash_sign, _ = target.partition("#")
+    return bool(hash_sign) or path.endswith(".md")
+
+
+def target_problem(bundle, target):
+    """Why a document target does not resolve, or None if it does."""
+    if not is_document_target(target) or EXTERNAL.match(target):
+        return None
+    if unresolved(bundle, target):
+        return (f"{target} does not resolve: no such document, or no such heading or anchor in it; "
+                "when a heading is renamed or a document moves, update the Blocks cells that name it in the same PR")
+    return None
+
+
+def check_targets(bundle, questions, errors, pending):
+    """A Blocks target that names a document or a step in one must resolve,
+    so renaming a heading or moving a document never silently clears a
+    block. A row in a pending folder that names a document in the pending
+    folders is not checked, like its links."""
+    for q in questions:
+        for target in q.targets:
+            if in_pending(q.path, pending) and in_pending(target, pending):
+                continue
+            problem = target_problem(bundle, target)
+            if problem:
+                errors.append(f"{q.path}:{q.line}: {q.qid} blocks {problem}")
 
 
 def check_deferrals(questions, errors):
@@ -692,6 +730,9 @@ def main(argv=None):
         return fail(errors)
 
     if args.command == "blocking":
+        problem = target_problem(bundle, args.target)
+        if problem:
+            return fail([f"open-questions.py: target {problem}"])
         holding = LEVELS[: LEVELS.index(args.level) + 1] + ["none yet"]
         held = [q for q in questions if holds(q, args.target) and not q.deferred and q.level in holding]
         for q in held:
