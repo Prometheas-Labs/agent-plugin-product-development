@@ -8,15 +8,20 @@ The handoff is drafted at ratification and sent once no implementation-level que
 
 The handoff gives the implementation workflow:
 
-- **the ratified change:** its PRD, TRD and deltas, in `docs/product/features/{feature}/changes/{change}/`;
-- **its stories and scenarios:** the change's `stories/` and `scenarios/`, and the app-local scenario files the promotion PR listed;
-- **the affected feature spec:** the feature overview and each facet spec the deltas touch. For a feature's first change, which has no shipped spec yet, the change's deltas describe the spec to be: their `DOCUMENT` entries and added units;
+- **the ratified change:** its PRD, TRD and deltas, in `docs/product/features/{feature}/changes/{change}/`. That is every delta in the change, including the feature-qualified ones under `deltas/{target-feature}/` for each other feature it touches ([changes-and-deltas.md](changes-and-deltas.md#deltas));
+- **its stories and scenarios:** the change's `stories/` and `scenarios/`, the `{target-feature}/stories/` and `{target-feature}/scenarios/` files its feature-qualified deltas list, and the app-local scenario files the promotion PR listed;
+- **the affected feature spec:** every document a delta targets, and the overview of each feature a delta touches. A document that a delta writes with a `DOCUMENT` entry does not exist yet, so the handoff names the delta instead. For a feature's first change, which has no shipped spec yet, the change's deltas describe the spec to be: their `DOCUMENT` entries and added units;
+- **answers since ratification:** each answer the maintainer approved after the merge, with the question it answers;
 - **the foundation documents:** the approved constitution and vision, with their versions;
 - **the project's ship signal, and any open release-level questions,** with the release check that must pass before the signal fires.
 
 It also carries the provenance record's non-goals and boundaries from the PRD, so the implementation workflow knows what to leave alone.
 
-The handoff links the documents rather than copying them, each at the promotion PR's merge commit, because a later change may already be editing the working copy. Resolve an app-local scenario file the same way, `git show <merge-sha>:<path>`.
+The handoff links the documents rather than copying them. The ratified documents stay pinned to the promotion PR's merge commit: that is what the maintainer ratified, and a later change may already be editing the working copy. Resolve an app-local scenario file the same way, `git show <merge-sha>:<path>`.
+
+An answer approved after the merge is linked separately, at the commit that recorded it, together with the question it answers at the merge commit. Such an answer leaves the ratified design as it was. An implementation-level question is one the design holds either way, so its answer goes into the change's TRD in a PR of its own, which the maintainer approves ([open-question-triage.md](open-question-triage.md)). A change of meaning is a revision of the ratified change: it is drafted in `shaping/` and ratified again ([changes-and-deltas.md](changes-and-deltas.md#changing-a-ratified-change)), and the handoff waits for it.
+
+The open release-level questions are listed as of the commit the handoff is sent from, not the merge commit, because questions are added and answered after ratification. The list tells the implementation workflow what still holds the ship decision. Whoever fires the ship signal runs the release check on the current tree, not on the list.
 
 ## When it is drafted
 
@@ -32,7 +37,7 @@ scripts/open-questions.py blocking docs/product {feature}/{change} --level imple
 
 Exit 0 means it can be sent. The check fails on any open `design`, `implementation` or `none yet` question that names the change without an approved deferral ([open-questions.md](open-questions.md#blocking-level)). On exit 1, work through the listed questions with the maintainer ([open-question-triage.md](open-question-triage.md)), then run the check again.
 
-Then list the open release-level questions in the handoff. They don't hold the handoff; they hold the ship decision:
+Before sending, add the answers approved since the draft. Then list the open release-level questions in the handoff, from the check run on the commit the handoff is sent from, and record that commit. They don't hold the handoff; they hold the ship decision:
 
 ```bash
 scripts/open-questions.py blocking docs/product {feature}/{change} --level release
@@ -54,28 +59,41 @@ Promotion review checks design authority, delta validity and overlap ([promotion
 
 ## Template
 
+List one line per file. `{target-feature}` stands for each other feature a feature-qualified delta touches; leave those lines out when there is none.
+
 ````markdown
 # Handoff: {feature}/{change}
 
 <One sentence: what the change does and why.>
 
-Ratified by promotion PR #<n>, merge commit `<merge-sha>`. Read every document below at that commit.
+Ratified by promotion PR #<n>, merge commit `<merge-sha>`. Read the ratified documents below at that commit; later answers are linked at their own commits.
 
 ## The ratified change
 
 - PRD: `docs/product/features/{feature}/changes/{change}/PRD.md`
 - TRD: `docs/product/features/{feature}/changes/{change}/TRD.md`
-- Deltas: `docs/product/features/{feature}/changes/{change}/deltas/<facet>.delta.md`, one per document
+- Deltas: `docs/product/features/{feature}/changes/{change}/deltas/<facet>.delta.md`, one per document in the change's own feature
+- Deltas against other features: `docs/product/features/{feature}/changes/{change}/deltas/{target-feature}/<facet>.delta.md`, one per document
 
 ## Stories and scenarios
 
 - `docs/product/features/{feature}/changes/{change}/stories/<story>.md`
 - `docs/product/features/{feature}/changes/{change}/scenarios/<scenarios>.feature`
+- `docs/product/features/{feature}/changes/{change}/{target-feature}/stories/<story>.md`
+- `docs/product/features/{feature}/changes/{change}/{target-feature}/scenarios/<scenarios>.feature`
 - App-local: `apps/{surface}/docs/features/{feature}/scenarios/<scenarios>.feature`, or "none"
 
 ## Affected feature spec
 
-- `docs/product/features/{feature}/{feature}-spec.md` and each facet spec the deltas touch
+- `docs/product/features/{feature}/{feature}-spec.md`
+- `docs/product/features/{feature}/<facet>.md`, for each `deltas/<facet>.delta.md`
+- `docs/product/features/{target-feature}/{target-feature}-spec.md`
+- `docs/product/features/{target-feature}/<facet>.md`, for each `deltas/{target-feature}/<facet>.delta.md`
+- For a document a delta writes with a `DOCUMENT` entry: "not yet written; see `<delta path>`"
+
+## Answers since ratification
+
+- <question link at `<merge-sha>`>: answered in <document and anchor> at `<sha>`, PR #<m>; or "none"
 
 ## Foundation documents
 
@@ -90,7 +108,7 @@ Ratified by promotion PR #<n>, merge commit `<merge-sha>`. Read every document b
 
 <The project's ship signal.> Before firing it, run `scripts/open-questions.py blocking docs/product {feature}/{change} --level release`; it must exit 0. If merging the implementation PR is the ship signal, run it before that merge.
 
-Open release-level questions:
+Open release-level questions, as of `<sha>`, the commit this handoff was sent from:
 
 - <link and question, or "none">
 
@@ -99,20 +117,21 @@ When the signal fires, record it, with its evidence, in a Shipped entry in `docs
 
 ## Example: a feature's first change
 
-The `shared-calendars` feature has no shipped spec yet. Its first change, `event-invitations`, was ratified by promotion PR #87, so its feature overview is metadata-only and the change's deltas describe the spec to be. The draft, written when the PR merged, waits on one implementation-level question: TRD OQ-1, whether the in-app inbox polls for invitations or the server pushes them. A spike answers it, the answer goes into the TRD, and the row leaves the table. The implementation-level check then exits 0, and with the maintainer's approval the handoff is filed as the implementation issue:
+The `shared-calendars` feature has no shipped spec yet. Its first change, `event-invitations`, was ratified by promotion PR #87, merge commit `4f2a9c1`, so its feature overview is metadata-only and the change's deltas describe the spec to be. The draft, written when the PR merged, waits on one implementation-level question: TRD OQ-1, whether the in-app inbox polls for invitations or the server pushes them. Either way the ratified design holds. A spike answers it: the server pushes them. With the maintainer's approval, PR #91 writes the answer into the TRD's Inbox delivery section and removes the row; it merges as `9b1e07d`. The ratified documents stay pinned to `4f2a9c1`, and the answer is linked at `9b1e07d`. The implementation-level check then exits 0 on `9b1e07d`, and with the maintainer's approval the handoff is filed as the implementation issue:
 
 ````markdown
 # Handoff: shared-calendars/event-invitations
 
 An organizer invites people to an event and sees each response: the first version of shared calendars.
 
-Ratified by promotion PR #87, merge commit `4f2a9c1`. Read every document below at that commit.
+Ratified by promotion PR #87, merge commit `4f2a9c1`. Read the ratified documents below at that commit; later answers are linked at their own commits.
 
 ## The ratified change
 
 - PRD: `docs/product/features/shared-calendars/changes/event-invitations/PRD.md`
 - TRD: `docs/product/features/shared-calendars/changes/event-invitations/TRD.md`
 - Deltas: `docs/product/features/shared-calendars/changes/event-invitations/deltas/shared-calendars-spec.delta.md` and `docs/product/features/shared-calendars/changes/event-invitations/deltas/invitations.delta.md`
+- Deltas against other features: none
 
 ## Stories and scenarios
 
@@ -122,7 +141,14 @@ Ratified by promotion PR #87, merge commit `4f2a9c1`. Read every document below 
 
 ## Affected feature spec
 
-This is the feature's first change, so there is no shipped spec yet. `docs/product/features/shared-calendars/shared-calendars-spec.md` is metadata-only. The deltas describe the spec to be: the overview delta's `DOCUMENT` entry completes the overview, and the invitations delta's `DOCUMENT` entry and added units, FR-01 and FR-02, write the invitations facet spec.
+This is the feature's first change, so there is no shipped spec yet.
+
+- `docs/product/features/shared-calendars/shared-calendars-spec.md`: metadata-only. The overview delta's `DOCUMENT` entry completes it.
+- `invitations.md`: not yet written; see `docs/product/features/shared-calendars/changes/event-invitations/deltas/invitations.delta.md`. Its `DOCUMENT` entry and added units, FR-01 and FR-02, write the invitations facet spec.
+
+## Answers since ratification
+
+- TRD OQ-1, `docs/product/features/shared-calendars/changes/event-invitations/TRD.md#oq-1` at `4f2a9c1`, poll or push: answered in the TRD's Inbox delivery section at `9b1e07d`, PR #91. The server pushes new invitations.
 
 ## Foundation documents
 
@@ -137,7 +163,7 @@ Reminders are not part of this change.
 
 Release 3.0 reaching all users. Before widening the release to everyone, run `scripts/open-questions.py blocking docs/product shared-calendars/event-invitations --level release`; it must exit 0.
 
-Open release-level questions:
+Open release-level questions, as of `9b1e07d`, the commit this handoff was sent from:
 
 - `docs/product/features/shared-calendars/changes/event-invitations/PRD.md#oq-1`: Does release 3.0 wait until invitation emails are translated into every supported language?
 - `docs/product/open-questions.md#oq-1`: Must invitation emails meet each region's rules for sender addresses before they go out?

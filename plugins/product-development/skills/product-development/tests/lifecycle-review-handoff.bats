@@ -416,6 +416,40 @@ drop_row() {
   grep -q "maintainer's approval" <<< "$(sed -n "${promotion}p" "$tmpl")"
 }
 
+# --- Findings from review: pinning, delta targets, cleanup, gates ---
+
+@test "the handoff keeps ratified documents pinned and links later answers and release questions separately" {
+  local text template example answers ship
+  text=$(joined "$REFS/implementation-handoff.md")
+  grep -q "The ratified documents stay pinned to the promotion PR's merge commit" <<< "$text"
+  grep -q "An answer approved after the merge is linked separately, at the commit that recorded it" <<< "$text"
+  grep -q "listed as of the commit the handoff is sent from" <<< "$text"
+  grep -q "A change of meaning is a revision of the ratified change" <<< "$text"
+  template=$(section "$REFS/implementation-handoff.md" "Template")
+  grep -q "^## Answers since ratification$" <<< "$template"
+  example=$(section "$REFS/implementation-handoff.md" "Example: a feature's first change")
+  refute_grep -q "Read every document below at that commit" <<< "$example"
+  answers=$(sed -n '/^## Answers since ratification$/,/^## Foundation/p' <<< "$example")
+  grep -qF "TRD.md#oq-1" <<< "$answers"
+  grep -qF '`9b1e07d`' <<< "$answers"
+  # The question is cited at the merge commit; its answer is not.
+  refute_grep -qF '`4f2a9c1`' <<< "$(grep -F "answered in" <<< "$answers" | sed 's/.*answered in//')"
+  ship=$(sed -n '/^## Ship signal$/,$p' <<< "$example")
+  grep -qF 'as of `9b1e07d`' <<< "$ship"
+}
+
+@test "the handoff template enumerates artifacts and specs from every delta target" {
+  local template contents
+  template=$(section "$REFS/implementation-handoff.md" "Template")
+  grep -qF 'deltas/{target-feature}/<facet>.delta.md' <<< "$template"
+  grep -qF 'changes/{change}/{target-feature}/stories/' <<< "$template"
+  grep -qF 'changes/{change}/{target-feature}/scenarios/' <<< "$template"
+  grep -qF 'docs/product/features/{target-feature}/<facet>.md' <<< "$template"
+  grep -qF 'docs/product/features/{target-feature}/{target-feature}-spec.md' <<< "$template"
+  contents=$(section "$REFS/implementation-handoff.md" "Contents" | tr -s '\n ' '  ')
+  grep -q "every document a delta targets" <<< "$contents"
+}
+
 # --- Handoff fixture: a feature's first change ---
 
 @test "fixture: the bundle is valid and the change passed its design-level check" {
