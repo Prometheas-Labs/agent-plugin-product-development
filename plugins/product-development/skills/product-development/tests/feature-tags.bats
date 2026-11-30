@@ -326,6 +326,20 @@ EOF
   [[ "$output" == *"src/features/weekly-digest/schedule.json: path names features/weekly-digest/"* ]]
 }
 
+@test "the features/<feature-id>/ pair is matched inside the source root, not above it" {
+  put src/features/generated/assets/logo.svg <<'EOF'
+<svg/>
+EOF
+  check src/features/generated/assets
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"0 paths"* ]]
+
+  check src
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"path names features/generated/"* ]]
+}
+
 @test "a file directly inside a features/ directory is unmapped" {
   put src/features/index.json <<'EOF'
 {}
@@ -364,6 +378,72 @@ EOF
   check .
   echo "$output"
   [ "$status" -eq 0 ]
+}
+
+@test "a source root inside docs/product/ is skipped" {
+  put docs/product/features/shared-calendars/examples/sync.ts <<'EOF'
+/** @feature weekly-digest */
+EOF
+  check docs/product/features
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"source root docs/product/features is skipped"* ]]
+
+  check docs/product
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"0 tags"* ]]
+}
+
+@test "a source root inside a dot-directory is skipped" {
+  put src/.generated/digest.ts <<'EOF'
+/** @feature weekly-digest */
+EOF
+  put src/.generated/nested/more.ts <<'EOF'
+/** @feature weekly-digest */
+EOF
+  check src/.generated
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"0 tags"* ]]
+
+  check src/.generated/nested
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"0 tags"* ]]
+}
+
+@test "a source root inside an excluded directory is skipped" {
+  put src/test/fixtures/subdir/stale.ts <<'EOF'
+/** @feature weekly-digest */
+EOF
+  check src/test/fixtures/subdir
+  [ "$status" -eq 1 ]
+
+  check src/test/fixtures/subdir --exclude src/test/fixtures
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"0 tags"* ]]
+  [[ "$output" != *"matched no directory"* ]]
+}
+
+@test "docs/product/ stays skipped when --product names another bundle" {
+  mkdir -p product-docs/features/weekly-digest
+  put docs/product/features/shared-calendars/examples/sync.ts <<'EOF'
+/** @feature shared-calendars */
+EOF
+  put product-docs/features/weekly-digest/examples/digest.ts <<'EOF'
+/** @feature missing-feature */
+EOF
+  put src/digest.ts <<'EOF'
+/** @feature weekly-digest */
+EOF
+  check . --product product-docs
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"1 tag"* ]]
+
+  check docs/product --product product-docs
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"0 tags"* ]]
 }
 
 @test "an excluded directory is skipped" {

@@ -6,15 +6,17 @@ Usage:
 
 Run it from the project root. It scans each SOURCE_ROOT for `@feature
 <feature-id>` tags in documentation comments and for files under a
-`features/<feature-id>/` directory, and reports every tag or path whose
-feature has no directory under BUNDLE/features/. BUNDLE defaults to
-docs/product.
+`features/<feature-id>/` directory inside that root, and reports every tag or
+path whose feature has no directory under BUNDLE/features/. BUNDLE defaults
+to docs/product.
 
-Inside the roots it skips BUNDLE, every directory whose name starts with a
-dot, and each directory named by --exclude. An exclusion is a directory path
-relative to the working directory; shell wildcards (`*`, `?`, `[...]`) match
-within one path segment, so `packages/*/features` skips the `features`
-directory of every package.
+It skips docs/product, BUNDLE, every directory whose name starts with a dot,
+and each directory named by --exclude. The rules apply to each SOURCE_ROOT
+and the directories above it as well as to the directories inside it, so a
+root inside a skipped directory is skipped whole, with a note on stderr. An
+exclusion is a directory path relative to the working directory; shell
+wildcards (`*`, `?`, `[...]`) match within one path segment, so
+`packages/*/test/fixtures` skips the fixtures of every package.
 
 Recognized tag forms, by file:
     /** ... */          .js .jsx .mjs .cjs .ts .tsx .mts .cts .java .kt .kts
@@ -49,6 +51,7 @@ import re
 import sys
 from pathlib import Path
 
+DEFAULT_PRODUCT = "docs/product"
 FEATURE_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 TAG = re.compile(r"(?<![\w@.-])@feature(?![\w-])[ \t]*([^\s]*)")
 
@@ -254,9 +257,10 @@ class Check:
             return None
         return f"{display(self.features_dir)}/{feature_id}/ does not exist"
 
-    def scan_file(self, path: str) -> None:
+    def scan_file(self, path: str, root: str) -> None:
         rel = display(path)
-        parts = rel.split("/")
+        # The features/<feature-id>/ pair counts only inside the source root.
+        parts = posix(os.path.relpath(path, root)).split("/")
         mapped = False
         for i in range(len(parts) - 2):
             if parts[i] == "features":
@@ -320,34 +324,56 @@ def run_check(roots: list[str], exclusions: list[str], product: str) -> int:
 
     patterns = {exclusion: normalize(exclusion).split("/") for exclusion in exclusions}
     used: set[str] = set()
-    product_real = os.path.realpath(product)
+    # docs/product/ is always protected, as well as any other bundle named.
+    bundles = {os.path.realpath(DEFAULT_PRODUCT): DEFAULT_PRODUCT,
+               os.path.realpath(product): normalize(product)}
 
-    def skipped(directory: str) -> bool:
-        if os.path.realpath(directory) == product_real:
-            return True
+    def skip_reason(directory: str) -> str | None:
+        """Why the scan skips directory, or None when it doesn't."""
+        name = os.path.basename(os.path.normpath(directory))
+        if name.startswith(".") and name not in (".", ".."):
+            return f"{normalize(directory)} is a dot-directory"
+        bundle = bundles.get(os.path.realpath(directory))
+        if bundle is not None:
+            return f"{bundle} is a product bundle"
         rel = normalize(directory)
         for exclusion, pattern in patterns.items():
             if exclusion_matches(pattern, rel):
                 used.add(exclusion)
-                return True
-        return False
+                return f"{exclusion} is excluded"
+        return None
+
+    def root_skip_reason(root: str) -> str | None:
+        """Applies the skip rules to the root and every directory above it,
+        up to the working directory."""
+        parts = normalize(root).split("/")
+        for depth in range(1, len(parts) + 1):
+            if parts[depth - 1] in (".", ".."):
+                continue
+            reason = skip_reason("/".join(parts[:depth]))
+            if reason:
+                return reason
+        return None
 
     check = Check(product)
     seen: set[str] = set()
     for root in roots:
-        if skipped(root):
+        reason = root_skip_reason(root)
+        if reason:
+            print(f"feature-tags.py: source root {normalize(root)} is skipped: {reason}",
+                  file=sys.stderr)
             continue
         for directory, dirnames, filenames in os.walk(root):
             dirnames[:] = sorted(
                 name for name in dirnames
-                if not name.startswith(".") and not skipped(os.path.join(directory, name)))
+                if not skip_reason(os.path.join(directory, name)))
             for name in sorted(filenames):
                 path = os.path.join(directory, name)
                 real = os.path.realpath(path)
                 if real in seen or not os.path.isfile(path):
                     continue
                 seen.add(real)
-                check.scan_file(path)
+                check.scan_file(path, root)
 
     for exclusion in exclusions:
         if exclusion not in used:
@@ -372,7 +398,7 @@ def main(argv: list[str] | None = None) -> int:
     check_cmd.add_argument("roots", nargs="+", metavar="SOURCE_ROOT")
     check_cmd.add_argument("--exclude", action="append", default=[], metavar="DIR",
                            help="skip this directory; wildcards match within one path segment")
-    check_cmd.add_argument("--product", default="docs/product", metavar="BUNDLE",
+    check_cmd.add_argument("--product", default=DEFAULT_PRODUCT, metavar="BUNDLE",
                            help="the product bundle (default: docs/product)")
     args = parser.parse_args(argv)
     return run_check(args.roots, args.exclude, args.product)

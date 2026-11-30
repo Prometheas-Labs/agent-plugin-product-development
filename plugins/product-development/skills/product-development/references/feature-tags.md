@@ -58,16 +58,18 @@ apps/web/features/workspace-invitations/icons/invite.svg → workspace-invitatio
 src/features/index.json                                 → unmapped: no feature directory
 ```
 
-Every file under such a directory is checked, whatever its type. A path with more than one `features/<feature-id>/` segment names each of those features.
+Every file under such a directory is checked, whatever its type. A path with more than one `features/<feature-id>/` segment names each of those features. Only the part of the path inside the source root counts: scanning `src/features/generated/assets` as a root maps nothing, because its `features/` directory sits above the root.
 
 ## Source roots and exclusions
 
-The project names its source roots, such as `src`, `lib`, `apps` or `packages`. The check scans only those. Inside them it always skips:
+The project names its source roots, such as `src`, `lib`, `apps` or `packages`. The check scans only those. It always skips:
 
-- `docs/product/`, the product bundle, which holds documents rather than code;
+- `docs/product/`, the product bundle, which holds documents rather than code, and the bundle `--product` names when it is another one;
 - every directory whose name starts with a dot, such as `.git` or `.github`.
 
-Pass any other directory to skip as an exclusion: test fixtures, generated or vendored code such as `node_modules`, and a framework's own `features` directory, such as Cucumber's, whose subdirectories are not feature IDs. An exclusion is a directory path relative to the project root. Shell wildcards match within one path segment, so `packages/*/features` skips the `features` directory of every package. The check warns about an exclusion that matched no directory, since that is usually a typo.
+Pass any other directory to skip as an exclusion: test fixtures, generated or vendored code such as `node_modules`, and a framework's own `features` directory, such as Cucumber's, whose subdirectories are not feature IDs. Name such a directory exactly, so the exclusion doesn't hide path-mapped files elsewhere. An exclusion is a directory path relative to the project root. Shell wildcards match within one path segment, so `packages/*/test/fixtures` skips the fixtures of every package. The check warns about an exclusion that matched no directory, since that is usually a typo.
+
+These rules apply to each source root and the directories above it, too. A root inside a skipped directory, such as `docs/product/features` or `src/.generated`, is skipped whole, and the check says so on stderr.
 
 Tests need no tags: scenarios map them to features. A test directory can stay outside the source roots.
 
@@ -91,7 +93,7 @@ Run it from the project root, naming the source roots:
 python3 "<skill-dir>/scripts/feature-tags.py" check src apps --exclude src/test/fixtures --exclude 'apps/*/features'
 ```
 
-`<skill-dir>` is this skill's installed directory. `--product <bundle>` points the check at a product bundle other than `docs/product`; that bundle is the one skipped.
+`<skill-dir>` is this skill's installed directory. `--product <bundle>` points the check at a product bundle other than `docs/product`; both are skipped.
 
 It reports each tag or path whose feature has no directory under `docs/product/features/`, and each tag with no valid feature ID (lowercase kebab-case):
 
