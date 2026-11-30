@@ -48,7 +48,7 @@ Base the accounting on the evidence the Shipped entry links and on what the impl
 
 - **Shipped:** the item went live as ratified.
 - **Changed:** it went live with a different meaning. A change in meaning needs the maintainer's approval of the text that shipped. An edit that keeps the meaning, such as clearer wording, is not a change.
-- **Deferred:** it did not go live. Each deferred item becomes a shaping item: a shaping document in `shaping/{feature}--{change}/`, with `x-amends: {feature}`, that starts from copies of the deferred text and files and links the archived change. Name the new change for what it delivers. It is shaped, ratified and canonized like any other change; nothing in it is ratified yet.
+- **Deferred:** it did not go live. Each deferred item becomes a shaping item: a shaping document in `shaping/{feature}--{change}/`, with `x-amends: {feature}`, that starts from copies of the deferred text and files and links the archived change. Name the new change for what it delivers. It is shaped, ratified and canonized like any other change; nothing in it is ratified yet. A deferred spec unit keeps its ID in the archive as provenance, and IDs are never reused ([feature-bundles.md](feature-bundles.md#spec-units)): when the follow-up change's delta is drafted, it assigns the next free ID to the unit.
 
 Then write the reconciled deltas, the deltas to be applied: deferred units are left out, and changed units carry the approved text. A partly shipped story or scenario file, an app-local file or a `DOCUMENT` entry is reconciled as [changes-and-deltas.md](changes-and-deltas.md#deferred-stories-and-scenarios) describes. The ratified deltas stay as they were, for the archive. The reconciled deltas are working copies: the canonization PR shows their effect on the feature spec, its body holds the accounting, and the Canonized log entry records the outcome.
 
@@ -128,7 +128,7 @@ The maintainer approves the new meaning of `FR-03` and of the first scenario. Th
 A member sets the hours of their working day. Others see the time outside those hours as outside working hours, shown apart from busy blocks.
 ```
 
-The file is partly shipped, so its entry for `scenarios/working-hours.feature`, still one whole-file unit, carries `Text:` with the first scenario only, rewritten to the approved meaning. `FR-04`, `US-003` and the time-zone scenario are left out, and they start the shaping item `shaping/availability--travel-time-zones/`: a shaping document with `x-amends: availability` that quotes `FR-04` and the time-zone scenario, a copy of `US-003`, and a link to the archived change.
+The file is partly shipped, so its entry for `scenarios/working-hours.feature`, still one whole-file unit, carries `Text:` with the first scenario only, rewritten to the approved meaning. `FR-04`, `US-003` and the time-zone scenario are left out, and they start the shaping item `shaping/availability--travel-time-zones/`: a shaping document with `x-amends: availability` that quotes `FR-04` and the time-zone scenario, a copy of `US-003`, and a link to the archived change. `FR-04` stays with the archived change as provenance; the follow-up's delta will add the requirement as `FR-05`, the next free ID.
 
 **2. Base check.** It fails on `FR-02`: the recorded base text lacks the sentence `tentative-events` added. Applying the delta as ratified would drop that sentence. The reconciled delta is rebased:
 

@@ -16,7 +16,7 @@ The change `availability/working-hours` was canonized on 2027-03-08 without its 
 
 From the archived change, [working-hours](../../features/availability/changes/archive/2027-03-08-working-hours/):
 
-- **FR-04 Working hours across time zones**, as ratified: "Working hours follow the member's current time zone. When the member's device changes time zone, their working hours move with it." The ID stays reserved for it.
+- **FR-04 Working hours across time zones**, as ratified: "Working hours follow the member's current time zone. When the member's device changes time zone, their working hours move with it." FR-04 stays with the archived change as provenance and is never reused; when this change's delta is drafted, the requirement takes the next free ID.
 - **Story** `stories/US-003-working-hours-while-travelling.md`, copied here unchanged apart from its status.
 - **Scenario** "Working hours follow a time-zone change", from `scenarios/working-hours.feature` in the archived change. The feature root now holds that file with only its shipped scenario, so this change revises it there:
 
