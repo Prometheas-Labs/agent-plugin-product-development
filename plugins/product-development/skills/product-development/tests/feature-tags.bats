@@ -209,6 +209,28 @@ EOF
   [[ "$output" == *"src/bin/digest:2: @feature weekly-digest"* ]]
 }
 
+@test "a shell shebang is recognized after an unrecognized extension" {
+  put src/deploy.local <<'EOF'
+#!/bin/sh
+# @feature weekly-digest
+EOF
+  put src/notify.v2 <<'EOF'
+#!/usr/bin/env bash
+# @feature shared-calendars
+EOF
+  # Markdown stays unscanned whatever its first line.
+  put src/notes.md <<'EOF'
+#!/bin/sh
+# @feature weekly-digest
+EOF
+  check src
+  echo "$output"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"src/deploy.local:2: @feature weekly-digest"* ]]
+  [[ "$output" == *"2 tags"* ]]
+  refute_grep -F "notes.md" <<< "$output"
+}
+
 @test "a # comment tag in YAML is recognized" {
   put src/jobs/reminders.yaml <<'EOF'
 # Reminder schedule.

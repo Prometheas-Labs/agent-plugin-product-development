@@ -24,9 +24,10 @@ Recognized tag forms, by file:
                         .m .mm .cs .go .php .dart .rs
     /// and //!         .rs .swift
     docstrings          .py .pyi (module, class and function docstrings)
-    # comments          .sh .bash .zsh .ksh, files with a sh, bash, zsh, ksh
-                        or dash shebang, and .yml .yaml; on their own line
-                        or after code, outside quotes
+    # comments          .sh .bash .zsh .ksh, other files (not Markdown) with
+                        a sh, bash, zsh, ksh or dash shebang, and .yml
+                        .yaml; on their own line or after code, outside
+                        quotes
 
 A tag anywhere else is ignored: in a string literal, a YAML block scalar, a
 shell heredoc, an ordinary comment, or a file of any other kind, Markdown
@@ -69,6 +70,7 @@ TRIPLE_QUOTE = {"java", "kt", "kts", "swift", "scala", "groovy", "dart"}
 PYTHON = {"py", "pyi"}
 SHELL = {"sh", "bash", "zsh", "ksh"}
 YAML = {"yml", "yaml"}
+MARKDOWN = {"md", "markdown"}
 RUST_CHAR = re.compile(r"'(?:\\(?:u\{[0-9a-fA-F]{1,6}\}|x[0-9a-fA-F]{2}|.)|[^'\\\n])'")
 SHEBANG = re.compile(r"^#!\S*(?:/|\benv\s+)(?:sh|bash|zsh|ksh|dash)\b")
 
@@ -356,7 +358,9 @@ def comment_kind(path: str, head: str) -> str | None:
         return "shell"
     if ext in YAML:
         return "yaml"
-    if not ext and SHEBANG.match(head):
+    # Any other file is a shell script when its shebang says so, whether or
+    # not it has an extension; Markdown is never scanned.
+    if ext not in MARKDOWN and SHEBANG.match(head):
         return "shell"
     return None
 

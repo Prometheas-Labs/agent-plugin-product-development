@@ -44,7 +44,7 @@ The check recognizes these forms:
 | `/** … */` block comments | JavaScript, TypeScript, Java, Kotlin, Swift, Scala, Groovy, C, C++, Objective-C, C#, Go, PHP, Dart, Rust |
 | `///` and `//!` doc comments | Rust, Swift |
 | Docstrings of modules, classes and functions | Python (`.py`, `.pyi`) |
-| `#` comments, on their own line or after code outside quotes | Shell scripts (`.sh`, `.bash`, `.zsh`, `.ksh`, or a `sh`, `bash`, `zsh`, `ksh` or `dash` shebang), YAML (`.yml`, `.yaml`) |
+| `#` comments, on their own line or after code outside quotes | Shell scripts (`.sh`, `.bash`, `.zsh`, `.ksh`, or any other file except Markdown with a `sh`, `bash`, `zsh`, `ksh` or `dash` shebang), YAML (`.yml`, `.yaml`) |
 
 `@feature` anywhere else is not a tag, and the check ignores it: in a string literal, a YAML block scalar, a shell heredoc, an ordinary comment such as `//`, `/* */` or a Python `#` comment, or a file of any other kind, Markdown included. A tag written in one of these places is never checked, so it can go stale: use a recognized form. The scan is lexical, not a full parser for each language, so keep tags in plain doc comments.
 
