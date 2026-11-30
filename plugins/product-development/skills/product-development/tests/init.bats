@@ -608,9 +608,12 @@ EOF
 
 # --- Workflow hand-offs ---
 
-@test "brainstorming saves the design to shaping and returns control before ratification" {
+@test "brainstorming saves the design to shaping and returns control to the product skill" {
   grep -q 'save the approved design as the change.s shaping document in `docs/product/shaping/{feature}--{change}/`, then return control to this skill' "$SCRIPT_DIR/SKILL.md"
-  grep -q 'Do not invoke `writing-plans` or plan implementation before the change is ratified' "$SCRIPT_DIR/SKILL.md"
+  # The override ends at returning control; implementation planning belongs
+  # to the implementation workflow, never to this skill.
+  grep -q 'The override ends there: this skill never invokes `writing-plans`' "$SCRIPT_DIR/SKILL.md"
+  refute_grep -q 'before the change is ratified' "$SCRIPT_DIR/SKILL.md"
 }
 
 @test "a missing foundation document triggers the Foundation workflow only at PRD drafting" {

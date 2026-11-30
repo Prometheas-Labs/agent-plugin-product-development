@@ -95,6 +95,64 @@ stage_fixture() {
   grep -q "^  - Evidence: " "$REF"
 }
 
+@test "the Shipped entry lands on the default branch before canonization starts, and is reused on resume" {
+  local text skill board
+  text=$(joined "$REF")
+  grep -q "Land it on the default branch when the signal fires, before canonization starts" <<< "$text"
+  grep -q "If the feature log already has a Shipped entry for the change, reuse it" <<< "$text"
+  # The canonization PR carries the Canonized entry only.
+  local pr
+  pr=$(sed -n '/^## The canonization PR/,/^## Worked example/p' "$REF" | tr -s '\n ' '  ')
+  grep -q "the Canonized log entry" <<< "$pr"
+  refute_grep -q "Shipped" <<< "$pr"
+  skill=$(sed -n '/^### Ship Signal and Canonization$/,/^## Gates and Review Passes$/p' "$SCRIPT_DIR/SKILL.md")
+  [ -n "$skill" ]
+  grep -q "on the default branch before canonization starts" <<< "$skill"
+  grep -q "reuse it" <<< "$skill"
+  # Neither SKILL.md output names the Shipped entry as a canonization PR output.
+  refute_grep -q "^\*\*Output:\*\*.*Shipped" <<< "$skill"
+  grep -q "^\*\*Output:\*\* The Shipped entry on the default branch, then the canonization PR" <<< "$skill"
+  board=$(joined "$SCRIPT_DIR/references/board-mapping.md")
+  grep -q "the item moves once that entry is on the default branch" <<< "$board"
+}
+
+@test "overlapping changes are canonized in the maintainer's recorded order, and a conflict goes to the maintainer" {
+  local text
+  text=$(joined "$REF")
+  refute_grep -q "in the order they shipped" <<< "$text"
+  grep -q "in the order the maintainer recorded for them at the overlap check" <<< "$text"
+  grep -q "ask the maintainer which order to use" <<< "$text"
+}
+
+@test "the coverage check records each scenario's outcome but applies the file as a whole-file unit" {
+  local text
+  text=$(joined "$REF")
+  grep -q "each scenario in each story and scenario file, with its own outcome" <<< "$text"
+  grep -q "the file is still applied as one whole-file unit" <<< "$text"
+}
+
+@test "a deferred requirement keeps its ID as provenance and the follow-up takes the next free ID" {
+  local text doc
+  text=$(joined "$REF")
+  grep -q "keeps its ID in the archive as provenance" <<< "$text"
+  grep -q "assigns the next free ID" <<< "$text"
+  doc=$(joined "$SHAPING/travel-time-zones.md")
+  refute_grep -qi "reserved" <<< "$doc"
+  grep -q "FR-04 stays with the archived change as provenance" <<< "$doc"
+  grep -q "takes the next free ID" <<< "$doc"
+}
+
+@test "the scaffolded templates apply the reconciled deltas and point to the canonization workflow" {
+  local agents readme
+  agents=$(joined "$SCRIPT_DIR/templates/AGENTS.md.tmpl")
+  readme=$(joined "$SCRIPT_DIR/templates/README.md.tmpl")
+  for text in "$agents" "$readme"; do
+    refute_grep -q "appl[a-z]* its deltas" <<< "$text"
+    grep -q "reconciled deltas" <<< "$text"
+    grep -qF "references/canonization.md" <<< "$text"
+  done
+}
+
 @test "the canonization PR waits for approval and records the accounting" {
   local text
   text=$(joined "$REF")
@@ -276,4 +334,13 @@ stage_fixture() {
 @test "the repository README hands off at the handoff, not at an implementation plan" {
   refute_grep -q "and the implementation plan\|implementation plan; \`delivery-engineering\` starts there" "$REPO_ROOT/README.md"
   refute_grep -q "ends at an approved implementation plan" "$REPO_ROOT/plugins/delivery-engineering/README.md"
+}
+
+@test "the delivery-engineering Scope starts at the handoff and plans in the PR body" {
+  local scope
+  scope=$(sed -n '/^## Scope$/,/^## Scope boundary$/p' "$REPO_ROOT/plugins/delivery-engineering/README.md" | tr -s '\n ' '  ')
+  [ -n "$scope" ]
+  refute_grep -q "where a plan is settled" <<< "$scope"
+  grep -q "begins at the handoff" <<< "$scope"
+  grep -q "pull-request body" <<< "$scope"
 }
