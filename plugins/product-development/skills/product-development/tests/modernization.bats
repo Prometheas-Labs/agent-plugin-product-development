@@ -706,6 +706,41 @@ EOF
   diff -r "$OTHER_OLD" "$BUNDLE/features/calendar-sharing"
 }
 
+@test "open-questions: a valid row in a pending folder counts: it is indexed and holds the converted change it names" {
+  indexed_bundle
+  local prd="$BUNDLE/features/calendar-sharing/PRD.md"
+  cat >> "$prd" <<'EOF'
+
+## Questions for the conversion
+
+| ID | Question | Blocking level | Blocks | Resolution | Deferred to | Approval |
+|----|----------|----------------|--------|------------|-------------|----------|
+| <a name="oq-2"></a>OQ-2 | Do SMS reminders reach the members a calendar is shared with? | design | event-reminders/sms-reminders | maintainer decision | — | — |
+EOF
+  run python3 "$OPEN_QUESTIONS" blocking --pending calendar-sharing "$BUNDLE" event-reminders/sms-reminders --level design
+  echo "$output"
+  [ "$status" -eq 1 ]
+  grep -qF "features/calendar-sharing/PRD.md#oq-2  design" <<< "$output"
+  # The row still in the 0.1.0 format is skipped: no command sees it.
+  refute_grep -qF "features/calendar-sharing/PRD.md#oq-1" <<< "$output"
+  run python3 "$OPEN_QUESTIONS" index --pending calendar-sharing "$BUNDLE"
+  [ "$status" -eq 0 ]
+  grep -qF "[features/calendar-sharing/PRD.md#oq-2]" "$BUNDLE/open-questions.md"
+  refute_grep -qF "[features/calendar-sharing/PRD.md#oq-1]" "$BUNDLE/open-questions.md"
+}
+
+@test "the pending contract says valid rows count and 0.1.0 rows are read by hand, in one voice" {
+  local note mod skill
+  note=$(awk '/^## / { on = ($0 == "## While modernization is in progress") } on' "$SCRIPT_DIR/references/open-questions.md" | tr -s '\n ' '  ')
+  mod=$(joined "$SCRIPT_DIR/references/modernization.md")
+  skill=$(joined "$SCRIPT_DIR/SKILL.md")
+  grep -q "A valid row in a pending folder counts: it is indexed, and \`blocking\` sees it" <<< "$note"
+  grep -q "Rows in a table still in the 0.1.0 format are skipped" <<< "$note"
+  refute_grep -q "invisible to \`blocking\`" <<< "$note"
+  grep -q "a valid row there counts, indexed and seen by \`blocking\`" <<< "$mod"
+  grep -q "the rows of tables still in the 0.1.0 format" <<< "$skill"
+}
+
 @test "open-questions: a feature converted earlier stays validated and indexed while another is pending" {
   indexed_bundle
   convert_other

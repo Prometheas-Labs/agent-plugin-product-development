@@ -48,7 +48,8 @@ with skill 0.1.0 at a time, and names the same folders as okf-profile.py's
 --pending: each feature folder still in the 0.1.0 layout. Repeat it for each
 one. Everything else is validated in full, the features converted earlier
 included. Tables in a pending folder are not validated, since it holds 0.1.0
-tables; a valid one there is still indexed. Question links are checked
+tables: a valid row there still counts, indexed and seen by blocking, and a
+row in a table still in the 0.1.0 format is skipped. Question links are checked
 everywhere except between pending folders: a link from a pending folder to a
 document outside them is checked. A command refuses, with exit status 2, a
 --pending that names a folder not in the 0.1.0 layout: one with a feature
