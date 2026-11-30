@@ -672,6 +672,19 @@ SPLIT="$SCRIPT_DIR/tests/fixtures/feature-split"
   grep -qx -- "  - Removed: \`features/<new feature-id>/\`, the receiving bundle the change's promotion PR created, last present in commit <sha>" "$tmpl"
 }
 
+@test "dropping a ratified change restores the app-local scenario files its promotion PR revised, guarded like a deferral" {
+  local deltas bundles tmpl="$SCRIPT_DIR/templates/documents/lineage-log.md.tmpl"
+  deltas=$(joined "$SCRIPT_DIR/references/changes-and-deltas.md")
+  bundles=$(joined "$SCRIPT_DIR/references/feature-bundles.md")
+  grep -q "Dropping a Ratified change undoes its app-local edits in the drop PR" <<< "$deltas"
+  grep -q "restores each revised file from its recorded base text and deletes each file the change added" <<< "$deltas"
+  grep -q "the drop PR refuses that file and the maintainer reconciles it" <<< "$deltas"
+  grep -q "removing only the dropped change's edits" <<< "$deltas"
+  grep -q "the drop PR also restores the app-local scenario files" <<< "$bundles"
+  sed -n '/^### Worked example: a dropped change/,$p' "$SCRIPT_DIR/references/feature-bundles.md" | grep -q "  - Restored: \`apps/web/docs/features/shared-calendars/scenarios/"
+  grep -q "  - Restored: \`<app-local scenario path>\`" "$tmpl"
+}
+
 @test "a split's promotion PR initializes the receiving bundle and both logs record the split" {
   local text
   text=$(joined "$SCRIPT_DIR/references/feature-bundles.md")

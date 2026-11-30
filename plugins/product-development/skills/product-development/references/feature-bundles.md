@@ -126,7 +126,7 @@ Change events go in the log, never in the feature spec.
 - **Feature split**: one feature becomes two or more.
 - **Feature merge**: two or more features become one.
 - **Feature drop**: a feature is withdrawn.
-- **Dropped change**: a change is withdrawn before it ships, from `shaping/` or from `changes/`. A Shipped change cannot be dropped: withdrawing shipped behavior is a new change that removes it, shaped, ratified and canonized like any other.
+- **Dropped change**: a change is withdrawn before it ships, from `shaping/` or from `changes/`. A Shipped change cannot be dropped: withdrawing shipped behavior is a new change that removes it, shaped, ratified and canonized like any other. When the change was Ratified, the drop PR also restores the app-local scenario files its promotion PR revised and deletes the ones it added, with the guards in [changes-and-deltas.md](changes-and-deltas.md#app-local-scenario-files), and the entry lists each under Restored or Removed.
 - **Promotion PR closed without merging**: the change returns to `shaping/` or is dropped; say which.
 
 A closed PR can't carry its own entry, so add it in the next commit to the default branch that touches `docs/product/`.
@@ -166,7 +166,7 @@ No `calendar-links` directory remains. Its history is in this entry, in the arch
 
 ### Worked example: a dropped change
 
-The change `recurring-invitations` was ratified, then the maintainer withdrew it before it shipped. The PR that drops it deletes `features/shared-calendars/changes/recurring-invitations/` and adds:
+The change `recurring-invitations` was ratified, then the maintainer withdrew it before it shipped. Its promotion PR had revised the app-local scenario file `apps/web/docs/features/shared-calendars/scenarios/invitation-list.feature`, and no change has edited it since. The PR that drops it deletes `features/shared-calendars/changes/recurring-invitations/`, restores that file from the base text its delta recorded, and adds:
 
 ```markdown
 ## 2027-02-03
@@ -175,4 +175,5 @@ The change `recurring-invitations` was ratified, then the maintainer withdrew it
   - Reason: Usage showed organizers re-invite per event; the series model added cost without demand.
   - State when dropped: Ratified
   - Removed: `features/shared-calendars/changes/recurring-invitations/`, last present in commit 9b07e3d
+  - Restored: `apps/web/docs/features/shared-calendars/scenarios/invitation-list.feature`, to its text before the promotion PR
 ```
