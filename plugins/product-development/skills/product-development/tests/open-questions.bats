@@ -95,6 +95,8 @@ assert_index_links_resolve() {
   grep -qF '<a name="oq-3"></a>' "$REF"
   grep -q "a table row creates no link target on its own" <<< "$text"
   grep -qF '`<document path>#oq-3`' "$REF"
+  grep -q "the next never-issued number in its document" <<< "$text"
+  grep -q "Git history" <<< "$text"
   grep -q "A product-wide release question blocks only the targets it names" <<< "$text"
   grep -q "An approved deferral satisfies the current check" <<< "$text"
   grep -q "The target gets its own row that links back to the original" <<< "$text"
@@ -347,8 +349,21 @@ assert_index_links_resolve() {
   [[ "$output" != *"$INVITE#oq-2"* ]]
   [[ "$output" != *"open-questions.md#oq-1"* ]]
 
-  sed -i.bak '/name="oq-1"/d' "$B/$INVITE" && rm "$B/$INVITE.bak"
+  # Checks are cumulative: the open design question also holds the handoff.
+  run "$OQ" blocking "$B" shared-calendars/invite-expiry --level implementation
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"$INVITE#oq-1  design"* ]]
+
+  # A later-level question does not hold an earlier check.
+  sed -i.bak 's#| Is 14 days the right expiry period for every calendar? | design |#| Is 14 days the right expiry period for every calendar? | implementation |#' "$B/$INVITE" && rm "$B/$INVITE.bak"
   run "$OQ" blocking "$B" shared-calendars/invite-expiry --level design
+  [ "$status" -eq 0 ]
+  run "$OQ" blocking "$B" shared-calendars/invite-expiry --level implementation
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"$INVITE#oq-1  implementation"* ]]
+
+  sed -i.bak '/name="oq-1"/d' "$B/$INVITE" && rm "$B/$INVITE.bak"
+  run "$OQ" blocking "$B" shared-calendars/invite-expiry --level implementation
   [ "$status" -eq 0 ]
 
   # The release check still holds on the product-wide question.
@@ -498,11 +513,14 @@ expect_refused() {
     "resolution"
 }
 
-@test "a row without a matching anchor is refused" {
+@test "a row without an anchor is refused" {
   expect_refused '| OQ-1 | Can a note be edited? | design | this change | maintainer decision | — | — |' \
     "anchor"
+}
+
+@test "a row whose anchor does not match its ID is refused" {
   expect_refused '| <a name="oq-2"></a>OQ-3 | Can a note be edited? | design | this change | maintainer decision | — | — |' \
-    "anchor"
+    'ID cell must start with its anchor, like <a name="oq-3"></a>OQ-3; found "<a name="oq-2"></a>OQ-3"'
 }
 
 @test "a duplicate ID within one document is refused" {
