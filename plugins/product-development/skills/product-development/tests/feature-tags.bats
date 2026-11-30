@@ -677,6 +677,42 @@ EOF
   [ "$status" -eq 1 ]
 }
 
+@test "overlapping source roots report the same problems in either order" {
+  put src/features/retired/notes.ts <<'EOF'
+/** @feature shared-calendars */
+EOF
+  check src src/features/retired
+  echo "$output"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"src/features/retired/notes.ts: path names features/retired/"* ]]
+  [[ "$output" == *"1 feature-tag problem (1 tag and 1 path checked)"* ]]
+
+  check src/features/retired src
+  echo "$output"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"src/features/retired/notes.ts: path names features/retired/"* ]]
+  [[ "$output" == *"1 feature-tag problem (1 tag and 1 path checked)"* ]]
+
+  check src src
+  [[ "$output" == *"1 feature-tag problem (1 tag and 1 path checked)"* ]]
+}
+
+@test "--exclude . skips the working directory and every root under it" {
+  put src/stale.ts <<'EOF'
+/** @feature weekly-digest */
+EOF
+  check src --exclude .
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"0 tags"* ]]
+  [[ "$output" != *"matched no directory"* ]]
+
+  check . --exclude .
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"0 tags"* ]]
+}
+
 @test "--product points the check at another bundle" {
   mkdir -p product-docs/features/weekly-digest
   put src/digest.ts <<'EOF'

@@ -361,6 +361,9 @@ class Check:
         self.problems: list[str] = []
         self.tags = 0
         self.paths = 0
+        self.mapped: set[str] = set()  # real paths counted as mapped
+        self.pairs: set[tuple[str, str]] = set()  # (real path, feature ID) checked
+        self.scanned: set[str] = set()  # real paths whose comments were read
 
     def missing(self, feature_id: str) -> str | None:
         if os.path.isdir(os.path.join(self.features_dir, feature_id)):
@@ -368,19 +371,30 @@ class Check:
         return f"{display(self.features_dir)}/{feature_id}/ does not exist"
 
     def scan_file(self, path: str, root: str) -> None:
+        """Checks the file's path against root, and its tags once however
+        many roots reach it."""
         rel = display(path)
-        # The features/<feature-id>/ pair counts only inside the source root.
+        real = os.path.realpath(path)
+        # The features/<feature-id>/ pair counts only inside the source root,
+        # so overlapping roots each check it.
         parts = posix(os.path.relpath(path, root)).split("/")
-        mapped = False
         for i in range(len(parts) - 2):
-            if parts[i] == "features":
-                mapped = True
-                feature_id = parts[i + 1]
-                problem = self.missing(feature_id)
-                if problem:
-                    self.problems.append(f"{rel}: path names features/{feature_id}/, but {problem}")
-        self.paths += mapped
+            if parts[i] != "features":
+                continue
+            feature_id = parts[i + 1]
+            if real not in self.mapped:
+                self.mapped.add(real)
+                self.paths += 1
+            if (real, feature_id) in self.pairs:
+                continue
+            self.pairs.add((real, feature_id))
+            problem = self.missing(feature_id)
+            if problem:
+                self.problems.append(f"{rel}: path names features/{feature_id}/, but {problem}")
 
+        if real in self.scanned:
+            return
+        self.scanned.add(real)
         text = read_text(path)
         if text is None:
             return
@@ -457,6 +471,11 @@ def run_check(roots: list[str], exclusions: list[str], product: str) -> int:
         """Applies the skip rules to the root and every directory above it,
         up to the working directory."""
         parts = normalize(root).split("/")
+        if parts[0] != "..":
+            # The working directory is an ancestor of every root inside it.
+            reason = skip_reason(".")
+            if reason:
+                return reason
         for depth in range(1, len(parts) + 1):
             if parts[depth - 1] in (".", ".."):
                 continue
@@ -466,7 +485,6 @@ def run_check(roots: list[str], exclusions: list[str], product: str) -> int:
         return None
 
     check = Check(product)
-    seen: set[str] = set()
     for root in roots:
         reason = root_skip_reason(root)
         if reason:
@@ -479,11 +497,8 @@ def run_check(roots: list[str], exclusions: list[str], product: str) -> int:
                 if not skip_reason(os.path.join(directory, name)))
             for name in sorted(filenames):
                 path = os.path.join(directory, name)
-                real = os.path.realpath(path)
-                if real in seen or not os.path.isfile(path):
-                    continue
-                seen.add(real)
-                check.scan_file(path, root)
+                if os.path.isfile(path):
+                    check.scan_file(path, root)
 
     for exclusion in exclusions:
         if exclusion not in used:
