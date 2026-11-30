@@ -100,23 +100,34 @@ def read_text(path: Path) -> str:
     return path.read_text(encoding="utf-8").lstrip("﻿")
 
 
-def split_front_matter(text: str) -> tuple[str | None, str, str]:
-    """Return (block, raw prefix, body). block is None without front matter.
+BOM = b"\xef\xbb\xbf"
+UNCLOSED = "front matter opens with '---' but has no closing '---' line"
 
-    The raw prefix is the front matter exactly as written, both --- lines
-    included, so a producer can keep it byte for byte.
-    """
+
+def split_front_matter(text: str) -> tuple[str | None, str]:
+    """Return (block, body). block is None without front matter."""
     lines = text.splitlines(keepends=True)
     if not lines or lines[0].rstrip("\r\n") != "---":
-        return None, "", text
+        return None, text
     for index in range(1, len(lines)):
         if lines[index].rstrip("\r\n") == "---":
-            block = "".join(lines[1:index])
-            prefix = "".join(lines[: index + 1])
-            if not prefix.endswith("\n"):
-                prefix += "\n"
-            return block, prefix, "".join(lines[index + 1 :])
-    raise FrontMatterError("front matter opens with '---' but has no closing '---' line")
+            return "".join(lines[1:index]), "".join(lines[index + 1 :])
+    raise FrontMatterError(UNCLOSED)
+
+
+def front_matter_bytes(data: bytes) -> bytes:
+    """The front matter of a file exactly as written: a byte-order mark if
+    there is one, both --- lines and their line endings. Empty without front
+    matter."""
+    bom = BOM if data.startswith(BOM) else b""
+    lines = data[len(bom) :].splitlines(keepends=True)
+    if not lines or lines[0].rstrip(b"\r\n") != b"---":
+        return b""
+    for index in range(1, len(lines)):
+        if lines[index].rstrip(b"\r\n") == b"---":
+            prefix = bom + b"".join(lines[: index + 1])
+            return prefix if prefix.endswith((b"\n", b"\r")) else prefix + b"\n"
+    raise FrontMatterError(UNCLOSED)
 
 
 def parse_front_matter(block: str) -> dict:
@@ -135,7 +146,7 @@ def parse_front_matter(block: str) -> dict:
 
 
 def front_matter(path: Path) -> dict | None:
-    block, _, _ = split_front_matter(read_text(path))
+    block, _ = split_front_matter(read_text(path))
     if block is None:
         return None
     return parse_front_matter(block)
@@ -292,25 +303,24 @@ def index_body(bundle: Path, directory: Path) -> str:
     return "\n\n".join(sections) + "\n"
 
 
-def root_prefix(bundle: Path) -> str:
+def root_prefix(bundle: Path) -> bytes:
+    """The root index's front matter as bytes, kept exactly as written."""
     index = bundle / "index.md"
     if index.is_file():
-        _, prefix, _ = split_front_matter(read_text(index))
+        prefix = front_matter_bytes(index.read_bytes())
         if prefix:
             return prefix
-    return f'---\nokf_version: "{OKF_VERSION}"\n---\n'
+    return f'---\nokf_version: "{OKF_VERSION}"\n---\n'.encode("utf-8")
 
 
-def plan(bundle: Path) -> dict[Path, str]:
-    """Map each directory's index.md to its expected content. Every visible
+def plan(bundle: Path) -> dict[Path, bytes]:
+    """Map each directory's index.md to its expected bytes. Every visible
     directory has one; an empty directory's index lists nothing."""
-    expected: dict[Path, str] = {}
+    expected: dict[Path, bytes] = {}
     for directory in directories(bundle):
         index = directory / "index.md"
-        if directory == bundle:
-            expected[index] = root_prefix(bundle) + "\n" + index_body(bundle, directory)
-        else:
-            expected[index] = index_body(bundle, directory)
+        body = index_body(bundle, directory).encode("utf-8")
+        expected[index] = root_prefix(bundle) + b"\n" + body if directory == bundle else body
     return expected
 
 
@@ -320,7 +330,7 @@ def stale_indexes(bundle: Path) -> list[str]:
         rel = index.relative_to(bundle).as_posix()
         if not index.is_file():
             problems.append(f"{rel}: missing; run okf-profile.py index")
-        elif index.read_text(encoding="utf-8") != content:
+        elif index.read_bytes() != content:
             problems.append(f"{rel}: stale; run okf-profile.py index")
     return problems
 
@@ -329,8 +339,8 @@ def write_indexes(bundle: Path) -> list[str]:
     changed = []
     for index, content in plan(bundle).items():
         rel = index.relative_to(bundle).as_posix()
-        if not index.is_file() or index.read_text(encoding="utf-8") != content:
-            index.write_text(content, encoding="utf-8")
+        if not index.is_file() or index.read_bytes() != content:
+            index.write_bytes(content)
             changed.append(f"wrote {rel}")
     return changed
 
@@ -356,7 +366,7 @@ def check_root(bundle: Path) -> list[str]:
     if not index.is_file():
         return [f"{want}; there is no index.md"]
     try:
-        block, _, _ = split_front_matter(read_text(index))
+        block, _ = split_front_matter(read_text(index))
         if block is None:
             return [f"{want}; index.md has no front matter"]
         values = parse_front_matter(block)
@@ -377,7 +387,7 @@ def check_document(bundle: Path, path: Path) -> list[str]:
     rel = path.relative_to(bundle).as_posix()
     parts = path.relative_to(bundle).parts
     try:
-        block, _, _ = split_front_matter(read_text(path))
+        block, _ = split_front_matter(read_text(path))
         values = parse_front_matter(block) if block is not None else None
     except FrontMatterError as exc:
         return [f"{rel}: {exc}"]

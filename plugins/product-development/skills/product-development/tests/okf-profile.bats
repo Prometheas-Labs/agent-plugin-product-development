@@ -250,6 +250,26 @@ EOF
   cmp "$FIXTURE/index.md" "$BUNDLE/index.md"
 }
 
+@test "regeneration keeps CRLF and byte-order-marked root front matter byte for byte" {
+  local bom prefix
+  for bom in '' $'\xef\xbb\xbf'; do
+    rm -rf "$BUNDLE" && cp -R "$FIXTURE" "$BUNDLE"
+    prefix="${bom}"$'---\r\nokf_version: "0.3"\r\ntitle: Product documents\r\n---\r\n'
+    printf '%s%s\r\n' "$prefix" 'Old body.' > "$BUNDLE/index.md"
+    run python3 "$PROFILE" index "$BUNDLE"
+    [ "$status" -eq 0 ]
+    [ "$(head -c "$(printf '%s' "$prefix" | wc -c)" "$BUNDLE/index.md" | od -An -tx1)" = "$(printf '%s' "$prefix" | od -An -tx1)" ] \
+      || { echo "prefix changed (bom='$bom')" >&2; od -c "$BUNDLE/index.md" | head -5 >&2; return 1; }
+    refute_grep -q 'Old body' "$BUNDLE/index.md"
+    cp "$BUNDLE/index.md" "$WORK/first.md"
+    run python3 "$PROFILE" index --check "$BUNDLE"
+    echo "$output"
+    [ "$status" -eq 0 ]
+    run python3 "$PROFILE" index "$BUNDLE"
+    cmp "$WORK/first.md" "$BUNDLE/index.md"
+  done
+}
+
 @test "index writes a bundle-root index.md declaring okf_version 0.3 when there is none" {
   rm "$BUNDLE/index.md"
   run python3 "$PROFILE" index "$BUNDLE"
