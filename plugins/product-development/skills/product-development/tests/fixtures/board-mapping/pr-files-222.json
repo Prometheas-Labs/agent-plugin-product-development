@@ -1,0 +1,12 @@
+[
+  {
+    "sha": "b1", "status": "modified",
+    "filename": "src/invitations/expiry.ts",
+    "additions": 40, "deletions": 3, "changes": 43
+  },
+  {
+    "sha": "b2", "status": "modified",
+    "filename": "docs/product/features/shared-calendars/changes/decline-with-note/TRD.md",
+    "additions": 1, "deletions": 1, "changes": 2
+  }
+]
