@@ -48,6 +48,41 @@ section() {
     on {print}' "$1"
 }
 
+# Prints each paragraph or list item in the given files that tells an agent
+# to write to GitHub (post, file an issue, open or create a PR or issue)
+# without a gate on the maintainer's approval, and exits 1 if there is any.
+# "Approved" alone, as in "the approved design", is not a gate; "approval"
+# or "approves" is. A write its own sentence prohibits ("Never post") is not
+# one.
+ungated_writes() {
+  python3 - "$@" <<'PY'
+import re, sys
+from pathlib import Path
+verb = re.compile(
+    r"\b(?:posts?|posted|posting)\b(?![-\w])"
+    r"|\bfil(?:e|es|ed|ing)\b (?:an?|the|its) (?:[\w`{}-]+ )?issue"
+    r"|\b(?:open|opens|opened|opening|create|creates|created|creating|raise|raises|raised|raising"
+    r"|submit|submits|submitted|submitting)\b"
+    r" (?:an?|the|its) (?:[\w`{}-]+ ){0,2}(?:PRs?|pull requests?|issues?)\b",
+    re.I)
+gate = re.compile(r"\bapproval\b|\bapproves?\b|\bapproved by\b", re.I)
+negation = re.compile(r"\b(?:never|not|don't|doesn't|no)\b", re.I)
+bad = []
+for name in sys.argv[1:]:
+    for para in re.split(r"\n\s*\n", Path(name).read_text()):
+        for unit in re.split(r"\n(?=\s*(?:[-*]|\d+\.) )", para):
+            if gate.search(unit):
+                continue
+            for sentence in re.split(r"(?<=[.!?:;])\s+", unit):
+                m = verb.search(sentence)
+                if m and not negation.search(sentence[:m.start()]):
+                    bad.append(f"{name}: {unit.strip()[:120]}")
+                    break
+print("\n".join(bad))
+sys.exit(1 if bad else 0)
+PY
+}
+
 # Removes the table row that starts with the given question anchor.
 drop_row() {
   local file="$1" anchor="$2"
@@ -307,32 +342,78 @@ drop_row() {
   done
 }
 
-@test "no paragraph in the skill tells an agent to post, file or open on GitHub without approval" {
-  run python3 - "$SCRIPT_DIR" "$PLUGIN_ROOT" <<'PY'
-import re, sys
-from pathlib import Path
-skill, plugin = Path(sys.argv[1]), Path(sys.argv[2])
-files = [skill / "SKILL.md", plugin / "README.md"]
-files += sorted((skill / "references").glob("*.md"))
-files += sorted((skill / "templates").rglob("*.tmpl"))
-files += sorted((skill / "docs").glob("*.md"))
-files += sorted((plugin / "agents").rglob("*.md")) + sorted((plugin / "commands").rglob("*.md"))
-verb = re.compile(
-    r"\b(?:posts?|posted|posting)\b(?![-\w])"
-    r"|\bfil(?:e|es|ed|ing)\b (?:an|the|its) (?:implementation )?issue"
-    r"|\bopens? (?:a|the) (?:promotion |canonization )?PR\b",
-    re.I)
-bad = []
-for f in files:
-    for para in re.split(r"\n\s*\n", f.read_text()):
-        if verb.search(para) and not re.search(r"approv", para, re.I):
-            bad.append(f"{f.relative_to(plugin)}: {para.strip()[:120]}")
-print("\n".join(bad))
-sys.exit(1 if bad else 0)
-PY
+@test "GitHub writes check: an ungated write beside the word \"approved\" fails" {
+  printf '%s\n' "Open a promotion PR once the design is approved." > "$WORK/doc.md"
+  run ungated_writes "$WORK/doc.md"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Open a promotion PR"* ]]
+}
+
+@test "GitHub writes check: \"create a PR\" is a write" {
+  printf '%s\n' "Create a PR that moves the change into features/." > "$WORK/doc.md"
+  run ungated_writes "$WORK/doc.md"
+  [ "$status" -eq 1 ]
+  printf '%s\n' "- Draft the summary." "- Then create the implementation issue." > "$WORK/list.md"
+  run ungated_writes "$WORK/list.md"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"create the implementation issue"* ]]
+}
+
+@test "GitHub writes check: a prohibition is not flagged, and a gated write passes" {
+  printf '%s\n' "Never post automatically." > "$WORK/doc.md"
+  run ungated_writes "$WORK/doc.md"
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+  printf '%s\n' "Post the comment once the maintainer approves it." > "$WORK/gated.md"
+  run ungated_writes "$WORK/gated.md"
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+}
+
+@test "no paragraph in the skill tells an agent to post, file, open or create on GitHub without approval" {
+  local files=("$SCRIPT_DIR/SKILL.md" "$PLUGIN_ROOT/README.md")
+  files+=("$REFS"/*.md "$SCRIPT_DIR"/docs/*.md)
+  while IFS= read -r f; do files+=("$f"); done < <(find "$SCRIPT_DIR/templates" -name '*.tmpl' | sort)
+  while IFS= read -r f; do files+=("$f"); done < <(find "$PLUGIN_ROOT/agents" "$PLUGIN_ROOT/commands" -name '*.md' | sort)
+  run ungated_writes "${files[@]}"
   [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
   # Board writes follow the board mapping's own blanket rule.
   grep -q "Every board write needs the maintainer's approval" "$REFS/board-mapping.md"
+}
+
+# --- Generated templates follow the approval rule and the handoff gate ---
+
+@test "the generated AGENTS.md opens the promotion PR only with the maintainer's approval" {
+  local tmpl="$SCRIPT_DIR/templates/AGENTS.md.tmpl" step
+  step=$(grep -E '^[0-9]+\. .*promotion PR' "$tmpl")
+  [ -n "$step" ]
+  grep -q "With the maintainer's approval, open the promotion PR" <<< "$step"
+  grep -q "Every write to GitHub waits for the maintainer's approval" "$tmpl"
+}
+
+@test "the generated AGENTS.md sends the handoff before step definitions are written" {
+  local tmpl="$SCRIPT_DIR/templates/AGENTS.md.tmpl" promotion handoff steps
+  promotion=$(grep -nE '^[0-9]+\. .*open the promotion PR' "$tmpl" | cut -d: -f1)
+  handoff=$(grep -nE '^[0-9]+\. .*draft the handoff' "$tmpl" | cut -d: -f1)
+  steps=$(grep -nE '^[0-9]+\. Step definitions' "$tmpl" | cut -d: -f1)
+  [ -n "$promotion" ]
+  [ -n "$handoff" ]
+  [ -n "$steps" ]
+  [ "$promotion" -lt "$handoff" ]
+  [ "$handoff" -lt "$steps" ]
+  grep -q "implementation-level open-questions check" <<< "$(sed -n "${handoff}p" "$tmpl")"
+}
+
+@test "the generated README's artifact flow passes through the handoff before step definitions" {
+  local tmpl="$SCRIPT_DIR/templates/README.md.tmpl" promotion handoff steps
+  promotion=$(grep -n "^Promotion PR" "$tmpl" | cut -d: -f1)
+  handoff=$(grep -n "^Handoff " "$tmpl" | cut -d: -f1)
+  steps=$(grep -n "^Step Definitions" "$tmpl" | cut -d: -f1)
+  [ -n "$promotion" ]
+  [ -n "$handoff" ]
+  [ -n "$steps" ]
+  [ "$handoff" -eq $((promotion + 2)) ]
+  [ "$steps" -eq $((handoff + 2)) ]
+  grep -q "no implementation-level question" <<< "$(sed -n "${handoff}p" "$tmpl")"
+  grep -q "maintainer's approval" <<< "$(sed -n "${promotion}p" "$tmpl")"
 }
 
 # --- Handoff fixture: a feature's first change ---
