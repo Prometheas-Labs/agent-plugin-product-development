@@ -129,7 +129,7 @@ python3 /tmp/okf-validate.py docs/product
 
 The validator warns that `README.md`, `AGENTS.md` and `CONTEXT.md` are not concepts; that is expected. A bundle can pass the upstream validator and still fail the profile: a document with `type: roadmap` is conformant OKF but is not on the closed list. Run both in CI, and treat a profile failure or a validator error as a failed build.
 
-Both scripts exit 0 on success and 1 on a failure. The profile script uses only the Python standard library.
+Both scripts exit 0 on success and 1 on a failure. Both need PyYAML. The profile script reads front matter as YAML, so a `null` value counts as missing and a quoted comma stays inside its tag.
 
 ## Consumers
 

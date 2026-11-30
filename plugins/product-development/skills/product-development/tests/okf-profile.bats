@@ -397,6 +397,49 @@ EOF
   [[ "$output" == *"invitations.md: tags is a YAML list"* ]]
 }
 
+@test "front matter is read as YAML: a null value is missing" {
+  local key
+  for key in title description status; do
+    rm -rf "$BUNDLE" && cp -R "$FIXTURE" "$BUNDLE"
+    set_key "$BUNDLE/research/market-context.md" "$key" null
+    python3 "$PROFILE" index "$BUNDLE" >/dev/null
+    run python3 "$PROFILE" check "$BUNDLE"
+    [ "$status" -eq 1 ] || { echo "$key: null passed" >&2; return 1; }
+    [[ "$output" == *"research/market-context.md: $key is missing"* ]] || { echo "$output" >&2; return 1; }
+  done
+}
+
+@test "front matter is read as YAML: a quoted comma does not split a tag" {
+  drop_key "$BUNDLE/vision-experience.md" tags
+  sed -i.bak '/^- companion$/d' "$BUNDLE/vision-experience.md" && rm -f "$BUNDLE/vision-experience.md.bak"
+  set_key "$BUNDLE/vision-experience.md" tags '["x, companion, y"]'
+  run python3 "$PROFILE" check "$BUNDLE"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"vision-experience.md: a vision companion carries the tag 'companion'"* ]]
+}
+
+@test "front matter is read as YAML: comments after quoted values are ignored" {
+  set_key "$BUNDLE/ideas/offline-calendars.md" type '"idea" # an early sketch'
+  set_key "$BUNDLE/ideas/offline-calendars.md" status "'draft' # the path gives draft"
+  run python3 "$PROFILE" check "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 0 ]
+}
+
+@test "front matter is read as YAML: a non-string value, a repeated key and invalid YAML are reported" {
+  set_key "$BUNDLE/research/market-context.md" title 2026
+  printf '%s\n' '---' 'type: idea' 'type: idea' 'title: Twice' 'description: Twice.' 'status: draft' '---' \
+    > "$BUNDLE/ideas/twice.md"
+  printf '%s\n' '---' 'type: idea' 'title: [unclosed' '---' > "$BUNDLE/ideas/invalid.md"
+  run python3 "$PROFILE" check "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"research/market-context.md: title is not a string"* ]]
+  [[ "$output" == *"ideas/twice.md: front matter repeats the key 'type'"* ]]
+  [[ "$output" == *"ideas/invalid.md: front matter is not valid YAML"* ]]
+  refute_grep -q Traceback <<< "$output"
+}
+
 @test "the bundle root must declare okf_version \"0.3\"" {
   local value
   for value in '"0.2"' '0.3' ''; do

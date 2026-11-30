@@ -17,19 +17,25 @@ Exit status:
     1  a check failed, or a front matter block could not be read
     2  usage problem
 
-The script uses only the Python standard library. It reads the front matter
-the profile uses: flat keys with string values, and string lists in block
-or flow form. Other keys are kept as written and otherwise ignored.
+The script needs Python 3.9 or later and PyYAML, which the upstream OKF
+validator also needs. It reads front matter as YAML and applies the profile's
+rules to the typed values: a null or empty value is missing, and a tag list
+is a YAML list of strings. Keys the profile does not use are ignored.
 """
 
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import sys
 import urllib.parse
 from pathlib import Path
+
+try:
+    import yaml
+except ImportError:
+    sys.stderr.write("okf-profile.py: needs PyYAML; install it for this Python, or use a shell that provides it\n")
+    sys.exit(2)
 
 OKF_VERSION = "0.3"
 
@@ -58,12 +64,32 @@ GENERATED_NOTE = (
     "Do not edit by hand; regenerate. -->"
 )
 
-KEY_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_.-]*)[ \t]*:(?:[ \t]+(.*))?$")
-BLOCK_SCALAR_RE = re.compile(r"^[|>][+-]?[0-9]?$")
 
 
 class FrontMatterError(Exception):
     pass
+
+
+class UniqueKeyLoader(yaml.SafeLoader):
+    """A safe YAML loader that rejects a repeated mapping key, as OKF does."""
+
+
+def construct_unique_mapping(loader, node, deep=False):
+    loader.flatten_mapping(node)
+    seen = set()
+    for key_node, _ in node.value:
+        key = loader.construct_object(key_node, deep=deep)
+        try:
+            repeated = key in seen
+        except TypeError:
+            continue
+        if repeated:
+            raise FrontMatterError(f"front matter repeats the key {key!r}")
+        seen.add(key)
+    return loader.construct_mapping(node, deep=deep)
+
+
+UniqueKeyLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, construct_unique_mapping)
 
 
 # --- Front matter ---
@@ -92,66 +118,26 @@ def split_front_matter(text: str) -> tuple[str | None, str, str]:
     raise FrontMatterError("front matter opens with '---' but has no closing '---' line")
 
 
-def scalar(raw: str) -> str:
-    raw = raw.strip()
-    if len(raw) >= 2 and raw[0] == raw[-1] == '"':
-        try:
-            return json.loads(raw)
-        except ValueError:
-            return raw[1:-1]
-    if len(raw) >= 2 and raw[0] == raw[-1] == "'":
-        return raw[1:-1].replace("''", "'")
-    return re.sub(r"\s+#.*$", "", raw)
-
-
-def flow_list(raw: str) -> list[str]:
-    inner = raw.strip()[1:-1].strip()
-    return [scalar(item) for item in inner.split(",")] if inner else []
-
-
-def parse_front_matter(block: str) -> tuple[dict, dict]:
-    """Return (values, raw inline values) for the top-level keys of block."""
-    entries: list[tuple[str, str, list[str]]] = []
-    for number, line in enumerate(block.splitlines(), start=2):
-        if not line.strip() or line.lstrip().startswith("#"):
-            if entries:
-                entries[-1][2].append("")
-            continue
-        if line[0] in " \t" or line.startswith("- ") or line == "-":
-            if not entries:
-                raise FrontMatterError(f"front matter line {number} continues no key")
-            entries[-1][2].append(line)
-            continue
-        match = KEY_RE.match(line)
-        if not match:
-            raise FrontMatterError(f"front matter line {number} is not a 'key: value' line")
-        entries.append((match.group(1), (match.group(2) or "").strip(), []))
-
-    values: dict = {}
-    raw_values: dict = {}
-    for key, inline, rest in entries:
-        if key in values:
-            raise FrontMatterError(f"front matter repeats the key {key!r}")
-        raw_values[key] = inline
-        rest = [line for line in rest if line.strip()]
-        if inline.startswith("[") and inline.endswith("]"):
-            values[key] = flow_list(inline)
-        elif inline and not BLOCK_SCALAR_RE.match(inline):
-            values[key] = " ".join([scalar(inline)] + [line.strip() for line in rest]).strip()
-        elif rest and all(line.lstrip().startswith("-") for line in rest):
-            values[key] = [scalar(line.lstrip()[1:]) for line in rest]
-        elif rest:
-            values[key] = " ".join(line.strip() for line in rest)
-        else:
-            values[key] = ""
-    return values, raw_values
+def parse_front_matter(block: str) -> dict:
+    """Return the front matter block as a mapping of its YAML values."""
+    try:
+        values = yaml.load(block, Loader=UniqueKeyLoader)
+    except yaml.YAMLError as exc:
+        mark = getattr(exc, "problem_mark", None)
+        where = f" at line {mark.line + 2}" if mark is not None else ""
+        raise FrontMatterError(f"front matter is not valid YAML{where}") from None
+    if values is None:
+        return {}
+    if not isinstance(values, dict):
+        raise FrontMatterError("front matter is not a YAML mapping")
+    return values
 
 
 def front_matter(path: Path) -> dict | None:
     block, _, _ = split_front_matter(read_text(path))
     if block is None:
         return None
-    return parse_front_matter(block)[0]
+    return parse_front_matter(block)
 
 
 # --- Bundle traversal ---
@@ -379,13 +365,18 @@ def check_root(bundle: Path) -> list[str]:
         block, _, _ = split_front_matter(read_text(index))
         if block is None:
             return [f"{want}; index.md has no front matter"]
-        values, raw = parse_front_matter(block)
+        values = parse_front_matter(block)
     except FrontMatterError as exc:
         return [f"index.md: {exc}"]
-    found = raw.get("okf_version", "")
-    if values.get("okf_version") != OKF_VERSION or found[:1] not in ("'", '"'):
-        return [f"{want} as a quoted string; found {found or 'nothing'}"]
+    found = values.get("okf_version")
+    if not isinstance(found, str) or found != OKF_VERSION:
+        return [f"{want} as a quoted string; found {'nothing' if found is None else repr(found)}"]
     return []
+
+
+def blank(value) -> bool:
+    """A null or empty YAML value: OKF treats it as missing."""
+    return value is None or (isinstance(value, str) and not value.strip())
 
 
 def check_document(bundle: Path, path: Path) -> list[str]:
@@ -393,14 +384,14 @@ def check_document(bundle: Path, path: Path) -> list[str]:
     parts = path.relative_to(bundle).parts
     try:
         block, _, _ = split_front_matter(read_text(path))
-        values = parse_front_matter(block)[0] if block is not None else None
+        values = parse_front_matter(block) if block is not None else None
     except FrontMatterError as exc:
         return [f"{rel}: {exc}"]
     except UnicodeDecodeError:
         return [f"{rel}: not UTF-8 text"]
 
     concept_type = values.get("type") if values else None
-    if not isinstance(concept_type, str) or not concept_type.strip():
+    if blank(concept_type):
         if path.name in NOT_CONCEPTS:
             return []
         return [
@@ -409,21 +400,29 @@ def check_document(bundle: Path, path: Path) -> list[str]:
         ]
 
     problems = []
-    if concept_type not in TYPES:
+    if not isinstance(concept_type, str):
+        problems.append(f"{rel}: type is not a string")
+    elif concept_type not in TYPES:
         problems.append(f"{rel}: type '{concept_type}' is not in the closed type list")
     for key in ("title", "description"):
         value = values.get(key)
-        if not isinstance(value, str) or not value.strip():
+        if blank(value):
             problems.append(f"{rel}: {key} is missing")
+        elif not isinstance(value, str):
+            problems.append(f"{rel}: {key} is not a string")
     status = values.get("status")
     want = expected_status(parts)
-    if not isinstance(status, str) or not status.strip():
+    if blank(status):
         problems.append(f"{rel}: status is missing; the path gives '{want}'")
+    elif not isinstance(status, str):
+        problems.append(f"{rel}: status is not a string; the path gives '{want}'")
     elif status != want:
         problems.append(f"{rel}: status '{status}' does not match the path, which gives '{want}'")
     tags = values.get("tags")
-    if tags is not None and tags != "" and not isinstance(tags, list):
+    if tags is not None and not isinstance(tags, list):
         problems.append(f"{rel}: tags is a YAML list")
+    elif tags is not None and not all(isinstance(tag, str) for tag in tags):
+        problems.append(f"{rel}: tags is a YAML list of strings")
     tag_list = tags if isinstance(tags, list) else []
     is_foundation_vision = parts == ("vision.md",) or (parts[0] == "visions" and len(parts) > 1)
     if concept_type == "vision" and not is_foundation_vision and "companion" not in tag_list:
