@@ -1,13 +1,6 @@
 {
   "title": "docs(product): promote shared-calendars/busy-status",
   "body": "Fixes example-org/calendar#305",
-  "commits": [
-    {
-      "oid": "3b5d7f9",
-      "messageHeadline": "docs(product): promote shared-calendars/busy-status",
-      "messageBody": ""
-    }
-  ],
   "closingIssuesReferences": [
     {
       "id": "I_kwDOexample305",

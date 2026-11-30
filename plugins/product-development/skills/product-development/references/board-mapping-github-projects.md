@@ -111,14 +111,24 @@ promotion_change() {
 # closing_refs <pr-number>: everything that would close an issue when the pull
 # request merges: closing keywords in its title, body or commit messages, and the
 # issues GitHub links to close (keywords and Development-sidebar links).
-# Prints nothing when the pull request uses plain references only.
+# Prints nothing when the pull request uses plain references only. Exits
+# non-zero when a read fails or misses commits: the PR is then not cleared.
 closing_refs() {
-  gh pr view "$1" --json title,body,commits,closingIssuesReferences --jq '
-    def closers: [scan("(?i)\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\\s+(?:https://github\\.com/[\\w.-]+/[\\w.-]+/issues/|(?:[\\w.-]+/[\\w.-]+)?#)[0-9]+")] | .[];
+  local closers total commits got
+  closers='def closers: [scan("(?i)\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\\s+(?:https://github\\.com/[\\w.-]+/[\\w.-]+/issues/|(?:[\\w.-]+/[\\w.-]+)?#)[0-9]+")] | .[];'
+  total=$(gh api "repos/{owner}/{repo}/pulls/$1" --jq .commits) || return 1
+  # One bare SHA line per commit read, then one line per closing keyword in it.
+  commits=$(gh api --paginate "repos/{owner}/{repo}/pulls/$1/commits" --jq "$closers"'
+    .[] | .sha[0:7] as $sha | $sha, (.commit.message | closers | "commit \($sha): \(.)")') || return 1
+  got=$(grep -cv '^commit ' <<< "$commits")
+  if [ "$got" -ne "$total" ]; then
+    echo "closing_refs $1: read $got of $total commits; check the rest by hand" >&2
+    return 1
+  fi
+  gh pr view "$1" --json title,body,closingIssuesReferences --jq "$closers"'
     ((.title, .body) | closers | "title or body: \(.)"),
-    (.commits[] | .oid[0:7] as $oid
-       | (.messageHeadline + "\n" + .messageBody) | closers | "commit \($oid): \(.)"),
-    (.closingIssuesReferences[] | "closes on merge: #\(.number)")'
+    (.closingIssuesReferences[] | "closes on merge: #\(.number)")' || return 1
+  grep '^commit ' <<< "$commits" || true
 }
 
 # promotion_prs: each open promotion PR and the change it promotes, tab-separated
@@ -169,7 +179,7 @@ Each move follows [Board moves](board-mapping.md#board-moves). The evidence is w
 | The drop lands | The change's directory is gone, and `features/log.md` has its `Dropped change` entry | Dropped |
 | A promotion PR closes, and the change is dropped | The shaping directory is gone, and `features/log.md` has both the `Promotion PR closed without merging` entry, outcome Dropped, and the `Dropped change` entry | Dropped |
 
-A promotion PR must not close the change's issue when it merges ([One item per change](board-mapping.md#one-item-per-change)). GitHub closes an issue on merge for a closing keyword in the PR body, for a closing keyword in a commit message that lands on the default branch, and for an issue linked in the PR's Development sidebar. `closing_refs <n>` reports all three. Run it when the promotion PR opens or reopens, and run `closing_refs` again just before the maintainer merges, since commits and links can change in between. If it prints anything, ask the maintainer to fix it before merging: change the keyword to a plain reference in the body, reword the commit, or remove the issue from the Development sidebar. A squash merge writes a new commit message, edited in the merge dialog; it must hold no closing keyword either.
+A promotion PR must not close the change's issue when it merges ([One item per change](board-mapping.md#one-item-per-change)). GitHub closes an issue on merge for a closing keyword in the PR body, for a closing keyword in a commit message that lands on the default branch, and for an issue linked in the PR's Development sidebar. `closing_refs <n>` reports all three. It reads the commits from the REST API, page by page, and stops if it read fewer than the pull request holds (the endpoint lists at most 250). Run it when the promotion PR opens or reopens, and run `closing_refs` again just before the maintainer merges, since commits and links can change in between. If `closing_refs` exits non-zero, the PR is not cleared, even when it printed nothing: report the failed read and propose no move. If it prints anything, ask the maintainer to fix it before merging: change the keyword to a plain reference in the body, reword the commit, or remove the issue from the Development sidebar. A squash merge writes a new commit message, edited in the merge dialog; it must hold no closing keyword either.
 
 Then propose the write, and on approval run, for example:
 

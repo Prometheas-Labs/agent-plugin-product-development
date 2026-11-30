@@ -89,7 +89,7 @@ gh() {
   elif [[ "$cmd" =~ ^project\ item-edit\ --id\ [^\ ]+\ --project-id\ [^\ ]+\ --field-id\ [^\ ]+\ --single-select-option-id\ [^\ ]+$ ]]; then
     echo "$cmd" >> "$GH_WRITES"
     return 0
-  elif [[ "$cmd" =~ ^pr\ view\ ([0-9]+)\ --json\ title,body,commits,closingIssuesReferences$ ]]; then
+  elif [[ "$cmd" =~ ^pr\ view\ ([0-9]+)\ --json\ title,body,closingIssuesReferences$ ]]; then
     key="pr-view-${BASH_REMATCH[1]}"
   elif [ "$cmd" = "pr list --state open --limit 200 --json number" ]; then
     key=pr-list
@@ -348,6 +348,37 @@ load_helpers() {
   # 233: a closing keyword in the PR body, with a cross-repository reference.
   run closing_refs 233
   grep -qxF 'title or body: Fixes example-org/calendar#305' <<< "$output"
+}
+
+@test "closing_refs reads every commit through the paginated REST API" {
+  load_helpers
+  run closing_refs 230
+  [ "$status" -eq 0 ]
+  grep -qxF 'api repos/{owner}/{repo}/pulls/230' "$GH_CALLS"
+  grep -qxF 'api --paginate repos/{owner}/{repo}/pulls/230/commits' "$GH_CALLS"
+  grep -qxF 'pr view 230 --json title,body,closingIssuesReferences' "$GH_CALLS"
+  # gh pr view --json commits returns only the first 100 commits.
+  refute_grep -q 'title,body,commits' "$GITHUB"
+}
+
+@test "closing_refs treats a failed or incomplete read as not cleared" {
+  load_helpers
+  GH_FAIL='api --paginate */pulls/214/commits'
+  run closing_refs 214
+  [ "$status" -ne 0 ]
+  GH_FAIL='pr view 214 *'
+  run closing_refs 214
+  [ "$status" -ne 0 ]
+  GH_FAIL='api */pulls/214'
+  run closing_refs 214
+  [ "$status" -ne 0 ]
+  # The REST endpoint lists at most 250 commits: fewer read than the PR holds.
+  GH_FAIL=""
+  GH_SWAP='pr-214:pr-214-over-cap'
+  run closing_refs 214
+  [ "$status" -ne 0 ]
+  grep -q 'read 1 of 300 commits' <<< "$output"
+  grep -q 'If `closing_refs` exits non-zero, the PR is not cleared' <<< "$(joined "$GITHUB")"
 }
 
 @test "promotion PRs are checked for closing references before they merge" {
