@@ -2,7 +2,7 @@
 
 Load this reference with [board-mapping.md](board-mapping.md) when the project's board is a GitHub project. The model, the closed-PR rule and the repository-wins rule are in that file; this one says how to apply them with GitHub Projects and the `gh` CLI. Terms follow the skill's glossary, [CONTEXT.md](../CONTEXT.md).
 
-Every `gh project` command below that writes to the board runs only after the maintainer approves that write. Read-only commands (`gh project view`, `field-list` and `item-list`, `gh pr list`, `gh pr view` and the `gh api` reads below) need no approval.
+Every `gh project` command below that writes to the board runs only after the maintainer approves that write. Read-only commands (`gh project view`, `field-list` and `item-list`, `gh issue view`, `gh pr view` and the `gh api` reads below) need no approval.
 
 ## Setup
 
@@ -34,6 +34,14 @@ gh project field-create "$PROJECT" --owner "$OWNER" --name "Spec state" \
   --data-type SINGLE_SELECT \
   --single-select-options "Idea,Shaping,In review,Ratified,Shipped,Canonized,Dropped"
 ```
+
+Before adding any item, turn off automation. On this project, turn off every workflow in [Built-in workflows](#built-in-workflows), Sync with issue status included. Then check every project that holds the change's issue, not only this one: an issue can sit on several projects, and a workflow on any of them can close it. List the projects that hold an issue:
+
+```sh
+gh issue view <n> --repo "$REPO" --json projectItems --jq '.projectItems[].title'
+```
+
+Ask the maintainer to confirm that Auto-close issue and Sync with issue status are off on each project listed. Add no item until every check passes.
 
 Add one item per change, titled with the change's identity. Track the change with an issue, or with a draft item when it has no issue. Use a draft item only on a board dedicated to one repository: a draft item has no repository, so on a board shared by several, two repositories' changes with the same identity can't be told apart.
 
@@ -179,21 +187,25 @@ promotion_pr_closers() {
 
 GitHub Projects' built-in workflows write only the **Status** field. Spec state is a separate field, so no built-in workflow can set it. Never hold spec states in **Status**, and never rename **Status** to "Spec state": the workflows would then write spec states on events that don't define them, such as marking a change done when a pull request merges.
 
-Writing only **Status** does not make them safe. Each one still changes a change's item without the maintainer's approval: it sets the item's **Status**, adds or archives the item, or closes the change's issue. Every board write needs approval. Turn off every built-in workflow and sync that can change a change's item, on the project that holds the changes:
+Writing only **Status** does not make them safe. Each one still changes a change's item without the maintainer's approval: it sets the item's **Status**, adds or archives the item, or closes the change's issue. Every board write needs approval. Turn off every built-in workflow and sync that can change a change's item, on the project that holds the changes, before adding any item ([Setup](#setup)). GitHub's defaults change over time, so check each one in the project's Workflows settings rather than trusting a default:
 
-| Workflow | Default | What it changes | Set to |
-|----------|---------|-----------------|--------|
-| Item added to project | Off | Sets **Status** on each item added | Off |
-| Item reopened | Off | Sets **Status** when a change's issue reopens | Off |
-| Item closed | On | Sets **Status** when a change's issue closes, such as at canonization | Off |
-| Pull request merged | On | Sets **Status** on pull request items, which never belong on this board | Off |
-| Code changes requested | Off | Sets **Status** on pull request items | Off |
-| Code review approved | Off | Sets **Status** on pull request items | Off |
-| Auto-close issue | On | Closes an issue when its item's **Status** reaches the trigger value, so moving a card closes the change's issue | Off |
-| Auto-add to project | Off | Adds matching issues and pull requests to the board | Off |
-| Auto-archive items | Off | Archives matching items | Off |
+| Workflow | What it changes | Set to |
+|----------|-----------------|--------|
+| Item added to project | Sets **Status** on each item added | Off |
+| Item reopened | Sets **Status** when a change's issue reopens | Off |
+| Item closed | Sets **Status** when a change's issue closes, such as at canonization | Off |
+| Pull request merged | Sets **Status** on pull request items, which never belong on this board | Off |
+| Pull request linked to issue | Sets **Status** on the change's issue item when a pull request links the issue | Off |
+| Code changes requested | Sets **Status** on pull request items | Off |
+| Code review approved | Sets **Status** on pull request items | Off |
+| Auto-close issue | Closes an issue when its item's **Status** reaches the trigger value, so moving a card closes the change's issue | Off |
+| Auto-add to project | Adds matching issues and pull requests to the board | Off |
+| Auto-archive items | Archives matching items | Off |
+| Sync with issue status | Keeps an issue's status and its items' **Status** in step: closing the issue moves its card, and moving a card to a matching option can close or reopen the issue | Off |
 
-GitHub can't exempt single items from these workflows: only Auto-add and Auto-archive take filters, and a filter still lets a matching change's item through. If the implementation workflow needs them, isolate it: give changes a project of their own with every workflow off, and run the delivery workflows on another project. Keep each change's issue out of any project where Auto-close issue is on, because moving its card there would close the issue. GitHub Actions and other automation must not write Spec state, or add, archive or close a change's item, either.
+Sync with issue status sits under Workflows, in the Statuses group, or in the **Status** field's settings.
+
+GitHub can't exempt single items from these workflows: only Auto-add and Auto-archive take filters, and a filter still lets a matching change's item through. If the implementation workflow needs them, isolate it: give changes a project of their own with every workflow off, and run the delivery workflows on another project. A change's issue may also sit on that other project, but there Auto-close issue or Sync with issue status would close the issue when its card moves. Turn both off on every project that holds a change's issue, or keep the issue off that project. GitHub Actions and other automation must not write Spec state, or add, archive or close a change's item, either.
 
 ## Event moves
 
@@ -276,7 +288,13 @@ Each step names the evidence, the move the agent proposes, and the command it ru
 
 ### Idea
 
-The maintainer records `docs/product/ideas/invite-expiry.md` and asks to track it. The agent opens issue #210 titled `invite-expiry` with the maintainer's approval, then proposes adding it to the board at Idea:
+The maintainer records `docs/product/ideas/invite-expiry.md` and asks to track it. The agent opens issue #210 titled `invite-expiry` with the maintainer's approval. Before adding it, the agent lists the projects that hold #210:
+
+```sh
+gh issue view 210 --repo example-org/calendar --json projectItems --jq '.projectItems[].title'
+```
+
+It prints nothing: no other project can close #210. Every built-in workflow and Sync with issue status are already off on project 7, so the agent proposes adding the issue to the board at Idea:
 
 ```sh
 gh project item-add 7 --owner example-org --url https://github.com/example-org/calendar/issues/210

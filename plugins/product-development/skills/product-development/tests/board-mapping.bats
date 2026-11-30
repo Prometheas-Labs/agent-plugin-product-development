@@ -242,13 +242,32 @@ load_helpers() {
   grep -q 'give changes a project of their own' <<< "$text"
   for workflow in "Item closed" "Item reopened" "Item added to project" "Pull request merged" \
       "Code changes requested" "Code review approved" "Auto-close issue" \
-      "Auto-add to project" "Auto-archive items"; do
+      "Auto-add to project" "Auto-archive items" "Pull request linked to issue" \
+      "Sync with issue status"; do
     grep -qE "^\| $workflow \|.*\| Off" <<< "$section" \
       || { echo "workflow table does not turn off $workflow" >&2; return 1; }
   done
   refute_grep -qi 'harmless' "$GITHUB"
   refute_grep -q 'Leave it to the implementation workflow' "$GITHUB"
   refute_grep -qi 'merged workflow fires' "$GITHUB"
+}
+
+@test "GitHub Projects setup turns automation off before it adds any item" {
+  local section text check add
+  section=$(sed -n '/^## Setup/,/^## /p' "$GITHUB")
+  text=$(tr -s '\n ' '  ' <<< "$section")
+  check=$(grep -n 'Before adding any item' <<< "$section" | head -1 | cut -d: -f1)
+  add=$(grep -n 'gh project item-add' <<< "$section" | head -1 | cut -d: -f1)
+  [ -n "$check" ] && [ -n "$add" ] && [ "$check" -lt "$add" ] \
+    || { echo "automation check at line ${check:-none}, first item-add at ${add:-none}" >&2; return 1; }
+  grep -q 'gh issue view <n> --repo "$REPO" --json projectItems' <<< "$section"
+  grep -q "every project that holds the change's issue" <<< "$text"
+  grep -q 'Sync with issue status' <<< "$text"
+  grep -q '`gh issue view`' <<< "$(sed -n 5p "$GITHUB")"
+  # A second project that syncs or auto-closes can close the change's issue.
+  grep -q 'Auto-close issue or Sync with issue status would close the issue' <<< "$(joined "$GITHUB")"
+  grep -q 'gh issue view 210 --repo example-org/calendar --json projectItems' \
+    <<< "$(sed -n '/^### Idea/,/^### /p' "$GITHUB")"
 }
 
 @test "GitHub Projects reference maps forge and repository events to states" {
