@@ -294,8 +294,9 @@ def one_line(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-# Characters that would end a link label or start inline markup inside it.
-LABEL_SPECIAL = re.compile(r"([\\`*_\[\]<>])")
+# Characters that would end a link label, start inline markup inside it
+# (~~ strikethrough), or start a character reference (&amp;).
+LABEL_SPECIAL = re.compile(r"([\\`*_\[\]<>&~])")
 
 
 def label(text: str) -> str:

@@ -376,6 +376,8 @@ EOF
     'description: More punctuation.' 'status: draft' '---' > "$BUNDLE/ideas/punctuation.md"
   printf '%s\n' 'sketch' > "$BUNDLE/ideas/notes (draft) [v2].txt"
   mkdir "$BUNDLE/ideas/a]b" && printf '%s\n' 'sketch' > "$BUNDLE/ideas/a]b/sketch.txt"
+  printf '%s\n' '---' 'type: idea' 'title: "Q&amp;A, &copy; and ~~struck~~ text"' 'description: Entities.' \
+    'status: draft' '---' > "$BUNDLE/ideas/entities.md"
   run python3 "$PROFILE" index "$BUNDLE"
   [ "$status" -eq 0 ]
   local index="$BUNDLE/ideas/index.md"
@@ -384,6 +386,8 @@ EOF
   grep -qxF '* [Use \[brackets\], \\ and \*stars\* or \_lines\_ in \`code\` \<tags\>](punctuation.md) - More punctuation.' "$index"
   grep -qxF '* [notes (draft) \[v2\].txt](notes%20%28draft%29%20%5Bv2%5D.txt)' "$index"
   grep -qxF '* [a\]b/](a%5Db/)' "$index"
+  # An entity or a strikethrough run in a title shows as written.
+  grep -qxF '* [Q\&amp;A, \&copy; and \~\~struck\~\~ text](entities.md) - Entities.' "$index"
 }
 
 @test "index and check never read through a symbolic link that leaves the bundle" {
