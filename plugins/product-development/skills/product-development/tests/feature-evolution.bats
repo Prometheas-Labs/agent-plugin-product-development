@@ -105,15 +105,15 @@ joined() {
   # changes/<change>/ is gone once the change is canonized, so no entry links it.
   refute_grep -qE '\]\(changes/[^/)]+/\)' "$tmpl" "$SCRIPT_DIR/references/feature-bundles.md" \
     "$FIXTURE"/*/shared-calendars/log.md
-  entry=$(sed -n '/^### Ratified/,/^##/p' "$tmpl")
-  grep -q '^- Links: Promotion PR #<n>$' <<< "$entry"
+  entry=$(sed -n '/^- \*\*Ratified:\*\*/,/^##/p' "$tmpl")
+  grep -q '^  - Links: Promotion PR #<n>$' <<< "$entry"
   # The promotion PR writes the Ratified entry, so it can't hold its own merge commit.
   refute_grep -q 'merge commit' "$tmpl" "$SCRIPT_DIR/docs/METHODOLOGY.md"
   refute_grep -rq 'Promotion PR.*merge commit' "$SCRIPT_DIR/tests/fixtures"
   grep -q "A Ratified entry links the promotion PR only" <<< "$(joined "$SCRIPT_DIR/references/feature-bundles.md")"
-  entry=$(sed -n '/^### Shipped/,/^##/p' "$tmpl")
-  grep -q '^- Evidence: ' <<< "$entry"
-  entry=$(sed -n '/^### Canonized/,$p' "$tmpl")
+  entry=$(sed -n '/^- \*\*Shipped:\*\*/,/^##/p' "$tmpl")
+  grep -q '^  - Evidence: ' <<< "$entry"
+  entry=$(sed -n '/^- \*\*Canonized:\*\*/,$p' "$tmpl")
   grep -q '](changes/archive/<YYYY-MM-DD>-<change>/)' <<< "$entry"
   grep -qE '^\| Ratified \| .*a link to the promotion PR \|$' "$SCRIPT_DIR/references/feature-bundles.md"
 }
@@ -134,7 +134,7 @@ joined() {
 
 @test "a Shipped change cannot be dropped; withdrawing shipped behavior is a new change" {
   local tmpl="$SCRIPT_DIR/templates/documents/lineage-log.md.tmpl" text
-  grep -qx -- "- State when dropped: <Shaping | In review | Ratified>" "$tmpl"
+  grep -qx -- "  - State when dropped: <Shaping | In review | Ratified>" "$tmpl"
   grep -q "A Shipped change cannot be dropped" "$tmpl"
   text=$(joined "$SCRIPT_DIR/references/feature-bundles.md")
   grep -q "A Shipped change cannot be dropped: withdrawing shipped behavior is a new change that removes it, shaped, ratified and canonized like any other" <<< "$text"
@@ -294,17 +294,28 @@ joined() {
   done
 }
 
-@test "log entries sit under OKF date headings, one event heading each" {
-  local tmpl
-  for tmpl in "$SCRIPT_DIR"/templates/documents/{feature,lineage}-log.md.tmpl; do
+@test "log entries are one list item each under OKF date headings" {
+  local file logs
+  logs=$(find "$SCRIPT_DIR/tests/fixtures" -name log.md -print)
+  for file in "$SCRIPT_DIR"/templates/documents/{feature,lineage}-log.md.tmpl $logs; do
+    # OKF v0.3 section 9: a flat list of entries grouped under date headings.
+    # No entry has a heading of its own; its details nest inside the item.
+    refute_grep -q '^###' "$file" || { echo "$file has an entry heading" >&2; return 1; }
+    grep -qE '^- \*\*[A-Z][^*]*:\*\* ' "$file" || { echo "$file has no list entry" >&2; return 1; }
+    # Below a date heading, every line is an entry, a nested detail, a comment or blank.
+    refute_grep -vE '^(- \*\*[A-Z<][^*]*:\*\* .*|  - .*|    .*|(  )?<!-- .* -->|## .*)?$' \
+      <<< "$(sed -n '/^## /,$p' "$file")" || { echo "$file has a line outside the entry list" >&2; return 1; }
+  done
+  for file in "$SCRIPT_DIR"/templates/documents/{feature,lineage}-log.md.tmpl; do
     # OKF v0.3 requires a log.md date heading to be the date alone, so
     # every level-two heading is exactly the date placeholder.
-    grep -qx '## <YYYY-MM-DD>' "$tmpl"
-    refute_grep -vx '## <YYYY-MM-DD>' <<< "$(grep '^## ' "$tmpl")"
-    grep -qE '^### [A-Z]' "$tmpl"
+    grep -qx '## <YYYY-MM-DD>' "$file"
+    refute_grep -vx '## <YYYY-MM-DD>' <<< "$(grep '^## ' "$file")"
   done
+  refute_grep -q '^### \(Canonized\|Feature merge\|Dropped change\)' "$SCRIPT_DIR/references/feature-bundles.md"
   grep -q 'under date headings in the `## YYYY-MM-DD` form, which OKF v0.3 requires of every `log.md`' \
     <<< "$(joined "$SCRIPT_DIR/references/feature-bundles.md")"
+  grep -q 'Each entry is one list item' <<< "$(joined "$SCRIPT_DIR/references/feature-bundles.md")"
   # Instructions that write log entries link the log format.
   sed -n '/^## Feature Log Conventions$/,/^## /p' "$SCRIPT_DIR/docs/METHODOLOGY.md" \
     | grep -q '(../references/feature-bundles.md#feature-log)'
@@ -613,8 +624,8 @@ SPLIT="$SCRIPT_DIR/tests/fixtures/feature-split"
   grep -q '^type: feature-spec-overview$' "$overview"
   refute_grep -q '^## Facets\|sharing.md' "$overview"
   [ "$(ls "$SPLIT/start/calendar-links")" = "$(printf '%s\n' calendar-links-spec.md log.md)" ]
-  grep -qx "### Ratified: shared-calendars/split-calendar-links" "$SPLIT/start/calendar-links/log.md"
-  grep -qx "### Ratified: split-calendar-links" "$SPLIT/start/shared-calendars/log.md"
+  grep -qx -- "- \*\*Ratified:\*\* shared-calendars/split-calendar-links" "$SPLIT/start/calendar-links/log.md"
+  grep -qx -- "- \*\*Ratified:\*\* split-calendar-links" "$SPLIT/start/shared-calendars/log.md"
   grep -q "the split moves FR-03 and FR-04 to a new feature, calendar-links" "$SPLIT/start/shared-calendars/log.md"
 }
 
@@ -655,7 +666,7 @@ SPLIT="$SCRIPT_DIR/tests/fixtures/feature-split"
   text=$(joined "$SCRIPT_DIR/references/feature-bundles.md")
   grep -q "Dropping the owning change also deletes a receiving bundle its promotion PR created, when that bundle holds no other change and no shipped content" <<< "$text"
   grep -q "The Dropped change entry names the deleted bundle under Removed" <<< "$text"
-  grep -q -- "- Removed: \`features/<new feature-id>/\`, the receiving bundle the change's promotion PR created, last present in commit <sha>" "$tmpl"
+  grep -qx -- "  - Removed: \`features/<new feature-id>/\`, the receiving bundle the change's promotion PR created, last present in commit <sha>" "$tmpl"
 }
 
 @test "a split's promotion PR initializes the receiving bundle and both logs record the split" {

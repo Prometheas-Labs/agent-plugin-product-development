@@ -1,29 +1,26 @@
 # Feature log: <feature-id>
 
-Dated history of the <feature-id> feature and the reasons behind each change, oldest first. Append new entries at the end, under a `## YYYY-MM-DD` date heading; entries from the same day share one.
+Dated history of the <feature-id> feature and the reasons behind each change, oldest first. Each entry is one list item under a `## YYYY-MM-DD` date heading, with its details nested inside it. Append new entries at the end; entries from the same day share one date heading.
 
 Link each entry to a record that outlives canonization: `changes/<change>/` is deleted when the change is archived.
 
 ## <YYYY-MM-DD>
 
-### Ratified: <change>
-
-- Change: <change>
-- Reason: <Why the change is being made.>
-- Links: Promotion PR #<n>
-
-## <YYYY-MM-DD>
-
-### Shipped: <change>
-
-- Change: <change>
-- Ship signal: <The event that made the change live.>
-- Evidence: <Link to the release, the merged implementation PR or the rollout record.>
+- **Ratified:** <change>
+  - Change: <change>
+  - Reason: <Why the change is being made.>
+  - Links: Promotion PR #<n>
 
 ## <YYYY-MM-DD>
 
-### Canonized: <change>
+- **Shipped:** <change>
+  - Change: <change>
+  - Ship signal: <The event that made the change live.>
+  - Evidence: <Link to the release, the merged implementation PR or the rollout record.>
 
-- Change: [<change>](changes/archive/<YYYY-MM-DD>-<change>/)
-- Outcome: <Units added, modified and removed. Changes in meaning the maintainer approved. Deferred units and the shaping items they became. Any rebased delta.>
-- Links: canonization PR #<n>
+## <YYYY-MM-DD>
+
+- **Canonized:** <change>
+  - Change: [<change>](changes/archive/<YYYY-MM-DD>-<change>/)
+  - Outcome: <Units added, modified and removed. Changes in meaning the maintainer approved. Deferred units and the shaping items they became. Any rebased delta.>
+  - Links: canonization PR #<n>
