@@ -170,6 +170,15 @@ load_helpers() {
   grep -q 'gh auth refresh -s project' "$GITHUB"
 }
 
+@test "GitHub Projects setup links the repository by bare name, which works with @me" {
+  local section
+  section=$(sed -n '/^## Setup/,/^## /p' "$GITHUB")
+  # gh project link rejects --owner @me with --repo OWNER/REPO: the owners differ.
+  grep -q 'gh project link "$PROJECT" --owner "$OWNER" --repo <repo>$' <<< "$section"
+  refute_grep -qE 'gh project link .*--repo [^ ]*/' "$GITHUB"
+  grep -q 'the bare repository name' <<< "$(tr -s '\n ' '  ' <<< "$section")"
+}
+
 @test "GitHub Projects reference keeps built-in workflows off the Spec state field" {
   local section
   section=$(sed -n '/^## Built-in workflows/,/^## /p' "$GITHUB")

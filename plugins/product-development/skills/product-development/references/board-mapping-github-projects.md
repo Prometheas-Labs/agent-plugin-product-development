@@ -19,11 +19,11 @@ OWNER=<org-or-user>
 PROJECT=<project-number>
 ```
 
-For a new board, create the project and link it to the repository. For an existing board, skip to the field.
+For a new board, create the project and link it to the repository. For an existing board, skip to the field. Pass the bare repository name to `--repo`: `gh` looks it up under the project's owner. With `OWNER=@me`, a full `OWNER/REPO` fails `gh`'s check that both name the same owner, because `@me` is not a login.
 
 ```sh
 gh project create --owner "$OWNER" --title "<Product> changes"
-gh project link "$PROJECT" --owner "$OWNER" --repo <owner>/<repo>
+gh project link "$PROJECT" --owner "$OWNER" --repo <repo>
 ```
 
 Add the "Spec state" field, a single-select field whose options are the seven change states in order:
