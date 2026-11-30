@@ -247,6 +247,7 @@ echo ""
 
 generate "$TEMPLATE_DIR/README.md.tmpl" "$PROJECT_ROOT/docs/product/README.md"
 generate "$TEMPLATE_DIR/AGENTS.md.tmpl" "$PROJECT_ROOT/docs/product/AGENTS.md"
+generate "$TEMPLATE_DIR/open-questions.md.tmpl" "$PROJECT_ROOT/docs/product/open-questions.md"
 
 # Create stage directories, each with its own agent guidance
 for stage in ideas shaping features; do

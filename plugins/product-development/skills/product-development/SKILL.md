@@ -1,6 +1,6 @@
 ---
 name: product-development
-description: "Use when the user asks to create a feature, write a PRD or TRD, add user stories, write scenarios, create acceptance criteria, capture an idea, shape a change, run a spike, promote a change, plan implementation, record a ship signal, canonize a shipped change, initialize product docs, set up product documentation, create, approve, amend, or validate a Product Constitution, run the Constitution Grill, create or maintain Product Vision, run a Vision Grill, or work anywhere in the product development lifecycle from project setup through implementation planning."
+description: "Use when the user asks to create a feature, write a PRD or TRD, add user stories, write scenarios, create acceptance criteria, capture an idea, shape a change, run a spike, promote a change, plan implementation, run the pre-ship Release Check, execute a delivery-plan step (for example a rollout), record a ship signal, canonize a shipped change, initialize product docs, set up product documentation, create, approve, amend, or validate a Product Constitution, run the Constitution Grill, create or maintain Product Vision, run a Vision Grill, or work anywhere in the product development lifecycle from project setup through implementation planning."
 ---
 
 # Product Development Lifecycle
@@ -33,6 +33,8 @@ BDD Scenarios                         ← drafted in shaping/
 Promotion                             ← overlap check; promotion PR moves the change to features/{feature}/changes/{change}/
   ↓  [maintainer merges = ratification]
 Implementation Planning               ← idea discovery first; plans from the ratified change
+  ↓
+Release Check                         ← release-level open-questions check, before the ship signal
   ↓  [project's ship signal fires]    → Shipped entry in the feature log
 Canonization                          ← base check; deltas applied to the feature spec; change archived
 ```
@@ -83,8 +85,9 @@ Consult `references/feature-bundles.md` for the bundle layout, spec units, the O
 - `docs/product/README.md` — documentation hierarchy and boundary rules
 - `docs/product/AGENTS.md` — agent guidance for organizing product docs
 - `docs/product/ideas/AGENTS.md`, `docs/product/shaping/AGENTS.md`, `docs/product/features/AGENTS.md` — the three stage directories, each with its agent guidance
+- `docs/product/open-questions.md` — the register of product-wide open questions and the generated open-questions index
 
-**This workflow runs once per project.** Skip only when every scaffold file exists: `docs/product/README.md`, `docs/product/AGENTS.md`, `docs/product/ideas/AGENTS.md`, `docs/product/shaping/AGENTS.md` and `docs/product/features/AGENTS.md`. If any is missing, for example after an interrupted run, re-run `scripts/init.sh`. It never overwrites, so it fills only the gaps.
+**This workflow runs once per project.** Skip only when every scaffold file exists: `docs/product/README.md`, `docs/product/AGENTS.md`, `docs/product/ideas/AGENTS.md`, `docs/product/shaping/AGENTS.md`, `docs/product/features/AGENTS.md` and `docs/product/open-questions.md`. If any is missing, for example after an interrupted run, re-run `scripts/init.sh`. It never overwrites, so it fills only the gaps.
 
 ### Foundation workflow
 
@@ -169,7 +172,7 @@ An early idea that nobody is shaping yet goes to `docs/product/ideas/` instead, 
 
 **Trigger:** Scenarios are reviewed and cover the acceptance criteria.
 
-**Process:** Run the overlap check (`references/changes-and-deltas.md`) and put its report in the promotion PR. Open a promotion PR that moves the change's approved documents from `docs/product/shaping/{feature}--{change}/` into `docs/product/features/{feature}/changes/{change}/`, sets their OKF `status` to `stable`, and adds a Ratified entry to the feature log. For a new feature, the PR also creates the feature bundle: a metadata-only feature overview that claims no behavior, `log.md` and `changes/`. The first canonization writes the complete overview and the facet specs (`references/feature-bundles.md`). The maintainer reviews it and orders or combines any overlapping changes. Run the overlap check again just before the PR merges. Merging the promotion PR ratifies the change; the merge is the approval record. Code alone never admits a spec, so a change whose code has already shipped still goes through promotion.
+**Process:** Run the overlap check (`references/changes-and-deltas.md`) and put its report in the promotion PR. Open a promotion PR that moves the change's approved documents from `docs/product/shaping/{feature}--{change}/` into `docs/product/features/{feature}/changes/{change}/`, sets their OKF `status` to `stable`, and adds a Ratified entry to the feature log. For a new feature, the PR also creates the feature bundle: a metadata-only feature overview that claims no behavior, `log.md` and `changes/`. The first canonization writes the complete overview and the facet specs (`references/feature-bundles.md`). The maintainer reviews it and orders or combines any overlapping changes. Run the overlap check again just before the PR merges. At both points, also run the design-level open-questions check (`references/open-questions.md`): no open `design` or `none yet` question may name the change unless the maintainer approved its deferral. Merging the promotion PR ratifies the change; the merge is the approval record. Code alone never admits a spec, so a change whose code has already shipped still goes through promotion.
 
 The promotion PR also lists each app-local scenario file under `apps/{surface}/docs/features/{feature}/scenarios/` that it adds or changes, so the maintainer ratifies surface-specific scenarios with the rest of the change.
 
@@ -183,9 +186,19 @@ Check for collisions before moving anything: if `features/{feature}/changes/{cha
 
 **Trigger:** The change's promotion PR has merged.
 
-**Process:** Run idea discovery first. Load the approved constitution and approved vision, the ratified change in `docs/product/features/{feature}/changes/{change}/` with its platform scenarios from `docs/product/features/{feature}/changes/{change}/scenarios/`, the feature spec and shipped scenarios at the feature root, and the ratified app-local scenarios under `apps/{surface}/docs/features/{feature}/scenarios/` that the merged promotion PR listed. Read each app-local scenario as it stood at that PR's merge commit, resolved from the PR (`git show <merge-sha>:<path>`), because a later change may already be editing the working copy. Then invoke the `writing-plans` skill. It creates a detailed, task-by-task implementation plan with TDD steps, file paths, and verification criteria. Stop before planning if the plan would violate `MUST NOT` language, weaken a constitutional principle, conflict with the approved vision, or exceed clear authority.
+**Process:** Run idea discovery first. Load the approved constitution and approved vision, the ratified change in `docs/product/features/{feature}/changes/{change}/` with its platform scenarios from `docs/product/features/{feature}/changes/{change}/scenarios/`, the feature spec and shipped scenarios at the feature root, and the ratified app-local scenarios under `apps/{surface}/docs/features/{feature}/scenarios/` that the merged promotion PR listed. Read each app-local scenario as it stood at that PR's merge commit, resolved from the PR (`git show <merge-sha>:<path>`), because a later change may already be editing the working copy. Then invoke the `writing-plans` skill. It creates a detailed, task-by-task implementation plan with TDD steps, file paths, and verification criteria. Before the handoff is sent to implementation, run the implementation-level open-questions check (`references/open-questions.md`): no open `design`, `implementation` or `none yet` question may name the change unless its deferral is approved. Stop before planning if the plan would violate `MUST NOT` language, weaken a constitutional principle, conflict with the approved vision, or exceed clear authority.
 
 **Output:** Implementation plan at `docs/plans/YYYY-MM-DD-<topic>.md`.
+
+### Release Check
+
+**Trigger:** Someone is about to fire the ship signal for a ratified change (merge the implementation PR, cut the release, or widen the feature flag to everyone, whichever the project names), or to execute a step in the delivery plan.
+
+**Process:** Whoever will fire the ship signal runs the release-level open-questions check (`references/open-questions.md`), `scripts/open-questions.py blocking docs/product {feature}/{change} --level release`: no open `design`, `implementation`, `release` or `none yet` question may name the change unless its deferral is approved. When merging the implementation PR is the ship signal, the implementation workflow runs this check before that merge.
+
+Release questions can also name a delivery-plan step, by path and anchor. Before executing a delivery-plan step, run the same check on the step: `scripts/open-questions.py blocking docs/product roadmap.md#broader-rollout --level release`. When that step fires a change's ship signal, run both checks, the change's and the step's.
+
+**Gate:** Do not fire the ship signal until its checks pass, and do not execute a delivery-plan step until its check passes.
 
 ### Ship Signal and Canonization
 
@@ -307,7 +320,7 @@ Not every feature starts at the beginning. Match the entry point to the current 
 
 | Starting point | Enter at |
 |---------------|----------|
-| No `docs/product/` directory, or any scaffold file missing (`README.md`, `AGENTS.md`, or a stage `AGENTS.md`) | Project Setup |
+| No `docs/product/` directory, or any scaffold file missing (`README.md`, `AGENTS.md`, a stage `AGENTS.md`, or `open-questions.md`) | Project Setup |
 | Missing, unapproved, or unversioned constitution or vision before first PRD | Foundation workflow |
 | Early idea nobody is shaping yet | Record it in `ideas/` |
 | Vague idea, no clarity on approach | Discovery and Design |
@@ -317,6 +330,8 @@ Not every feature starts at the beginning. Match the entry point to the current 
 | Discovery suggests the work may evolve an existing feature | Discovery and Design: classify the work first |
 | Approved change in `shaping/`, not yet ratified | Promotion |
 | Ratified change in `features/{feature}/changes/`, needs implementation | Implementation Planning |
+| About to fire the ship signal for a ratified change | Release Check |
+| About to execute a step in the delivery plan | Release Check |
 | Ship signal fired for a ratified change | Ship Signal and Canonization |
 | Code exists with no spec | Discovery and Design (code alone never admits a spec) |
 
@@ -356,6 +371,7 @@ Detailed guidance for each workflow lives in reference files to keep context tar
 - **`references/feature-bundles.md`** — Feature bundle layout, feature spec and spec units, OKF `status` mapping, feature log and lineage log
 - **`references/changes-and-deltas.md`** — The change and delta contract, change states, overlap and base checks, worked examples
 - **`references/requirements.md`** — PRD and TRD structure, conventions, constitution and vision checks
+- **`references/open-questions.md`** — Open questions: blocking levels and their check points, resolution methods, IDs and anchors, deferral, homes and the generated index
 - **`references/user-stories.md`** — Story format, acceptance criteria, sizing
 - **`references/bdd-scenarios.md`** — Gherkin conventions, boundary rule, file placement
 - **`docs/METHODOLOGY.md`** — Specification evolution strategies, the change model, feature log conventions
@@ -365,10 +381,12 @@ Load `references/source/product-constitution-guide.md` only through `references/
 ## Scripts
 
 - **`scripts/init.sh`** — Project initialization script. Scaffolds `docs/product/` from templates with placeholder substitution. Supports interactive prompts, CLI arguments, and `--dry-run`.
+- **`scripts/open-questions.py`** — Generates the open-questions index in `docs/product/open-questions.md`, checks it in CI, and lists the open questions that hold a change at a check point. See `references/open-questions.md`.
 
 ## Templates
 
 - **`templates/README.md.tmpl`** — Documentation hierarchy template
 - **`templates/AGENTS.md.tmpl`** — Agent guidance template
 - **`templates/ideas/AGENTS.md.tmpl`**, **`templates/shaping/AGENTS.md.tmpl`**, **`templates/features/AGENTS.md.tmpl`** — Stage guidance: each stage's authority, and when agents read it or stay out
+- **`templates/open-questions.md.tmpl`** — The product-wide open-questions register with its index markers
 - **`templates/documents/`** — Document templates the agent copies: feature spec overview and facet, delta, feature log and lineage log
