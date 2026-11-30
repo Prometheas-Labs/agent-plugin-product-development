@@ -195,7 +195,7 @@ load_helpers() {
   # Corrections go through the set_spec_state helper, which wraps item-edit.
   grep -q '^set_spec_state() {' "$GITHUB"
   grep -q 'gh project item-edit --id' "$GITHUB"
-  grep -q 'set_spec_state "$(item_id ' <<< "$section"
+  grep -q 'set_spec_state shared-calendars/' <<< "$section"
   grep -q 'gh pr list' <<< "$section"
   grep -q 'closingIssuesReferences' <<< "$section"
   grep -q "Run no \`gh project\` write until the maintainer approves" <<< "$text"
@@ -212,6 +212,44 @@ load_helpers() {
   # gh lowercases only the first letter of a field's name to make its key.
   grep -q 'the "Spec state" field exports as `spec state`' <<< "$(joined "$GITHUB")"
   grep -q '^board_items$' <<< "$(sed -n '/^## Correcting drift/,/^## /p' "$GITHUB" | sed 's/^ *//')"
+}
+
+@test "item_id matches only issue and draft items, never a pull request" {
+  load_helpers
+  # Issue #210 and promotion PR #214 share the title; only the issue counts.
+  run item_id shared-calendars/invite-expiry
+  [ "$status" -eq 0 ]
+  [ "$output" = "PVTI_expiry" ]
+  run item_id shared-calendars/busy-status
+  [ "$status" -eq 0 ]
+  [ "$output" = "PVTI_busy" ]
+}
+
+@test "item_id fails unless exactly one item matches" {
+  load_helpers
+  run item_id shared-calendars/time-zones
+  [ "$status" -ne 0 ]
+  grep -q 'PVTI_zones_1' <<< "$output"
+  run item_id shared-calendars/no-such-change
+  [ "$status" -ne 0 ]
+  # A prefix of an identity is not a match.
+  run item_id shared-calendars/invite
+  [ "$status" -ne 0 ]
+}
+
+@test "set_spec_state writes once for one eligible item and never otherwise" {
+  load_helpers
+  run set_spec_state shared-calendars/invite-expiry "In review"
+  [ "$status" -eq 0 ]
+  grep -qxF "project item-edit --id PVTI_expiry --project-id PVT_kwDOexample7 --field-id PVTSSF_spec_state --single-select-option-id OPT_in_review" "$GH_WRITES"
+  : > "$GH_WRITES"
+  run set_spec_state shared-calendars/time-zones Ratified
+  [ "$status" -ne 0 ]
+  run set_spec_state shared-calendars/no-such-change Ratified
+  [ "$status" -ne 0 ]
+  run set_spec_state shared-calendars/invite-expiry Approved
+  [ "$status" -ne 0 ]
+  [ ! -s "$GH_WRITES" ]
 }
 
 @test "GitHub Projects walkthrough covers each transition against an example board" {

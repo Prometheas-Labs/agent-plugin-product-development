@@ -61,23 +61,38 @@ board_items() {
                       (."spec state" // "none")] | @tsv'
 }
 
-# item_id <feature>/<change>: the item whose title starts with that identity
+# item_id <feature>/<change>: the ID of the one issue or draft item whose title
+# is that identity or starts with it and a space. Fails unless exactly one matches.
 item_id() {
-  gh project item-list "$PROJECT" --owner "$OWNER" --limit 1000 --format json \
-    --jq ".items[] | select(.content.title | test(\"^$1( |\$)\")) | .id"
+  local ids
+  ids=$(gh project item-list "$PROJECT" --owner "$OWNER" --limit 1000 --format json \
+    --jq ".items[] | select(.content.type == \"Issue\" or .content.type == \"DraftIssue\")
+                   | select(.content.title == \"$1\" or (.content.title | startswith(\"$1 \")))
+                   | .id")
+  if [ "$(printf '%s' "$ids" | grep -c .)" -ne 1 ]; then
+    echo "item_id $1: want one issue or draft item, found:" ${ids:-none} >&2
+    return 1
+  fi
+  printf '%s\n' "$ids"
 }
 
-# set_spec_state <item-id> <state>
+# set_spec_state <feature>/<change> <state>: set the change's one item to that
+# state. Writes nothing unless the item and the state's option are both found.
 set_spec_state() {
-  local option
+  local item option
+  item=$(item_id "$1") || return 1
   option=$(gh project field-list "$PROJECT" --owner "$OWNER" --format json \
     --jq ".fields[] | select(.name == \"Spec state\") | .options[] | select(.name == \"$2\") | .id")
-  gh project item-edit --id "$1" --project-id "$PROJECT_ID" \
+  if [ -z "$option" ]; then
+    echo "set_spec_state: Spec state has no option named $2" >&2
+    return 1
+  fi
+  gh project item-edit --id "$item" --project-id "$PROJECT_ID" \
     --field-id "$FIELD_ID" --single-select-option-id "$option"
 }
 ```
 
-`item_id` must print exactly one ID. None means the change has no item; more than one means it has duplicates. Report either as drift.
+`item_id` looks only at issues and draft items, so a pull request on the board never matches, even one titled with the change's identity. When it finds no item or more than one, `set_spec_state` stops before writing. Report that as drift: no item means the change has none; more than one means duplicates, which the maintainer resolves before any write.
 
 ## Built-in workflows
 
@@ -113,7 +128,7 @@ Each move follows [Board moves](board-mapping.md#board-moves). The evidence is w
 Then propose the write, and on approval run, for example:
 
 ```sh
-set_spec_state "$(item_id shared-calendars/invite-expiry)" "Ratified"
+set_spec_state shared-calendars/invite-expiry "Ratified"
 ```
 
 ## Correcting drift
@@ -142,7 +157,7 @@ Run a drift check when the maintainer asks, before a planning or review session,
 4. Report each drift as a table (item, board value, repository value, evidence) and propose one write per row. Run no `gh project` write until the maintainer approves. Then apply the approved rows only:
 
    ```sh
-   set_spec_state "$(item_id shared-calendars/decline-with-note)" "Ratified"
+   set_spec_state shared-calendars/decline-with-note "Ratified"
    ```
 
    To take a pull request off the board, after approval:
@@ -170,7 +185,7 @@ The maintainer records `docs/product/ideas/invite-expiry.md` and asks to track i
 
 ```sh
 gh project item-add 7 --owner example-org --url https://github.com/example-org/calendar/issues/210
-set_spec_state "$(item_id invite-expiry)" "Idea"
+set_spec_state invite-expiry "Idea"
 ```
 
 ### Shaping
@@ -179,7 +194,7 @@ The maintainer moves the idea to `docs/product/shaping/shared-calendars--invite-
 
 ```sh
 gh issue edit 210 --title "shared-calendars/invite-expiry"
-set_spec_state "$(item_id shared-calendars/invite-expiry)" "Shaping"
+set_spec_state shared-calendars/invite-expiry "Shaping"
 ```
 
 ### In review
@@ -225,7 +240,7 @@ Once #236 merges, the agent proposes Shipped. Canonization is now due.
 The canonization PR #240 (canonize invite-expiry) merges. The change is in `features/shared-calendars/changes/archive/2026-12-01-invite-expiry/`, and the feature log has its Canonized entry. The agent proposes Canonized, and closing issue #210, now that the change is done:
 
 ```sh
-set_spec_state "$(item_id shared-calendars/invite-expiry)" "Canonized"
+set_spec_state shared-calendars/invite-expiry "Canonized"
 gh issue close 210 --reason completed
 ```
 
@@ -234,7 +249,7 @@ gh issue close 210 --reason completed
 The maintainer withdraws `shared-calendars/recurring-invitations` while it is Ratified. PR #244 (drop recurring-invitations) deletes `features/shared-calendars/changes/recurring-invitations/` and adds its `Dropped change` entry to `features/log.md`. Once #244 merges, the agent proposes Dropped and closing issue #201 as not planned:
 
 ```sh
-set_spec_state "$(item_id shared-calendars/recurring-invitations)" "Dropped"
+set_spec_state shared-calendars/recurring-invitations "Dropped"
 gh issue close 201 --reason "not planned"
 ```
 
@@ -249,7 +264,7 @@ A teammate drags `shared-calendars/decline-with-note` to Shipped after its imple
 It proposes setting the item back to Ratified, and asks whether the project's ship signal has fired. If it has, recording the Shipped entry is repository work, through the Ship Signal and Canonization workflow; the item moves to Shipped once that entry lands. The maintainer approves the correction:
 
 ```sh
-set_spec_state "$(item_id shared-calendars/decline-with-note)" "Ratified"
+set_spec_state shared-calendars/decline-with-note "Ratified"
 ```
 
 The board now reads:
