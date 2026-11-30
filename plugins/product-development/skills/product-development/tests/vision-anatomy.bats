@@ -173,6 +173,25 @@ section() {
   grep -qF 'scripts/open-questions.py index' <<< "$split"
 }
 
+@test "a PRD or TRD links only the market evidence relevant to its change" {
+  market="$(section "Market context research note")"
+  grep -qF 'A PRD or TRD' <<< "$market"
+  grep -qF 'general market context' <<< "$market"
+}
+
+@test "the PRD gate checks the north-star metric" {
+  req="$SCRIPT_DIR/references/requirements.md"
+  grep -F '**Vision Alignment**' "$req" | grep -qF 'north-star metric'
+  grep -F 'Vision alignment is explicit' "$req" | grep -qF 'north-star metric'
+}
+
+@test "the generated agent guidance routes evidence to research notes and direction questions to the register" {
+  agents="$SCRIPT_DIR/templates/AGENTS.md.tmpl"
+  refute_grep -F 'vision/research synthesis' "$agents"
+  grep -qF 'in research notes under `./research/`' "$agents"
+  grep -qF 'direction in `./open-questions.md`' "$agents"
+}
+
 @test "the vision template has the six core parts and nothing else" {
   headings="$(grep '^## ' "$TMPL" | sed 's/^## //')"
   expected="$(printf '%s\n' "${CORE_PARTS[@]}" "Companion documents")"

@@ -48,7 +48,7 @@ The Product Requirements Document describes **what** and **why**.
 7. **Privacy Model** — what data is collected, what is never collected, consent model
 8. **Success Metrics** — measurable criteria with pass/fail or target values
 9. **Constitution Alignment** — table checking every current constitutional principle or standard with PASS/RISK/FAIL/N/A
-10. **Vision Alignment** — explicit check that who it is for, the problems it solves, principles and what the product is not match approved `docs/product/vision.md`, and that surface expectations match its companion documents
+10. **Vision Alignment** — explicit check that who it is for, the problems it solves, principles, what the product is not and the north-star metric match approved `docs/product/vision.md`, and that surface expectations match its companion documents
 11. **Open Questions** — the change's unchecked assumptions and undecided choices, in the open-questions table below
 
 ### Open questions table
@@ -114,7 +114,7 @@ Dependencies and Files are change-scoped plans. They say what this change will a
 
 A PRD is ready for User Stories when:
 - Every current constitutional principle or standard is PASS or N/A with justification; RISK has resolved mitigation or an approved amendment path; FAIL is not present
-- Vision alignment is explicit: who it is for, the problems it solves, principles and what the product is not are consistent with approved `docs/product/vision.md`, and surface expectations with its companion documents
+- Vision alignment is explicit: who it is for, the problems it solves, principles, what the product is not and the north-star metric are consistent with approved `docs/product/vision.md`, and surface expectations with its companion documents
 - User stories name their personas, and each persona is defined in the PRD
 - User stories have clear acceptance criteria
 - Functional requirements are prioritized

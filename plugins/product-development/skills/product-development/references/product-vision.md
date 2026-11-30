@@ -138,6 +138,7 @@ Each document keeps its own material:
 - The vision keeps the durable thesis and a short "who it is for".
 - The constitution keeps governing rules.
 - Feature specs keep behavior.
+- A PRD or TRD keeps its change's requirements and links only to the evidence relevant to that change; the research note holds the general market context.
 - The delivery plan, `roadmap.md`, keeps ship order and conditions.
 
 A research note is dated and superseded, never edited in place. Name it `research/YYYY-MM-DD-{topic}.md`, dated when its evidence was gathered. When the evidence changes, write a new note that opens with `Supersedes: [<older note>](<older note file>)` and point the vision's links at it. The older note stays as written, the record of what was known then.
