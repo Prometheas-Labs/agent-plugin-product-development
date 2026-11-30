@@ -153,7 +153,7 @@ without_sms_scenarios() {
 indexed_bundle() {
   BUNDLE="$WORK/product"
   cp -R "$BUNDLE_EXPECTED" "$BUNDLE"
-  run python3 "$PROFILE" index --feature event-reminders "$BUNDLE"
+  run python3 "$PROFILE" index --pending calendar-sharing "$BUNDLE"
   [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
 }
 
@@ -161,15 +161,15 @@ indexed_bundle() {
 # event-reminders conversion, after regenerating the open-questions index
 # as step 4 does. Fails on the first command that fails.
 finish_conversion() {
-  run python3 "$OPEN_QUESTIONS" index --feature event-reminders "$BUNDLE"
+  run python3 "$OPEN_QUESTIONS" index --pending calendar-sharing "$BUNDLE"
   [ "$status" -eq 0 ] || { echo "open-questions index: $output" >&2; return 1; }
-  run python3 "$PROFILE" index --feature event-reminders "$BUNDLE"
+  run python3 "$PROFILE" index --pending calendar-sharing "$BUNDLE"
   [ "$status" -eq 0 ] || { echo "profile index: $output" >&2; return 1; }
-  run python3 "$PROFILE" check --feature event-reminders "$BUNDLE"
+  run python3 "$PROFILE" check --pending calendar-sharing "$BUNDLE"
   [ "$status" -eq 0 ] || { echo "profile check: $output" >&2; return 1; }
   run python3 "$VALIDATOR" "$BUNDLE"
   [ "$status" -eq 0 ] || { echo "validator: $output" >&2; return 1; }
-  run python3 "$OPEN_QUESTIONS" check --feature event-reminders "$BUNDLE"
+  run python3 "$OPEN_QUESTIONS" check --pending calendar-sharing "$BUNDLE"
   [ "$status" -eq 0 ] || { echo "open-questions check: $output" >&2; return 1; }
 }
 
@@ -231,6 +231,29 @@ EOF
 
 - **Modernized:** calendar-sharing
   - Archive: [$date-initial](changes/archive/$date-initial/), the original PRD and TRD, byte for byte and without front matter
+EOF
+}
+
+# Adds a feature converted earlier to BUNDLE, beside the one being converted:
+# an overview whose open design question blocks a change to event-reminders.
+converted_earlier() {
+  CONVERTED="$BUNDLE/features/event-invitations"
+  mkdir -p "$CONVERTED"
+  cat > "$CONVERTED/event-invitations-spec.md" <<'EOF'
+---
+type: feature-spec-overview
+title: Event invitations
+description: A member invites people to an event on a shared calendar.
+status: stable
+---
+
+# Event invitations
+
+## Open Questions
+
+| ID | Question | Blocking level | Blocks | Resolution | Deferred to | Approval |
+|----|----------|----------------|--------|------------|-------------|----------|
+| <a name="oq-1"></a>OQ-1 | Does an invitee get the event's reminders before accepting? | design | event-reminders/invitee-reminders | maintainer decision | — | — |
 EOF
 }
 
@@ -320,7 +343,7 @@ EOF
   text=$(step 4)
   grep -q "Rebase every inbound link to a moved question" <<< "$text"
   grep -qF '../PRD.md#oq-1' <<< "$text"
-  grep -qF 'open-questions.py" index --feature {feature} docs/product' <<< "$text"
+  grep -qF 'open-questions.py" index --pending {unconverted} docs/product' <<< "$text"
   # History never blocks a live check: the archived originals' own links
   # are not followed, and they are never edited; links into them are.
   grep -q "doesn't follow the question links inside the archived originals" <<< "$text"
@@ -357,8 +380,8 @@ EOF
 @test "the reference checks each conversion in scope, and the whole bundle after the last one" {
   local text
   text=$(joined "$REF")
-  grep -qF 'okf-profile.py" check --feature {feature} docs/product' <<< "$text"
-  grep -q "skip the other feature directories" <<< "$text"
+  grep -qF 'okf-profile.py" check --pending {unconverted} docs/product' <<< "$text"
+  grep -q "skip only the feature folders they name" <<< "$text"
   grep -q "After the last conversion, run the whole-bundle commands" <<< "$text"
   grep -qF 'okf-profile.py" check docs/product' <<< "$text"
   grep -qF 'okf-validate.py docs/product' <<< "$text"
@@ -368,7 +391,7 @@ EOF
   local text
   text=$(joined "$REF")
   grep -q "If nothing in the folder shipped, it stays unconverted" <<< "$text"
-  grep -q "outside the scoped check" <<< "$text"
+  grep -qF "named with \`--pending\`" <<< "$text"
   grep -q "until the maintainer rules where its originals are preserved" <<< "$text"
   grep -q "Nothing retires or rewrites its originals" <<< "$text"
   # Once ruled, its requirements are shaped as the feature's first change.
@@ -395,11 +418,11 @@ EOF
     /^## / { on = ($0 == "## Finishing the modernization PR") }
     on && /^```/ { if (inside) exit; inside = 1; next }
     on && inside' "$REF")
-  grep -qF 'okf-profile.py" index --feature {feature} docs/product' <<< "$block"
+  grep -qF 'okf-profile.py" index --pending {unconverted} docs/product' <<< "$block"
   refute_grep -qF 'okf-profile.py" index docs/product' <<< "$block"
-  grep -qF 'okf-profile.py" check --feature {feature} docs/product' <<< "$block"
+  grep -qF 'okf-profile.py" check --pending {unconverted} docs/product' <<< "$block"
   grep -qF 'python3 /tmp/okf-validate.py docs/product' <<< "$block"
-  grep -qF 'open-questions.py" check --feature {feature} docs/product' <<< "$block"
+  grep -qF 'open-questions.py" check --pending {unconverted} docs/product' <<< "$block"
   local text
   text=$(joined "$REF")
   grep -q "gets an item in Shaping after the modernization PR merges" <<< "$text"
@@ -444,11 +467,11 @@ EOF
   grep -qF 'only `PRD.md` and `TRD.md`' <<< "$text"
   grep -qF 'no `deltas/`' <<< "$text"
   grep -qF 'Modernized entry' <<< "$text"
-  # The scoped check for a conversion in progress.
-  grep -qF 'check --feature {feature} docs/product' <<< "$text"
+  # The checks for a conversion in progress, with the 0.1.0 folders pending.
+  grep -qF 'check --pending {unconverted} docs/product' <<< "$text"
   # Index generation takes the same scope, so it writes nothing in the
   # folders not yet converted.
-  grep -qF 'index --feature {feature} docs/product' <<< "$text"
+  grep -qF 'index --pending {unconverted} docs/product' <<< "$text"
 }
 
 @test "docs/development.md runs this suite" {
@@ -555,7 +578,7 @@ EOF
   grep -qF "2026-04-20-initial/notes.md: no type" <<< "$output"
 }
 
-@test "profile: check --feature checks one feature directory and everything outside features/" {
+@test "profile: check --pending skips only the named 0.1.0 folders and checks everything else" {
   small_bundle
   mkdir -p "$BUNDLE/features/legacy/stories"
   printf '# Legacy PRD\n\n**Status:** Implemented\n' > "$BUNDLE/features/legacy/PRD.md"
@@ -564,25 +587,25 @@ EOF
   run python3 "$PROFILE" check "$BUNDLE"
   [ "$status" -eq 1 ]
   grep -qF "features/legacy/PRD.md: no type" <<< "$output"
-  run python3 "$PROFILE" check --feature demo "$BUNDLE"
+  run python3 "$PROFILE" check --pending legacy "$BUNDLE"
   echo "$output"
   [ "$status" -eq 0 ]
   [[ "$output" == *"profile checks passed: 1 documents"* ]]
-  grep -qF "skipped, outside the scope: features/legacy/" <<< "$output"
+  grep -qF "skipped, pending modernization: features/legacy/" <<< "$output"
   # A stale index in a skipped feature is skipped too; one in scope fails.
   printf 'stale\n' >> "$BUNDLE/features/legacy/index.md"
-  run python3 "$PROFILE" check --feature demo "$BUNDLE"
+  run python3 "$PROFILE" check --pending legacy "$BUNDLE"
   [ "$status" -eq 0 ]
   printf 'stale\n' >> "$BUNDLE/features/index.md"
-  run python3 "$PROFILE" check --feature demo "$BUNDLE"
+  run python3 "$PROFILE" check --pending legacy "$BUNDLE"
   [ "$status" -eq 1 ]
   grep -qx "features/index.md: stale; run okf-profile.py index" <<< "$output"
-  # Files outside features/ and in the scoped feature are still checked.
+  # Files outside features/ and in the converted feature are still checked.
   mkdir -p "$BUNDLE/research"
   printf '# Note\n' > "$BUNDLE/research/note.md"
   printf '# Untyped\n' > "$BUNDLE/features/demo/notes.md"
   python3 "$PROFILE" index "$BUNDLE" >/dev/null
-  run python3 "$PROFILE" check --feature demo "$BUNDLE"
+  run python3 "$PROFILE" check --pending legacy "$BUNDLE"
   echo "$output"
   [ "$status" -eq 1 ]
   grep -qF "research/note.md: no type" <<< "$output"
@@ -590,26 +613,26 @@ EOF
   refute_grep -qF "features/legacy/" <<< "$(grep -v '^skipped' <<< "$output")"
 }
 
-@test "profile: check --feature refuses a feature directory that does not exist" {
+@test "profile: --pending refuses a feature directory that does not exist" {
   small_bundle
   python3 "$PROFILE" index "$BUNDLE" >/dev/null
-  run python3 "$PROFILE" check --feature missing "$BUNDLE"
+  run python3 "$PROFILE" check --pending missing "$BUNDLE"
   [ "$status" -eq 2 ]
   grep -qF "features/missing" <<< "$output"
-  run python3 "$PROFILE" index --feature missing "$BUNDLE"
+  run python3 "$PROFILE" index --pending missing "$BUNDLE"
   [ "$status" -eq 2 ]
   grep -qF "features/missing" <<< "$output"
 }
 
-@test "profile: index --feature writes indexes only in scope, and index --check --feature checks only them" {
+@test "profile: index --pending writes no index in a pending folder, and index --check --pending checks every other one" {
   small_bundle
   mkdir -p "$BUNDLE/features/legacy/stories" "$BUNDLE/research"
   printf '# Legacy PRD\n\n**Status:** Implemented\n' > "$BUNDLE/features/legacy/PRD.md"
   printf '# US-001: Legacy story\n' > "$BUNDLE/features/legacy/stories/US-001-legacy.md"
-  run python3 "$PROFILE" index --feature demo "$BUNDLE"
+  run python3 "$PROFILE" index --pending legacy "$BUNDLE"
   echo "$output"
   [ "$status" -eq 0 ]
-  # The scoped feature, the files directly in features/ and everything
+  # The converted feature, the files directly in features/ and everything
   # outside features/ get their indexes; the skipped folder gets none.
   [ -f "$BUNDLE/index.md" ]
   [ -f "$BUNDLE/features/index.md" ]
@@ -618,18 +641,18 @@ EOF
   [ ! -e "$BUNDLE/features/legacy/index.md" ]
   [ ! -e "$BUNDLE/features/legacy/stories/index.md" ]
   grep -qF "* [legacy/](legacy/)" "$BUNDLE/features/index.md"
-  run python3 "$PROFILE" index --check --feature demo "$BUNDLE"
+  run python3 "$PROFILE" index --check --pending legacy "$BUNDLE"
   echo "$output"
   [ "$status" -eq 0 ]
   run python3 "$PROFILE" index --check "$BUNDLE"
   [ "$status" -eq 1 ]
   grep -qx "features/legacy/index.md: missing; run okf-profile.py index" <<< "$output"
-  run python3 "$PROFILE" check --feature demo "$BUNDLE"
+  run python3 "$PROFILE" check --pending legacy "$BUNDLE"
   echo "$output"
   [ "$status" -eq 0 ]
 }
 
-@test "open-questions: --feature skips the question tables of the folders not yet converted" {
+@test "open-questions: --pending skips the question tables of the folders not yet converted" {
   grep -qF '| ID | Question | Owner |' "$OTHER_OLD/PRD.md"
   indexed_bundle
   local register="$BUNDLE/open-questions.md"
@@ -642,17 +665,17 @@ EOF
   grep -qF "features/calendar-sharing/PRD.md:" <<< "$output"
   cmp "$BUNDLE_EXPECTED/open-questions.md" "$register"
   # Scoped to the conversion, both pass, and the index is unchanged.
-  run python3 "$OPEN_QUESTIONS" index --feature event-reminders "$BUNDLE"
+  run python3 "$OPEN_QUESTIONS" index --pending calendar-sharing "$BUNDLE"
   echo "$output"
   [ "$status" -eq 0 ]
   cmp "$BUNDLE_EXPECTED/open-questions.md" "$register"
-  run python3 "$OPEN_QUESTIONS" check --feature event-reminders "$BUNDLE"
+  run python3 "$OPEN_QUESTIONS" check --pending calendar-sharing "$BUNDLE"
   echo "$output"
   [ "$status" -eq 0 ]
   diff -r "$OTHER_OLD" "$BUNDLE/features/calendar-sharing"
 }
 
-@test "open-questions: --feature keeps the questions of features already converted in the index" {
+@test "open-questions: a feature converted earlier stays validated and indexed while another is pending" {
   indexed_bundle
   convert_other
   cat >> "$BUNDLE/features/calendar-sharing/calendar-sharing-spec.md" <<'EOF'
@@ -675,16 +698,16 @@ EOF
   run python3 "$OPEN_QUESTIONS" check "$BUNDLE"
   [ "$status" -eq 1 ]
   grep -qF "features/task-lists/PRD.md:" <<< "$output"
-  # Scoped to event-reminders, calendar-sharing's question stays indexed.
-  run python3 "$OPEN_QUESTIONS" check --feature event-reminders "$BUNDLE"
+  # With task-lists pending, calendar-sharing's question stays indexed.
+  run python3 "$OPEN_QUESTIONS" check --pending task-lists "$BUNDLE"
   echo "$output"
   [ "$status" -eq 0 ]
-  run python3 "$OPEN_QUESTIONS" index --feature event-reminders "$BUNDLE"
+  run python3 "$OPEN_QUESTIONS" index --pending task-lists "$BUNDLE"
   [ "$status" -eq 0 ]
   cmp "$WORK/register" "$BUNDLE/open-questions.md"
 }
 
-@test "open-questions: --feature still checks question links between the scope and the skipped folders" {
+@test "open-questions: --pending still checks question links between the pending folders and the rest" {
   indexed_bundle
   local spec="$BUNDLE/features/event-reminders/reminders.md"
   local trd="$BUNDLE/features/calendar-sharing/TRD.md"
@@ -692,19 +715,19 @@ EOF
   cp "$trd" "$WORK/trd"
   # A live document's link into a skipped folder must resolve.
   printf '\nSee [sharing OQ-9](../calendar-sharing/PRD.md#oq-9).\n' >> "$spec"
-  run python3 "$OPEN_QUESTIONS" check --feature event-reminders "$BUNDLE"
+  run python3 "$OPEN_QUESTIONS" check --pending calendar-sharing "$BUNDLE"
   echo "$output"
   [ "$status" -eq 1 ]
   grep -qF "features/event-reminders/reminders.md:" <<< "$output"
   grep -qF "link ../calendar-sharing/PRD.md#oq-9 does not resolve" <<< "$output"
   sed -i.bak 's|PRD.md#oq-9|PRD.md#oq-1|' "$spec"
-  run python3 "$OPEN_QUESTIONS" check --feature event-reminders "$BUNDLE"
+  run python3 "$OPEN_QUESTIONS" check --pending calendar-sharing "$BUNDLE"
   echo "$output"
   [ "$status" -eq 0 ]
   cp "$WORK/spec" "$spec"
   # A skipped folder's link into the scope must resolve too.
   printf '\nSee [reminders OQ-3](../event-reminders/reminders.md#oq-3).\n' >> "$trd"
-  run python3 "$OPEN_QUESTIONS" check --feature event-reminders "$BUNDLE"
+  run python3 "$OPEN_QUESTIONS" check --pending calendar-sharing "$BUNDLE"
   echo "$output"
   [ "$status" -eq 1 ]
   grep -qF "features/calendar-sharing/TRD.md:" <<< "$output"
@@ -712,7 +735,7 @@ EOF
   # Its links within the skipped folders wait for its own conversion.
   cp "$WORK/trd" "$trd"
   printf '\nSee [PRD OQ-7](PRD.md#oq-7).\n' >> "$trd"
-  run python3 "$OPEN_QUESTIONS" check --feature event-reminders "$BUNDLE"
+  run python3 "$OPEN_QUESTIONS" check --pending calendar-sharing "$BUNDLE"
   echo "$output"
   [ "$status" -eq 0 ]
 }
@@ -724,20 +747,20 @@ EOF
   # archived three levels down. The original stays as it is, and the check
   # passes.
   printf '\nSee [sharing OQ-1](../calendar-sharing/PRD.md#oq-1).\n' >> "$archive/TRD.md"
-  run python3 "$OPEN_QUESTIONS" check --feature event-reminders "$BUNDLE"
+  run python3 "$OPEN_QUESTIONS" check --pending calendar-sharing "$BUNDLE"
   echo "$output"
   [ "$status" -eq 0 ]
   # Only the originals are exempt, identified as the profile identifies
   # them: once the archive holds deltas/, the link is checked.
   mkdir "$archive/deltas"
-  run python3 "$OPEN_QUESTIONS" check --feature event-reminders "$BUNDLE"
+  run python3 "$OPEN_QUESTIONS" check --pending calendar-sharing "$BUNDLE"
   echo "$output"
   [ "$status" -eq 1 ]
   grep -qF "2026-04-20-initial/TRD.md:" <<< "$output"
   rmdir "$archive/deltas"
   # Any other file in the archive is checked as usual.
   printf '# Notes\n\nSee [sharing OQ-1](../calendar-sharing/PRD.md#oq-1).\n' > "$archive/notes.md"
-  run python3 "$OPEN_QUESTIONS" check --feature event-reminders "$BUNDLE"
+  run python3 "$OPEN_QUESTIONS" check --pending calendar-sharing "$BUNDLE"
   echo "$output"
   [ "$status" -eq 1 ]
   grep -qF "2026-04-20-initial/notes.md:" <<< "$output"
@@ -745,17 +768,115 @@ EOF
   rm "$archive/notes.md"
   # A live document's broken link into the archive fails.
   printf '\nSee [original OQ-9](changes/archive/2026-04-20-initial/PRD.md#oq-9).\n' >> "$BUNDLE/features/event-reminders/reminders.md"
-  run python3 "$OPEN_QUESTIONS" check --feature event-reminders "$BUNDLE"
+  run python3 "$OPEN_QUESTIONS" check --pending calendar-sharing "$BUNDLE"
   echo "$output"
   [ "$status" -eq 1 ]
   grep -qF "link changes/archive/2026-04-20-initial/PRD.md#oq-9 does not resolve" <<< "$output"
 }
 
-@test "open-questions: --feature refuses a feature directory that does not exist" {
+@test "open-questions: --pending refuses a feature directory that does not exist" {
   indexed_bundle
-  run python3 "$OPEN_QUESTIONS" check --feature missing "$BUNDLE"
+  run python3 "$OPEN_QUESTIONS" check --pending missing "$BUNDLE"
   [ "$status" -eq 2 ]
   grep -qF "features/missing" <<< "$output"
+}
+
+@test "open-questions: --pending never hides a converted feature's broken table from blocking, check or index" {
+  # event-reminders is being converted, calendar-sharing is pending, and
+  # event-invitations was converted earlier.
+  indexed_bundle
+  converted_earlier
+  local spec="$CONVERTED/event-invitations-spec.md" register="$BUNDLE/open-questions.md"
+  run python3 "$OPEN_QUESTIONS" index --pending calendar-sharing "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 0 ]
+  grep -qF "features/event-invitations/event-invitations-spec.md#oq-1" "$register"
+  cp "$register" "$WORK/register"
+  run python3 "$OPEN_QUESTIONS" blocking --pending calendar-sharing "$BUNDLE" event-reminders/invitee-reminders --level design
+  echo "$output"
+  [ "$status" -eq 1 ]
+  grep -qF "features/event-invitations/event-invitations-spec.md#oq-1  design" <<< "$output"
+  # A typo in the converted feature's table header makes its table unreadable:
+  # every command reports it instead of passing without the question.
+  sed -i.bak 's/| Blocking level |/| Blocking Level |/' "$spec"
+  rm "$spec.bak"
+  local command
+  for command in "blocking --pending calendar-sharing $BUNDLE event-reminders/invitee-reminders --level design" \
+                 "check --pending calendar-sharing $BUNDLE" \
+                 "index --pending calendar-sharing $BUNDLE"; do
+    # shellcheck disable=SC2086
+    run python3 "$OPEN_QUESTIONS" $command
+    echo "$command: $output"
+    [ "$status" -eq 1 ]
+    grep -qF "features/event-invitations/event-invitations-spec.md:" <<< "$output"
+    grep -qF "open-questions table must have exactly the columns" <<< "$output"
+    # The pending folder's 0.1.0 table is still not reported.
+    refute_grep -qF "features/calendar-sharing/" <<< "$output"
+  done
+  cmp "$WORK/register" "$register"
+}
+
+@test "profile: --pending never hides a converted feature's problems from check or index --check" {
+  indexed_bundle
+  converted_earlier
+  run python3 "$PROFILE" index --pending calendar-sharing "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 0 ]
+  grep -qx "skipped, pending modernization: features/calendar-sharing/" <<< "$output"
+  run python3 "$PROFILE" check --pending calendar-sharing "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 0 ]
+  # The converted feature's overview loses its type, and its index goes stale.
+  sed -i.bak '/^type: feature-spec-overview$/d' "$CONVERTED/event-invitations-spec.md"
+  rm "$CONVERTED/event-invitations-spec.md.bak"
+  printf 'stale\n' >> "$CONVERTED/index.md"
+  run python3 "$PROFILE" check --pending calendar-sharing "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 1 ]
+  grep -qF "features/event-invitations/event-invitations-spec.md: no type" <<< "$output"
+  grep -qx "features/event-invitations/index.md: stale; run okf-profile.py index" <<< "$output"
+  refute_grep -qF "features/calendar-sharing/" <<< "$(grep -v '^skipped' <<< "$output")"
+  run python3 "$PROFILE" index --check --pending calendar-sharing "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 1 ]
+  grep -qx "features/event-invitations/index.md: stale; run okf-profile.py index" <<< "$output"
+  refute_grep -qF "features/calendar-sharing/" <<< "$output"
+}
+
+@test "--pending refuses a folder that is not in the 0.1.0 layout" {
+  indexed_bundle
+  converted_earlier
+  local script folder
+  for script in "$PROFILE" "$OPEN_QUESTIONS"; do
+    # A converted feature: it has a feature spec overview.
+    for folder in event-invitations event-reminders; do
+      run python3 "$script" check --pending calendar-sharing --pending "$folder" "$BUNDLE"
+      echo "$output"
+      [ "$status" -eq 2 ]
+      grep -qF "features/$folder/$folder-spec.md" <<< "$output"
+      run python3 "$script" index --pending "$folder" "$BUNDLE"
+      [ "$status" -eq 2 ]
+    done
+  done
+  run python3 "$OPEN_QUESTIONS" blocking --pending event-invitations "$BUNDLE" event-reminders/invitee-reminders --level design
+  [ "$status" -eq 2 ]
+  # A PRD with OKF front matter.
+  mkdir -p "$BUNDLE/features/task-lists"
+  printf -- '---\ntype: prd\nstatus: draft\n---\n\n# Task lists\n' > "$BUNDLE/features/task-lists/PRD.md"
+  for script in "$PROFILE" "$OPEN_QUESTIONS"; do
+    run python3 "$script" check --pending task-lists "$BUNDLE"
+    echo "$output"
+    [ "$status" -eq 2 ]
+    grep -qF "features/task-lists/PRD.md has front matter" <<< "$output"
+  done
+  # A folder with no 0.1.0 PRD at all.
+  rm "$BUNDLE/features/task-lists/PRD.md"
+  for script in "$PROFILE" "$OPEN_QUESTIONS"; do
+    run python3 "$script" check --pending task-lists "$BUNDLE"
+    echo "$output"
+    [ "$status" -eq 2 ]
+    grep -qF "features/task-lists has no PRD.md" <<< "$output"
+  done
 }
 
 # --- The fixture: the 0.1.0 start state ---
@@ -926,12 +1047,12 @@ EOF
   # The register's index lists the moved question.
   grep -qF 'shaping/event-reminders--sms-reminders/sms-reminders.md#oq-1' "$BUNDLE_EXPECTED/open-questions.md"
   indexed_bundle
-  run python3 "$OPEN_QUESTIONS" check --feature event-reminders "$BUNDLE"
+  run python3 "$OPEN_QUESTIONS" check --pending calendar-sharing "$BUNDLE"
   echo "$output"
   [ "$status" -eq 0 ]
   # With the story's link left pointing at the PRD's old path, the check fails.
   sed -i.bak 's|(../sms-reminders.md#oq-1)|(../PRD.md#oq-1)|' "$BUNDLE/shaping/event-reminders--sms-reminders/stories/US-001-get-reminded.md"
-  run python3 "$OPEN_QUESTIONS" check --feature event-reminders "$BUNDLE"
+  run python3 "$OPEN_QUESTIONS" check --pending calendar-sharing "$BUNDLE"
   echo "$output"
   [ "$status" -eq 1 ]
   grep -qF "stories/US-001-get-reminded.md:" <<< "$output"
@@ -1033,7 +1154,7 @@ EOF
 
 @test "converted: every concept's OKF type and status match its path" {
   indexed_bundle
-  run python3 "$PROFILE" check --feature event-reminders "$BUNDLE"
+  run python3 "$PROFILE" check --pending calendar-sharing "$BUNDLE"
   echo "$output"
   [ "$status" -eq 0 ]
   [[ "$output" == *"profile checks passed: 13 documents"* ]]

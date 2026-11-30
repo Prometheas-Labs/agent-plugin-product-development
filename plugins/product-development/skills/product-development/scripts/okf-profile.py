@@ -9,20 +9,23 @@ Usage:
     okf-profile.py index BUNDLE           write a fresh index.md in every directory
     okf-profile.py index --check BUNDLE   report missing or stale indexes; write nothing
     okf-profile.py check BUNDLE           run the profile checks, index freshness included
-    okf-profile.py index [--check] --feature FEATURE BUNDLE
-    okf-profile.py check --feature FEATURE BUNDLE
-                                          limit the command to features/FEATURE/ and
-                                          everything outside features/; skip the other
-                                          feature directories
+    okf-profile.py index [--check] --pending FEATURE... BUNDLE
+    okf-profile.py check --pending FEATURE... BUNDLE
+                                          skip features/FEATURE/, a feature folder
+                                          still in the 0.1.0 layout; check and index
+                                          everything else
 
 BUNDLE is the bundle root, normally docs/product.
 
---feature is for modernization, which converts one feature folder written
+--pending is for modernization, which converts one feature folder written
 with skill 0.1.0 at a time: until the last one is converted, the folders not
 yet converted fail the checks, and index generation must not write into them.
-Repeat it to scope several features. Files directly in features/, such as its
-index and lineage log, stay in scope; features/index.md still lists every
-feature directory.
+Name each of them with its own --pending. Everything else is checked in full,
+the features converted earlier included; features/index.md still lists every
+feature directory. The script refuses, with exit status 2, a --pending that
+names a folder not in the 0.1.0 layout: one with a feature spec overview
+({feature}-spec.md) or a changes/ directory, with no PRD.md, or whose PRD.md
+or TRD.md has front matter.
 
 Archived originals are skipped: the PRD and TRD written with skill 0.1.0
 that modernization archived byte for byte. Only a PRD.md or TRD.md with no
@@ -500,22 +503,21 @@ def root_prefix(bundle: Path) -> bytes:
     return f'---\nokf_version: "{OKF_VERSION}"\n---\n'.encode("utf-8")
 
 
-def scoped_directories(bundle: Path, features: set[str] | None) -> list[Path]:
-    """The bundle's directories, without the feature directories a scoped
-    command skips."""
+def scoped_directories(bundle: Path, pending: frozenset[str]) -> list[Path]:
+    """The bundle's directories, without the pending feature folders."""
     return [
         directory
         for directory in directories(bundle)
-        if not outside_scope(directory.relative_to(bundle).as_posix() + "/", features)
+        if not in_pending(directory.relative_to(bundle).as_posix() + "/", pending)
     ]
 
 
-def plan(bundle: Path, features: set[str] | None = None) -> dict[Path, bytes]:
+def plan(bundle: Path, pending: frozenset[str] = frozenset()) -> dict[Path, bytes]:
     """Map each directory's index.md to its expected bytes. Every visible
-    directory has one; an empty directory's index lists nothing. With
-    features, skip the feature directories not named there."""
+    directory has one, except in a pending feature folder; an empty
+    directory's index lists nothing."""
     expected: dict[Path, bytes] = {}
-    for directory in scoped_directories(bundle, features):
+    for directory in scoped_directories(bundle, pending):
         index = directory / "index.md"
         body = index_body(bundle, directory).encode("utf-8")
         expected[index] = root_prefix(bundle) + b"\n" + body if directory == bundle else body
@@ -525,17 +527,17 @@ def plan(bundle: Path, features: set[str] | None = None) -> dict[Path, bytes]:
 SYMLINKED_INDEX = "a symbolic link; an index.md must be a regular file, which the generator never writes through"
 
 
-def symlinked_indexes(bundle: Path, features: set[str] | None = None) -> list[str]:
+def symlinked_indexes(bundle: Path, pending: frozenset[str] = frozenset()) -> list[str]:
     return [
         (directory / "index.md").relative_to(bundle).as_posix()
-        for directory in scoped_directories(bundle, features)
+        for directory in scoped_directories(bundle, pending)
         if (directory / "index.md").is_symlink()
     ]
 
 
-def stale_indexes(bundle: Path, features: set[str] | None = None) -> list[str]:
-    problems = [f"{rel}: {SYMLINKED_INDEX}" for rel in symlinked_indexes(bundle, features)]
-    for index, content in plan(bundle, features).items():
+def stale_indexes(bundle: Path, pending: frozenset[str] = frozenset()) -> list[str]:
+    problems = [f"{rel}: {SYMLINKED_INDEX}" for rel in symlinked_indexes(bundle, pending)]
+    for index, content in plan(bundle, pending).items():
         rel = index.relative_to(bundle).as_posix()
         if index.is_symlink():
             continue
@@ -554,15 +556,15 @@ def write_file(path: Path, content: bytes) -> None:
         handle.write(content)
 
 
-def write_indexes(bundle: Path, features: set[str] | None = None) -> list[str]:
-    """Write every stale or missing index, in the feature directories named
-    in features when given. Writes nothing while any of those index.md files
-    is a symbolic link."""
-    unsafe = symlinked_indexes(bundle, features)
+def write_indexes(bundle: Path, pending: frozenset[str] = frozenset()) -> list[str]:
+    """Write every stale or missing index outside the pending feature
+    folders. Writes nothing while any of those index.md files is a symbolic
+    link."""
+    unsafe = symlinked_indexes(bundle, pending)
     if unsafe:
         raise UnsafeIndex("\n".join(f"{rel}: {SYMLINKED_INDEX}" for rel in unsafe))
     changed = []
-    for index, content in plan(bundle, features).items():
+    for index, content in plan(bundle, pending).items():
         rel = index.relative_to(bundle).as_posix()
         if not index.is_file() or index.read_bytes() != content:
             write_file(index, content)
@@ -666,20 +668,47 @@ def check_document(bundle: Path, path: Path) -> list[str]:
 ESCAPING_LINK = "a symbolic link that resolves outside the bundle; OKF consumers do not follow it"
 
 
-def outside_scope(rel: str, features: set[str] | None) -> bool:
-    """True for a bundle-relative path inside a feature directory that a
-    scoped check skips: features/{feature}/... for a feature not in scope."""
+def in_pending(rel: str, pending: frozenset[str]) -> bool:
+    """True for a bundle-relative path inside a feature folder named with
+    --pending: features/{feature}/... for a feature still in the 0.1.0 layout."""
     parts = rel.split("/")
-    return features is not None and len(parts) >= 3 and parts[0] == "features" and parts[1] not in features
+    return len(parts) >= 3 and parts[0] == "features" and parts[1] in pending
 
 
-def check(bundle: Path, features: set[str] | None = None) -> tuple[list[str], int]:
-    """Run the profile checks. With features, skip every feature directory
-    not named there; everything else is checked as usual."""
+def pending_problem(bundle: Path, name: str) -> str | None:
+    """Why features/{name}/ can't be named with --pending, or None. Only a
+    feature folder still in the 0.1.0 layout qualifies: a PRD.md and any
+    TRD.md with no front matter, no feature spec overview and no changes/."""
+    folder = bundle / "features" / name
+    where = f"features/{name}"
+    if "/" in name or name in {"", ".", ".."} or folder.is_symlink() or not folder.is_dir():
+        return f"{where} is not a feature directory in {bundle}"
+    if os.path.lexists(folder / f"{name}-spec.md"):
+        return f"{where} is already converted: it has {where}/{name}-spec.md"
+    if os.path.lexists(folder / "changes"):
+        return f"{where} is already converted: it has {where}/changes/"
+    prd = folder / "PRD.md"
+    if prd.is_symlink() or not prd.is_file():
+        return f"{where} has no PRD.md, so it is not a feature folder in the 0.1.0 layout"
+    for doc in (prd, folder / "TRD.md"):
+        if doc.is_symlink() or not doc.is_file():
+            continue
+        try:
+            lines = read_text(doc).splitlines()
+        except (UnicodeDecodeError, OSError):
+            continue
+        if lines and lines[0] == "---":
+            return f"{where}/{doc.name} has front matter, so the folder is not in the 0.1.0 layout"
+    return None
+
+
+def check(bundle: Path, pending: frozenset[str] = frozenset()) -> tuple[list[str], int]:
+    """Run the profile checks, skipping only the pending feature folders;
+    everything else is checked as usual."""
     problems = check_root(bundle)
-    problems += [f"{rel}: {ESCAPING_LINK}" for rel in escaping_links(bundle) if not outside_scope(rel, features)]
+    problems += [f"{rel}: {ESCAPING_LINK}" for rel in escaping_links(bundle) if not in_pending(rel, pending)]
     documents = 0
-    for directory in scoped_directories(bundle, features):
+    for directory in scoped_directories(bundle, pending):
         for path in children(bundle, directory):
             if path.is_file() and path.suffix == ".md" and path.name not in RESERVED:
                 if is_archived_original(bundle, path):
@@ -689,7 +718,7 @@ def check(bundle: Path, features: set[str] | None = None) -> tuple[list[str], in
             elif path.is_file() and path.suffix.lower() in CODE_SUFFIXES:
                 problems.append(f"{path.relative_to(bundle).as_posix()}: {CODE_FILE}")
     try:
-        problems += stale_indexes(bundle, features)
+        problems += stale_indexes(bundle, pending)
     except FrontMatterError as exc:
         problems.append(f"index.md: {exc}")
     return problems, documents
@@ -728,10 +757,11 @@ def main(argv: list[str] | None = None) -> int:
     check_cmd = commands.add_parser("check", help="run the profile checks, index freshness included")
     for cmd in (index_cmd, check_cmd):
         cmd.add_argument(
-            "--feature",
+            "--pending",
             action="append",
+            default=[],
             metavar="FEATURE",
-            help="among the feature directories, cover only features/FEATURE/, while others await modernization; repeatable",
+            help="skip features/FEATURE/, a feature folder still in the 0.1.0 layout that awaits modernization; repeatable",
         )
         cmd.add_argument("bundle", type=Path)
     args = parser.parse_args(argv)
@@ -750,35 +780,30 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     bundle = bundle.resolve()
 
-    features = None
-    skipped: list[str] = []
-    if args.feature:
-        features = set(args.feature)
-        for name in sorted(features):
-            path = bundle / "features" / name
-            if "/" in name or name in {"", ".", ".."} or path.is_symlink() or not path.is_dir():
-                print(f"okf-profile.py: features/{name} is not a feature directory in {bundle}", file=sys.stderr)
-                return 2
-        if (bundle / "features").is_dir():
-            skipped = [
-                f"features/{p.name}/"
-                for p in children(bundle, bundle / "features")
-                if p.is_dir() and not p.is_symlink() and p.name not in features
-            ]
+    pending = frozenset(args.pending)
+    for name in sorted(pending):
+        problem = pending_problem(bundle, name)
+        if problem:
+            print(
+                f"okf-profile.py: --pending {name}: {problem}; name only feature folders still in the 0.1.0 layout",
+                file=sys.stderr,
+            )
+            return 2
+    skipped = [f"features/{name}/" for name in sorted(pending)]
 
     if args.command == "index":
         try:
             if args.check:
-                problems = stale_indexes(bundle, features)
+                problems = stale_indexes(bundle, pending)
                 for problem in problems:
                     print(problem)
                 return 1 if problems else 0
-            for line in write_indexes(bundle, features):
+            for line in write_indexes(bundle, pending):
                 print(line)
             for rel in skipped:
-                print(f"skipped, outside the scope: {rel}")
+                print(f"skipped, pending modernization: {rel}")
             for rel in escaping_links(bundle):
-                if not outside_scope(rel, features):
+                if not in_pending(rel, pending):
                     print(f"skipped {rel}: {ESCAPING_LINK}", file=sys.stderr)
         except UnsafeIndex as exc:
             print(exc, file=sys.stderr)
@@ -789,9 +814,9 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         return 0
 
-    problems, documents = check(bundle, features)
+    problems, documents = check(bundle, pending)
     for rel in skipped:
-        print(f"skipped, outside the scope: {rel}")
+        print(f"skipped, pending modernization: {rel}")
     for problem in problems:
         print(problem)
     if problems:

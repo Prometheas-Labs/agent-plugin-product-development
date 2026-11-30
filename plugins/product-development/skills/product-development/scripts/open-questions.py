@@ -2,9 +2,9 @@
 """Open questions in a product OKF bundle: the generated index and the check points.
 
 Usage:
-  open-questions.py index    [--feature FEATURE] <docs/product>
-  open-questions.py check    [--feature FEATURE] <docs/product>
-  open-questions.py blocking [--feature FEATURE] <docs/product> <target> --level design|implementation|release
+  open-questions.py index    [--pending FEATURE]... <docs/product>
+  open-questions.py check    [--pending FEATURE]... <docs/product>
+  open-questions.py blocking [--pending FEATURE]... <docs/product> <target> --level design|implementation|release
 
 index     Rewrites the generated index in <docs/product>/open-questions.md.
           Exits 1 if a link it would copy into the index does not resolve
@@ -41,14 +41,17 @@ linking it. Foundation snapshots (`visions/`, `constitutions/`) are history
 too, and no command reads them: neither their tables nor their links are
 followed or validated, so a stale snapshot never fails a check.
 
---feature is for modernization, which converts one feature folder written
-with skill 0.1.0 at a time, and takes the same scope as okf-profile.py: the
-named feature directories and everything outside features/. Repeat it to
-scope several features. Tables in the other feature directories are not
-validated, since a folder not yet converted holds 0.1.0 tables; a valid table
-there is still indexed, so the questions of features converted earlier stay
-in the index. Question links are checked in scope, and in the other feature
-directories wherever they point into the scope.
+--pending is for modernization, which converts one feature folder written
+with skill 0.1.0 at a time, and names the same folders as okf-profile.py's
+--pending: each feature folder still in the 0.1.0 layout. Repeat it for each
+one. Everything else is validated in full, the features converted earlier
+included. Tables in a pending folder are not validated, since it holds 0.1.0
+tables; a valid one there is still indexed. Question links are checked
+everywhere except between pending folders: a link from a pending folder to a
+document outside them is checked. A command refuses, with exit status 2, a
+--pending that names a folder not in the 0.1.0 layout: one with a feature
+spec overview ({feature}-spec.md) or a changes/ directory, with no PRD.md,
+or whose PRD.md or TRD.md has front matter.
 """
 
 import argparse
@@ -212,11 +215,40 @@ def is_archived_original(bundle, rel):
     return not lines or lines[0] != "---"
 
 
-def outside_scope(rel, features):
-    """Whether a bundle-relative path is inside a feature directory that a
-    scoped command skips: features/{feature}/... for a feature not named."""
+def in_pending(rel, pending):
+    """Whether a bundle-relative path is inside a feature folder named with
+    --pending: features/{feature}/... for a feature still in the 0.1.0 layout."""
     parts = PurePosixPath(rel.partition("#")[0]).parts
-    return features is not None and len(parts) >= 3 and parts[0] == "features" and parts[1] not in features
+    return len(parts) >= 3 and parts[0] == "features" and parts[1] in pending
+
+
+def has_front_matter(path):
+    try:
+        lines = path.read_text(encoding="utf-8").lstrip("\ufeff").splitlines()
+    except (UnicodeDecodeError, OSError):
+        return False
+    return bool(lines) and lines[0] == "---"
+
+
+def pending_problem(bundle, name):
+    """Why features/{name}/ can't be named with --pending, or None. Only a
+    feature folder still in the 0.1.0 layout qualifies: a PRD.md and any
+    TRD.md with no front matter, no feature spec overview and no changes/."""
+    folder = bundle / "features" / name
+    where = f"features/{name}"
+    if "/" in name or name in {"", ".", ".."} or folder.is_symlink() or not folder.is_dir():
+        return f"{where} is not a feature directory in {bundle}"
+    if os.path.lexists(folder / f"{name}-spec.md"):
+        return f"{where} is already converted: it has {where}/{name}-spec.md"
+    if os.path.lexists(folder / "changes"):
+        return f"{where} is already converted: it has {where}/changes/"
+    prd = folder / "PRD.md"
+    if prd.is_symlink() or not prd.is_file():
+        return f"{where} has no PRD.md, so it is not a feature folder in the 0.1.0 layout"
+    for doc in (prd, folder / "TRD.md"):
+        if not doc.is_symlink() and doc.is_file() and has_front_matter(doc):
+            return f"{where}/{doc.name} has front matter, so the folder is not in the 0.1.0 layout"
+    return None
 
 
 def bundle_relative(rel, href):
@@ -507,18 +539,18 @@ def parse_row(rel, number, cells, refs, errors):
                     deferred_ref, text_links, rebase_text(rel, text, refs))
 
 
-def check_links(bundle, rel, text, errors, features=None):
+def check_links(bundle, rel, text, errors, pending=frozenset()):
     """Every inline link or reference definition to a question anchor must
-    resolve. In a document outside the scope of features, only the links
-    that point into the scope are checked."""
-    skipped = outside_scope(rel, features)
+    resolve. In a document in a pending folder, only the links that point
+    out of the pending folders are checked."""
+    skipped = in_pending(rel, pending)
     for number, line in content_lines(text):
         definition = REF_DEF.match(line)
         hrefs = [definition.group(2)] if definition else [m.group(2) for m in LINK.finditer(line)]
         for href in hrefs:
             if "#oq-" not in href or EXTERNAL.match(href):
                 continue
-            if skipped and outside_scope(bundle_relative(rel, href), features):
+            if skipped and in_pending(bundle_relative(rel, href), pending):
                 continue
             path, _, fragment = href.partition("#")
             target = (bundle / rel).parent / path if path else bundle / rel
@@ -527,10 +559,10 @@ def check_links(bundle, rel, text, errors, features=None):
                 errors.append(f"{rel}:{number}: link {href} does not resolve")
 
 
-def scan(bundle, features=None):
-    """Reads every question and checks the tables and question links. With
-    features, the tables of the other feature directories are read without
-    validation: a valid one is indexed, an invalid one is passed over."""
+def scan(bundle, pending=frozenset()):
+    """Reads every question and checks the tables and question links. The
+    tables of the pending folders are read without validation: a valid one
+    is indexed, an invalid one is passed over."""
     errors = []
     questions = []
     for rel, path in documents(bundle):
@@ -538,10 +570,10 @@ def scan(bundle, features=None):
             continue
         text = path.read_text(encoding="utf-8")
         if not is_archived(rel):
-            questions.extend(parse_questions(rel, text, [] if outside_scope(rel, features) else errors))
+            questions.extend(parse_questions(rel, text, [] if in_pending(rel, pending) else errors))
         if is_archived_original(bundle, rel):
             continue
-        check_links(bundle, rel, text, errors, features)
+        check_links(bundle, rel, text, errors, pending)
     questions.sort(key=lambda q: (q.path, q.number))
     check_deferrals(questions, errors)
     return questions, errors
@@ -615,10 +647,11 @@ def main(argv=None):
     commands = [sub.add_parser(name) for name in ("index", "check", "blocking")]
     for command in commands:
         command.add_argument(
-            "--feature",
+            "--pending",
             action="append",
+            default=[],
             metavar="FEATURE",
-            help="among the feature directories, validate only features/FEATURE/, while others await modernization; repeatable",
+            help="skip features/FEATURE/, a feature folder still in the 0.1.0 layout that awaits modernization; repeatable",
         )
         command.add_argument("bundle", type=Path)
     commands[2].add_argument("target")
@@ -631,14 +664,14 @@ def main(argv=None):
     register = bundle / REGISTER
     if not register.is_file():
         return fail([f"{register}: missing; run the product-development skill's scripts/init.sh to scaffold it"])
-    features = set(args.feature) if args.feature else None
-    for name in sorted(features or ()):
-        path = bundle / "features" / name
-        if "/" in name or name in {"", ".", ".."} or path.is_symlink() or not path.is_dir():
-            fail([f"open-questions.py: features/{name} is not a feature directory in {bundle}"])
+    pending = frozenset(args.pending)
+    for name in sorted(pending):
+        problem = pending_problem(bundle, name)
+        if problem:
+            fail([f"open-questions.py: --pending {name}: {problem}; name only feature folders still in the 0.1.0 layout"])
             return 2
 
-    questions, errors = scan(bundle, features)
+    questions, errors = scan(bundle, pending)
     if errors:
         return fail(errors)
 
