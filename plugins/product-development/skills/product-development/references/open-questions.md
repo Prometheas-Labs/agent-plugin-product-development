@@ -37,7 +37,7 @@ A question answered by measurement after shipping can't block that same ship dec
 Each question names what it blocks, in its Blocks cell:
 
 - `this change`, for a question in a change's own documents (its shaping document, PRD or TRD). It means the change the document belongs to, `{feature}/{change}`, so the meaning survives the move from `shaping/` to `features/` at promotion.
-- `this document`, for a document's own questions, such as a question in the vision.
+- `this document`, for a document's own questions, such as a question in the vision. A question scoped to one of a change's documents, by `this document` or by the document's path, also holds that change's checks.
 - A change by name, `{feature}/{change}`, or a step in the delivery plan by path and anchor, such as `roadmap.md#invitation-extension`. Separate several targets with commas.
 
 A product-wide release question blocks only the targets it names. A question about regional sender rules for expiry notices that names `shared-calendars/invite-expiry` holds that change's ship decision and no other.

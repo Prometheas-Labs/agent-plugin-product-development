@@ -281,6 +281,24 @@ assert_index_links_resolve() {
   [[ "$output" == *"decline-with-note/PRD.md#oq-3"* ]]
 }
 
+@test "a question scoped to one of a change's documents holds that change's checks" {
+  local prd="shaping/shared-calendars--decline-with-note/PRD.md"
+  printf '%s\n' '| <a name="oq-3"></a>OQ-3 | Should the note limit live in this PRD or the TRD? | implementation | this document | maintainer decision | — | — |' \
+    >> "$B/$prd"
+  run "$OQ" blocking "$B" shared-calendars/decline-with-note --level implementation
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"$prd#oq-3"* ]]
+  run "$OQ" blocking "$B" shared-calendars/decline-with-note --level design
+  [ "$status" -eq 0 ]
+
+  # Promotion moves the PRD; the question still holds the change.
+  mkdir -p "$B/features/shared-calendars/changes"
+  mv "$B/shaping/shared-calendars--decline-with-note" "$B/features/shared-calendars/changes/decline-with-note"
+  run "$OQ" blocking "$B" shared-calendars/decline-with-note --level release
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"features/shared-calendars/changes/decline-with-note/PRD.md#oq-3"* ]]
+}
+
 @test "archived changes are left out of the index" {
   run "$OQ" index "$B"
   [ "$status" -eq 0 ]

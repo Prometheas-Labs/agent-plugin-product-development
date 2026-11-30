@@ -11,7 +11,8 @@ check     Exits 1 if the index is stale or any table or question link is
           invalid. Writes nothing.
 blocking  Lists the open questions that hold <target> at a check point: those
           that name it at the checked level or an earlier one, or as
-          `none yet`. Approved deferrals don't hold it. Exits 1 if any do.
+          `none yet`. A change also carries the questions scoped to its
+          own documents. Approved deferrals don't hold it. Exits 1 if any do.
           <target> is a change as `{feature}/{change}`, or a document path
           relative to <docs/product>, with an optional `#anchor`.
 
@@ -146,6 +147,12 @@ def index_errors(bundle, questions):
             if not (EXTERNAL.match(href) or href.startswith("/")) and unresolved(bundle, href):
                 errors.append(f"{q.path}:{q.line}: {q.qid} link {href} does not resolve from {REGISTER}")
     return errors
+
+
+def holds(question, target):
+    """Whether a question names `target`. A change also carries the questions
+    scoped to its own documents (`this document`, or a document path)."""
+    return any(t == target or own_change(t.partition("#")[0]) == target for t in question.targets)
 
 
 def documents(bundle):
@@ -397,7 +404,7 @@ def main(argv=None):
 
     if args.command == "blocking":
         holding = LEVELS[: LEVELS.index(args.level) + 1] + ["none yet"]
-        held = [q for q in questions if args.target in q.targets and not q.deferred and q.level in holding]
+        held = [q for q in questions if holds(q, args.target) and not q.deferred and q.level in holding]
         for q in held:
             print(f"{q.ref}  {q.level}  {q.text}")
         if held:
