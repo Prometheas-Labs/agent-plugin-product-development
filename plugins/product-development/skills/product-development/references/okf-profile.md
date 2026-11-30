@@ -26,6 +26,7 @@ ADRs, engineering references and test code stay outside `docs/product/`. Links t
 | `log.md` | Feature log in a feature bundle, lineage log in `features/`; reserved at every level | None |
 | `README.md`, `AGENTS.md`, `CONTEXT.md` | Guidance for readers and agents, and the product glossary. Never concepts, whatever their front matter says | None; never a `type` |
 | Any other `.md` file | A product document: an OKF concept | Required |
+| An archived original: only `PRD.md` and `TRD.md`, with no front matter, directly in `features/{feature}/changes/archive/YYYY-MM-DD-initial/`, when that archive has no `deltas/` and the feature's `log.md` has a Modernized entry that links it | The PRD and TRD written with 0.1.0, archived byte for byte by [modernization](modernization.md). Not a concept; the profile checks skip it and the index lists it under Other files. Any other file there, and a PRD in a canonized change's archive, is checked as usual | None |
 | `.feature` files and other non-Markdown files | Assets; a link or a delta may name them | None |
 | Implementation code, such as `.ts`, `.js`, `.py`, `.rs`, `.go`, `.swift`, `.kt`, `.java` or `.sh` files | Not allowed. Code lives outside the bundle. It may link to its feature with an optional `@feature` tag or the path convention ([feature-tags.md](feature-tags.md)); an untagged codebase is supported | — |
 | Names that start with `.` | Not part of the bundle | — |
@@ -127,7 +128,7 @@ When the bundle has no root `index.md`, the generator writes one that declares `
 
 Two checks run on the bundle, and they stay separate:
 
-- **Profile checks**, this skill's rules: `python3 "<skill-dir>/scripts/okf-profile.py" check docs/product`, run from the project root. They check that the root declares `okf_version: "0.3"`; that every Markdown file other than the reserved files, `README.md`, `AGENTS.md` and `CONTEXT.md` has a `type`, and that it is on the closed list; that `README.md`, `AGENTS.md` and `CONTEXT.md` carry no `type`; that `title`, `description` and `status` are present; that `status` matches the path; that `tags` is a list and a vision companion carries `companion`; that no symbolic link resolves outside the bundle; that no implementation code file sits in the bundle; and that every index is a fresh, regular file.
+- **Profile checks**, this skill's rules: `python3 "<skill-dir>/scripts/okf-profile.py" check docs/product`, run from the project root. They check that the root declares `okf_version: "0.3"`; that every Markdown file other than the reserved files, `README.md`, `AGENTS.md`, `CONTEXT.md` and archived originals has a `type`, and that it is on the closed list; that `README.md`, `AGENTS.md` and `CONTEXT.md` carry no `type`; that `title`, `description` and `status` are present; that `status` matches the path; that `tags` is a list and a vision companion carries `companion`; that no symbolic link resolves outside the bundle; that no implementation code file sits in the bundle; and that every index is a fresh, regular file.
 - **OKF conformance**, generic OKF v0.3: the upstream validator, [`skills/okf-generate/scripts/validate.py`](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py), pinned to commit `527e81aff55992be21507e97004286789126f88c`. It checks that front matter parses as YAML and that `index.md` and `log.md` follow their reserved formats. It needs PyYAML.
 
 ```bash
@@ -138,7 +139,9 @@ python3 /tmp/okf-validate.py docs/product
 
 The validator warns that `README.md`, `AGENTS.md` and `CONTEXT.md` are not concepts; that is expected. A bundle can pass the upstream validator and still fail the profile: a document with `type: roadmap` is conformant OKF but is not on the closed list. Run both in CI, and treat a profile failure or a validator error as a failed build.
 
-Both scripts exit 0 on success and 1 on a failure; the profile script exits 2 on a usage problem, such as a bundle path that is or passes through a symbolic link. Both need PyYAML. The profile script reads front matter as YAML 1.2 core, so a `null` value counts as missing and a quoted comma stays inside its tag.
+While a project is being modernized, the feature folders written with 0.1.0 that are not yet converted fail the profile checks. `python3 "<skill-dir>/scripts/okf-profile.py" check --pending {unconverted} docs/product`, with one `--pending` for each feature folder still in the 0.1.0 layout, skips only those folders, naming each one it skips, and checks everything else in full: the root, the files directly in `features/`, the feature being converted and every feature converted earlier. `index --pending {unconverted} docs/product`, and `index --check --pending {unconverted}`, skip the same folders, so regenerating the indexes writes nothing into a folder not yet converted; `features/index.md` still lists it. The script refuses a `--pending` that names a folder not in the 0.1.0 layout: one with a feature spec overview, `{feature}-spec.md`, or a `changes/` directory, one with no `PRD.md`, or one whose `PRD.md` or `TRD.md` has front matter. `scripts/open-questions.py` takes the same `--pending` ([open-questions.md](open-questions.md#while-modernization-is-in-progress)). The scoped commands are for the transition only: after the last conversion, the whole-bundle profile check and the validator run in CI ([modernization.md](modernization.md#finishing-the-modernization-pr)).
+
+Both scripts exit 0 on success and 1 on a failure; the profile script exits 2 on a usage problem, such as a bundle path that is or passes through a symbolic link, or a `--pending` that names no feature folder in the 0.1.0 layout. Both need PyYAML. The profile script reads front matter as YAML 1.2 core, so a `null` value counts as missing and a quoted comma stays inside its tag.
 
 ## Consumers
 
@@ -148,4 +151,4 @@ Both scripts exit 0 on success and 1 on a failure; the profile script exits 2 on
 
 ## Rollback
 
-To leave the profile, remove the front matter from the product documents and delete the generated `index.md` files. Directory layout and document content stay as they are. Moving a project from this skill's 0.1.0 layout into the bundle is #46 (modernization guide).
+To leave the profile, remove the front matter from the product documents and delete the generated `index.md` files. Directory layout and document content stay as they are. Moving a project from this skill's 0.1.0 layout into the bundle is modernization: see [modernization.md](modernization.md).

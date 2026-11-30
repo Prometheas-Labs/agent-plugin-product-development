@@ -16,7 +16,7 @@ Run these before the PR is opened, and put each result in its body.
    scripts/open-questions.py blocking docs/product {feature}/{change} --level design
    ```
 
-   Exit 0 passes. On exit 1, work through the listed questions with the maintainer in [open-question-triage.md](open-question-triage.md) before the PR is opened.
+   Exit 0 passes. On exit 1, work through the listed questions with the maintainer in [open-question-triage.md](open-question-triage.md) before the PR is opened. While feature folders written with 0.1.0 await modernization, the check runs with `--pending` and the maintainer triages their questions too ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)).
 4. **Everything else still open.** Preparation also reports anything else that is still open, so the maintainer ratifies knowing what remains. List the change's open implementation-level and release-level questions in the PR body:
 
    ```bash
