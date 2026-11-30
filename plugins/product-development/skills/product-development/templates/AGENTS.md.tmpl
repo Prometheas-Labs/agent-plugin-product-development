@@ -28,7 +28,7 @@ The maintainer moves an idea to `shaping/` when they start shaping it. A PRD is 
 - ADRs default to `docs/adr/` unless the repository already has an ADR convention.
 - Every PRD must include a constitution alignment check against every current principle or standard in `./constitution.md` and a vision alignment check against `./vision.md`.
 - Every TRD must reference its corresponding PRD.
-- Record each open question in the open-questions table of the one document it concerns, with its blocking level, what it blocks and how it will be answered. Product-wide questions go in `./open-questions.md`. Regenerate its index in the same PR that adds, defers, answers or moves a question.
+- Record each open question in the open-questions table of the one document it concerns, with its blocking level, what it blocks and how it will be answered. Product-wide questions go in `./open-questions.md`. Research notes are immutable: a question about a research note's evidence goes in `./open-questions.md` or in the change it concerns, never in the note. Regenerate its index in the same PR that adds, defers, answers or moves a question.
 {{EXAMPLE_FEATURES_LINE}}
 
 ## When adding a new feature

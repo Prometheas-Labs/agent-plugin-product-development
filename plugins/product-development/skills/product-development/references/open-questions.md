@@ -76,7 +76,7 @@ The target gets its own row that links back to the original: its Question cell e
 
 ## Homes
 
-- A question about one document stays in that document's open-questions table.
+- A question about one document stays in that document's open-questions table. Research notes are the exception: a note is immutable, so a question about a note's evidence lives in the register or in the change it concerns, never in the note.
 - Product-wide questions go in `docs/product/open-questions.md`, an OKF concept of type `open-questions`. `scripts/init.sh` scaffolds it. A product-wide question names its targets; `this change` has no meaning there.
 - That file also carries a generated index of every open or deferred question in `docs/product/`, with its ID, blocking level, targets and link.
 - When a question is answered, it leaves its table and drops out of the index at the next regeneration. The answer goes in one place, so it has exactly one home: the change record that holds it, which is the PRD, TRD or delta of the change that settles it. An ADR or a Decision entry in the feature log is the home only when no change record holds it. When a deferred question is answered at its target, the target's row goes, and so does every row deferred to it, directly or through other rows, in the same PR, so no row is left deferred to a removed row. A row whose document is in the change archive stays as history. A retained archive row would then link to a removed row, so the same PR rewrites its **Deferred to** cell: the cell keeps the original destination as plain text and links the answer's home, as in `extend-invitations OQ-1; answered in [<label>](<link to the answer's home>)`.

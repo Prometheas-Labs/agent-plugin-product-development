@@ -121,6 +121,16 @@ assert_index_links_resolve() {
   grep -q "scripts/open-questions.py" <<< "$example"
 }
 
+@test "a research note is immutable, so a question about its evidence lives elsewhere" {
+  local homes agents
+  homes=$(sed -n '/^## Homes/,/^## /p' "$REF" | tr -s '\n ' '  ')
+  grep -qi "research notes are the exception" <<< "$homes"
+  grep -q "never in the note" <<< "$homes"
+  agents=$(tr -s '\n ' '  ' < "$SCRIPT_DIR/templates/AGENTS.md.tmpl")
+  grep -q "research note" <<< "$agents"
+  grep -q "never in the note" <<< "$agents"
+}
+
 @test "an answer has one home, and links to it follow the document when it moves" {
   local homes
   homes=$(sed -n '/^## Homes/,/^## /p' "$REF" | tr -s '\n ' '  ')
