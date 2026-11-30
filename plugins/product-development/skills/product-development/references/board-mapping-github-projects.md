@@ -348,7 +348,7 @@ set_spec_state shared-calendars/invite-expiry "In review"
 
 ### Promotion PR closed without merging
 
-The maintainer closes #214 without merging: the expiry window needs more work. The change is still in `shaping/`, so the agent proposes Shaping, and on approval runs:
+The maintainer closes the promotion PR, #214, without merging: the expiry window needs more work. The change is still in `shaping/`, so the agent proposes Shaping, and on approval runs:
 
 ```sh
 set_spec_state shared-calendars/invite-expiry "Shaping"
@@ -367,7 +367,7 @@ The next commit to the default branch that touches `docs/product/` adds to `feat
 
 ### In review again
 
-The maintainer reworks the change on #214's branch, adding a per-calendar expiry window, and reopens the original promotion PR:
+The maintainer reworks the change on the promotion PR's branch, adding a per-calendar expiry window, and reopens the original promotion PR:
 
 ```sh
 gh pr reopen 214

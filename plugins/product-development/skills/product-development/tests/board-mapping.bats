@@ -122,6 +122,11 @@ load_helpers() {
 
 # --- The neutral model ---
 
+@test "the walkthrough names the action beside the promotion PR number it closes" {
+  grep -qF 'The maintainer closes the promotion PR, #214, without merging' "$GITHUB"
+  refute_grep -qF 'The maintainer closes #214 without merging' "$GITHUB"
+}
+
 @test "SKILL.md links the board-mapping model and the GitHub Projects reference" {
   local skill="$SCRIPT_DIR/SKILL.md"
   grep -q '`references/board-mapping.md`' "$skill"
