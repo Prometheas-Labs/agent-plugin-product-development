@@ -185,6 +185,10 @@ assert_index_links_resolve() {
   grep -q "A step in the delivery plan is checked before the step is executed" <<< "$(joined "$REF")"
 }
 
+@test "the skill description triggers on the pre-ship Release Check" {
+  sed -n '2,/^---$/p' "$SCRIPT_DIR/SKILL.md" | grep -q '^description: .*run the pre-ship Release Check'
+}
+
 @test "IDs are allocated from history that follows the document across moves" {
   local text
   text=$(joined "$REF")
