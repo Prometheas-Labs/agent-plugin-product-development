@@ -40,6 +40,8 @@ Each question names what it blocks, in its Blocks cell:
 - `this document`, for a document's own questions, such as a question in the delivery plan or a vision companion. Research notes and foundation snapshots are never edited, so they hold no live questions: a question about a research note's evidence goes in the register, or in the change it concerns. The vision has no Open Questions section; questions about the product's direction go in the register. A question scoped to one of a change's documents, by `this document` or by the document's path, also holds that change's checks.
 - A change by name, `{feature}/{change}`, or a step in the delivery plan by path and anchor, such as `roadmap.md#invitation-extension`. Separate several targets with commas.
 
+A question that blocks a whole document, by `this document` or by the document's path without an anchor, blocks every step in it: the check on `roadmap.md#broader-rollout` lists the delivery plan's own `this document` questions as well as the questions that name that step.
+
 A product-wide release question blocks only the targets it names. A question about regional sender rules for expiry notices that names `shared-calendars/invite-expiry` holds that change's ship decision and no other.
 
 ## Identity
@@ -92,14 +94,16 @@ While a project is being modernized, every command takes `--pending` for the fea
 
 ```bash
 # Rewrite the index in docs/product/open-questions.md.
-scripts/open-questions.py index docs/product
+python3 "<skill-dir>/scripts/open-questions.py" index docs/product
 
 # Exit 1 if the index is stale or a table or question link is invalid. Writes nothing; for CI.
-scripts/open-questions.py check docs/product
+python3 "<skill-dir>/scripts/open-questions.py" check docs/product
 
 # List the open questions that hold a target at a check point. Exit 1 if any do.
-scripts/open-questions.py blocking docs/product shared-calendars/invite-expiry --level design
+python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product shared-calendars/invite-expiry --level design
 ```
+
+Run the commands from the project root. `<skill-dir>` is the directory that holds this skill's `SKILL.md`, wherever the plugin is installed; the script stays there, since `scripts/init.sh` copies no scripts into the project ([okf-profile.md](okf-profile.md#indexes)).
 
 Every command first validates the tables and refuses to continue on any of these: a table with other columns, an ID without its matching anchor, a duplicate ID in one document, an unknown blocking level or resolution method, a deferral whose target is not a link to an open question row that links back, a chain of deferrals that loops, an approval without a real date and a link or issue or PR number for where it was given, `this change` outside a change directory, a question answered by measurement after shipping that blocks ratification or the handoff, or that is release-level and names anything but a delivery-plan step, and a link to a question anchor that does not resolve, in any document. Links may be inline, with or without a title (`[OQ-2](PRD.md#oq-2 "Expiry decision")`), or reference-style (`[label][ref]` with a `[ref]: path#oq-N` definition).
 
@@ -110,12 +114,12 @@ The index sits between two marker comments in `docs/product/open-questions.md`. 
 Until the last feature folder written with 0.1.0 is converted ([modernization.md](modernization.md)), the folders still in that layout hold 0.1.0 question tables, which fail every command. Every command, the gates' `blocking` checks included, then runs with one `--pending` for every feature folder still in the 0.1.0 layout:
 
 ```bash
-scripts/open-questions.py blocking --pending {unconverted} docs/product {feature}/{change} --level design
+python3 "<skill-dir>/scripts/open-questions.py" blocking --pending {unconverted} docs/product {feature}/{change} --level design
 ```
 
-Every converted folder is still validated: its tables, its question links and its place in the index, so an error there fails the command as it would without `--pending`. In a pending folder, the tables are not validated, and a valid one is still indexed; a question link from it to a document outside the pending folders is checked, and so is a link into it from anywhere else. The commands refuse, with exit status 2, a `--pending` that names a folder not in the 0.1.0 layout: one with a feature spec overview, `{feature}-spec.md`, or a `changes/` directory, one with no `PRD.md`, or one whose `PRD.md` or `TRD.md` has front matter. `scripts/okf-profile.py` takes the same `--pending` ([okf-profile.md](okf-profile.md#checks)).
+Every converted folder is still validated: its tables, its question links and its place in the index, so an error there fails the command as it would without `--pending`. In a pending folder, the tables are not validated. A valid row in a pending folder counts: it is indexed, and `blocking` sees it, like a row anywhere else. Rows in a table still in the 0.1.0 format are skipped: no command reads them. A question link from a pending folder to a document outside the pending folders is checked, and so is a link into it from anywhere else. The commands refuse, with exit status 2, a `--pending` that names a folder not in the 0.1.0 layout: one with a feature spec overview, `{feature}-spec.md`, or a `changes/` directory, one with no `PRD.md`, or one whose `PRD.md` or `TRD.md` has front matter. `scripts/okf-profile.py` takes the same `--pending` ([okf-profile.md](okf-profile.md#checks)).
 
-A pending folder's 0.1.0 questions are invisible to `blocking` and missing from the generated index, so a pass doesn't cover them, and the triage workflow's listing steps won't show them. Before accepting a pass at ratification, the handoff or the release check, the maintainer reads the original question tables in each pending folder's `PRD.md` and `TRD.md` directly and triages any question that might hold the target ([open-question-triage.md](open-question-triage.md)); the gate passes only when the check exits 0 and that reading finds none that holds it. After the last conversion, the commands run without `--pending`.
+The skipped 0.1.0 rows are absent from `blocking`'s output and missing from the generated index, so a pass doesn't cover them, and the triage workflow's listing steps won't show them. Before accepting a pass at ratification, the handoff or the release check, the maintainer reads the original question tables in each pending folder's `PRD.md` and `TRD.md` that are still in the 0.1.0 format directly and triages any question that might hold the target ([open-question-triage.md](open-question-triage.md)); the gate passes only when the check exits 0 and that reading finds none that holds it. After the last conversion, the commands run without `--pending`.
 
 ## Worked example
 
@@ -127,7 +131,7 @@ One question on the change `invite-expiry` to the `shared-calendars` feature, fr
 | <a name="oq-2"></a>OQ-2 | Can an organizer extend an invitation that has expired? | design | this change | maintainer decision | — | — |
 ```
 
-`scripts/open-questions.py index docs/product` adds it to the index as `shaping/shared-calendars--invite-expiry/PRD.md#oq-2`, blocking `shared-calendars/invite-expiry`.
+`python3 "<skill-dir>/scripts/open-questions.py" index docs/product` adds it to the index as `shaping/shared-calendars--invite-expiry/PRD.md#oq-2`, blocking `shared-calendars/invite-expiry`.
 
 **2. Deferred.** When the promotion PR is prepared, the design-level check lists OQ-2. The maintainer rules that extension is a change of its own and approves the deferral in a review comment on 2026-11-18. The PR creates the shaping document `shaping/shared-calendars--extend-invitations/shaping.md` with the target row:
 

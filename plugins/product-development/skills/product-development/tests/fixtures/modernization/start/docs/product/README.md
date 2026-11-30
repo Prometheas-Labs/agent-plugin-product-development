@@ -19,7 +19,7 @@ Product governance and cross-surface specifications. Artifacts here describe wha
 
 Surface-specific specifications. Artifacts here describe behaviors and interactions that are bound to a specific surface's interaction model.
 
-- `features/{feature}/scenarios/` — surface-specific `.feature` files (e.g., Swiping down during a breathing round triggers haptic feedback)
+- `features/{feature}/scenarios/` — surface-specific `.feature` files (e.g., Swiping left on the day view shows the next day)
 
 Step definitions (automation code that implements both platform and surface scenarios) live in each app's test directory, not in `docs/`.
 
@@ -59,11 +59,11 @@ When `grill-with-docs` is used, product-domain context may live in `docs/product
 
 A specification belongs at **platform level** if it holds true regardless of whether the user is on a phone.
 
-> "Error reports for non-consented users contain no persistent identifier."
+> "An accepted invitation adds the event to the invitee's calendar."
 
 A specification belongs at **app level** if its language references a surface-specific interaction model.
 
-> "Swiping down during a breathing round triggers haptic feedback."
+> "Swiping left on the day view shows the next day."
 
 When in doubt, start at platform level. Move to app level only when the Given/When/Then language cannot be written without referencing a specific interaction model.
 

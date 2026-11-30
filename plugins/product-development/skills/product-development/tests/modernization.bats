@@ -491,17 +491,17 @@ EOF
   grep -qF "]($link)" "$REF"
   # Ratification: the design-level check, step 3.
   section=$(awk '/^[0-9]+\. / { on = /^3\. / } on' "$refs/ratification.md")
-  grep -qF 'open-questions.py blocking' <<< "$section"
+  grep -qF 'open-questions.py" blocking' <<< "$section"
   grep -qF "]($link)" <<< "$section"
   # The handoff: when it is sent, and the release check.
   for heading in "## When it is sent" "## The ship signal and the release check"; do
     section=$(awk -v h="$heading" '/^## / { on = ($0 == h) } on' "$refs/implementation-handoff.md")
-    grep -qF 'open-questions.py blocking' <<< "$section" || { echo "$heading: no check" >&2; return 1; }
+    grep -qF 'open-questions.py" blocking' <<< "$section" || { echo "$heading: no check" >&2; return 1; }
     grep -qF "]($link)" <<< "$section" || { echo "$heading: no link" >&2; return 1; }
   done
   # SKILL.md's release check.
   section=$(awk '/^##/ { on = ($0 == "### Release Check") } on' "$SCRIPT_DIR/SKILL.md")
-  grep -qF 'open-questions.py blocking' <<< "$section"
+  grep -qF 'open-questions.py" blocking' <<< "$section"
   grep -qF "\`references/$link\`" <<< "$section"
 }
 
@@ -704,6 +704,41 @@ EOF
   echo "$output"
   [ "$status" -eq 0 ]
   diff -r "$OTHER_OLD" "$BUNDLE/features/calendar-sharing"
+}
+
+@test "open-questions: a valid row in a pending folder counts: it is indexed and holds the converted change it names" {
+  indexed_bundle
+  local prd="$BUNDLE/features/calendar-sharing/PRD.md"
+  cat >> "$prd" <<'EOF'
+
+## Questions for the conversion
+
+| ID | Question | Blocking level | Blocks | Resolution | Deferred to | Approval |
+|----|----------|----------------|--------|------------|-------------|----------|
+| <a name="oq-2"></a>OQ-2 | Do SMS reminders reach the members a calendar is shared with? | design | event-reminders/sms-reminders | maintainer decision | — | — |
+EOF
+  run python3 "$OPEN_QUESTIONS" blocking --pending calendar-sharing "$BUNDLE" event-reminders/sms-reminders --level design
+  echo "$output"
+  [ "$status" -eq 1 ]
+  grep -qF "features/calendar-sharing/PRD.md#oq-2  design" <<< "$output"
+  # The row still in the 0.1.0 format is skipped: no command sees it.
+  refute_grep -qF "features/calendar-sharing/PRD.md#oq-1" <<< "$output"
+  run python3 "$OPEN_QUESTIONS" index --pending calendar-sharing "$BUNDLE"
+  [ "$status" -eq 0 ]
+  grep -qF "[features/calendar-sharing/PRD.md#oq-2]" "$BUNDLE/open-questions.md"
+  refute_grep -qF "[features/calendar-sharing/PRD.md#oq-1]" "$BUNDLE/open-questions.md"
+}
+
+@test "the pending contract says valid rows count and 0.1.0 rows are read by hand, in one voice" {
+  local note mod skill
+  note=$(awk '/^## / { on = ($0 == "## While modernization is in progress") } on' "$SCRIPT_DIR/references/open-questions.md" | tr -s '\n ' '  ')
+  mod=$(joined "$SCRIPT_DIR/references/modernization.md")
+  skill=$(joined "$SCRIPT_DIR/SKILL.md")
+  grep -q "A valid row in a pending folder counts: it is indexed, and \`blocking\` sees it" <<< "$note"
+  grep -q "Rows in a table still in the 0.1.0 format are skipped" <<< "$note"
+  refute_grep -q "invisible to \`blocking\`" <<< "$note"
+  grep -q "a valid row there counts, indexed and seen by \`blocking\`" <<< "$mod"
+  grep -q "the rows of tables still in the 0.1.0 format" <<< "$skill"
 }
 
 @test "open-questions: a feature converted earlier stays validated and indexed while another is pending" {
@@ -1263,4 +1298,43 @@ EOF
   echo "$output"
   [ "$status" -eq 0 ]
   [[ "$output" == *"0 errors"* ]]
+}
+
+# --- Other workflows while modernization is in progress ---
+
+# Prints the open-questions and profile index and check commands in the
+# fenced blocks of FILE between the lines matching START and END.
+reference_commands() {
+  sed -n "/$2/,/$3/p" "$1" |
+    awk '/^ *```/ { fence = !fence; next } fence { sub(/^ +/, ""); print }' |
+    grep -E '^python3 "<skill-dir>/scripts/(open-questions|okf-profile)\.py" (index|check) '
+}
+
+@test "fixture: the promotion and canonization index and check commands, as written, pass with a folder pending" {
+  local commands command before after
+  commands=$(reference_commands "$SCRIPT_DIR/references/ratification.md" '^5\. \*\*Indexes' '^6\. \*\*Promotion review')
+  commands+=$'\n'$(reference_commands "$SCRIPT_DIR/references/canonization.md" '^### 4\. Archive the change' '^### 5\. ')
+  [ "$(grep -c . <<< "$commands")" -eq 6 ] || { echo "$commands" >&2; return 1; }
+  mkdir -p "$WORK/docs"
+  cp -R "$BUNDLE_EXPECTED" "$WORK/docs/product"
+  before=$(cd "$WORK/docs/product/features/calendar-sharing" && find . -type f -exec shasum {} + | sort)
+  while IFS= read -r command; do
+    command=${command//"<skill-dir>"/$SCRIPT_DIR}
+    command=${command//"{unconverted}"/calendar-sharing}
+    run bash -c 'cd "$1" && eval "$2"' _ "$WORK" "$command"
+    [ "$status" -eq 0 ] || { echo "$command: $output" >&2; return 1; }
+  done <<< "$commands"
+  # Nothing was written into the folder not yet converted.
+  after=$(cd "$WORK/docs/product/features/calendar-sharing" && find . -type f -exec shasum {} + | sort)
+  [ "$before" = "$after" ]
+  [ -f "$WORK/docs/product/features/event-reminders/index.md" ]
+}
+
+@test "every workflow that runs an open-questions or profile command links the shared note on pending folders" {
+  local file
+  for file in SKILL.md references/ratification.md references/canonization.md references/open-question-triage.md \
+      references/product-vision.md references/implementation-handoff.md references/okf-profile.md references/initialization.md; do
+    grep -qF 'open-questions.md#while-modernization-is-in-progress' "$SCRIPT_DIR/$file" \
+      || { echo "$file: no link to the shared note" >&2; return 1; }
+  done
 }

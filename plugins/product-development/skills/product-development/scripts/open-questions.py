@@ -14,7 +14,9 @@ check     Exits 1 if the index is stale or any table or question link is
 blocking  Lists the open questions that hold <target> at a check point: those
           that name it at the checked level or an earlier one, or as
           `none yet`. A change also carries the questions scoped to its
-          own documents. Approved deferrals don't hold it. Exits 1 if any do.
+          own documents, and a document step such as a delivery-plan step
+          carries the questions that block its whole document. Approved
+          deferrals don't hold it. Exits 1 if any do.
           <target> is a change as `{feature}/{change}`, or a document path
           relative to <docs/product>, with an optional `#anchor`, such as
           the delivery-plan step `roadmap.md#broader-rollout`.
@@ -46,7 +48,8 @@ with skill 0.1.0 at a time, and names the same folders as okf-profile.py's
 --pending: each feature folder still in the 0.1.0 layout. Repeat it for each
 one. Everything else is validated in full, the features converted earlier
 included. Tables in a pending folder are not validated, since it holds 0.1.0
-tables; a valid one there is still indexed. Question links are checked
+tables: a valid row there still counts, indexed and seen by blocking, and a
+row in a table still in the 0.1.0 format is skipped. Question links are checked
 everywhere except between pending folders: a link from a pending folder to a
 document outside them is checked. A command refuses, with exit status 2, a
 --pending that names a folder not in the 0.1.0 layout: one with a feature
@@ -354,8 +357,17 @@ def index_errors(bundle, questions):
 
 def holds(question, target):
     """Whether a question names `target`. A change also carries the questions
-    scoped to its own documents (`this document`, or a document path)."""
-    return any(t == target or own_change(t.partition("#")[0]) == target for t in question.targets)
+    scoped to its own documents (`this document`, or a document path). A
+    document step, such as `roadmap.md#broader-rollout`, also carries the
+    questions that block its whole document (`this document`, or the path
+    without an anchor)."""
+    document, _, step = target.partition("#")
+    return any(
+        t == target
+        or own_change(t.partition("#")[0]) == target
+        or (step and t == document)
+        for t in question.targets
+    )
 
 
 def documents(bundle):
@@ -651,7 +663,11 @@ def main(argv=None):
             action="append",
             default=[],
             metavar="FEATURE",
-            help="skip features/FEATURE/, a feature folder still in the 0.1.0 layout that awaits modernization; repeatable",
+            help=(
+                "features/FEATURE/ is still in the 0.1.0 layout and awaits modernization: "
+                "its tables are not validated and the rows of tables still in the 0.1.0 format are skipped; "
+                "valid rows there still count; repeatable"
+            ),
         )
         command.add_argument("bundle", type=Path)
     commands[2].add_argument("target")
@@ -696,7 +712,7 @@ def main(argv=None):
         return fail([str(error)])
     if args.command == "check":
         if updated != current:
-            return fail([f"{register}: index is stale; run scripts/open-questions.py index {bundle}"])
+            return fail([f"{register}: index is stale; run open-questions.py index {bundle} from the installed skill"])
         return 0
     if updated != current:
         register.write_text(updated, encoding="utf-8")

@@ -7,7 +7,7 @@ status: stable
 
 # Open questions
 
-Questions about the whole product go in the table below. A question about one document stays in that document's own Open Questions table. The index lists every open or deferred question in `docs/product/`; regenerate it with the product-development skill's `scripts/open-questions.py index`.
+Questions about the whole product go in the table below. A question about one document stays in that document's own Open Questions table. The index lists every open or deferred question in `docs/product/`; regenerate it from the project root with `python3 "<skill-dir>/scripts/open-questions.py" index docs/product`, where `<skill-dir>` is the installed product-development skill's directory.
 
 ## Product-wide questions
 

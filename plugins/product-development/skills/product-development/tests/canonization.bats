@@ -80,9 +80,9 @@ stage_fixture() {
   text=$(joined "$REF")
   grep -q "move the story and scenario files the reconciled deltas list to the feature root" <<< "$text"
   grep -qF 'changes/archive/YYYY-MM-DD-{change}/' <<< "$text"
-  grep -q "with the ratified deltas intact" <<< "$text"
+  grep -q "The ratified deltas keep their payloads" <<< "$text"
   grep -q "The change is now Canonized" <<< "$text"
-  grep -qF 'okf-profile.py" index docs/product' <<< "$text"
+  grep -qF 'okf-profile.py" index --pending {unconverted} docs/product' <<< "$text"
 }
 
 @test "the ship signal is recorded as a Shipped feature-log entry with its evidence" {
@@ -156,6 +156,21 @@ stage_fixture() {
     grep -q "reconciled deltas" <<< "$text"
     grep -qF "references/canonization.md" <<< "$text"
   done
+}
+
+@test "archiving keeps the ratified payloads, rebases question links both ways and checks the open-questions index" {
+  local archive
+  archive=$(sed -n '/^### 4\. Archive the change/,/^### 5\./p' "$REF" | tr -s '\n ' '  ')
+  grep -q "The ratified deltas keep their payloads" <<< "$archive"
+  grep -q "Links into the change" <<< "$archive"
+  grep -q "back-links in the target rows of approved deferrals" <<< "$archive"
+  grep -q "Links out of the archived change" <<< "$archive"
+  grep -qF 'python3 "<skill-dir>/scripts/open-questions.py" index --pending {unconverted} docs/product' <<< "$archive"
+  grep -qF 'python3 "<skill-dir>/scripts/open-questions.py" check --pending {unconverted} docs/product' <<< "$archive"
+  grep -qF 'python3 "<skill-dir>/scripts/okf-profile.py" check --pending {unconverted} docs/product' <<< "$archive"
+  refute_grep -q "change nothing else" <<< "$archive"
+  # The canonization PR carries the regenerated open-questions index too.
+  grep -q "the regenerated OKF and open-questions indexes" "$REF"
 }
 
 @test "the canonization PR waits for approval and records the accounting" {
@@ -240,6 +255,44 @@ stage_fixture() {
   # Deferred files stay with the archived change.
   [ -f "$ARCHIVE/stories/US-003-working-hours-while-travelling.md" ]
   grep -q "Working hours follow a time-zone change" "$ARCHIVE/scenarios/working-hours.feature"
+}
+
+@test "a fully shipped whole-file unit changed in meaning or rebased carries its reconciled text, written at the feature root" {
+  local text
+  text=$(joined "$SCRIPT_DIR/references/changes-and-deltas.md")
+  grep -q "\*\*Changed:\*\* the reconciled entry carries the approved file as its text" <<< "$text"
+  grep -q "\*\*Rebased:\*\* a revised file whose feature-root version drifted" <<< "$text"
+  grep -q "A reconciled entry for a changed, rebased or split file" <<< "$text"
+  grep -q "whole-file unit that changed in meaning or was rebased" <<< "$(joined "$REF")"
+}
+
+@test "fixture: a fully shipped story changed in meaning reaches the feature root as approved, and the archive keeps it as ratified" {
+  stage_fixture
+  local reconciled="$WORK/reconciled"
+  mkdir -p "$reconciled"
+  python3 - "$RECONCILED/free-busy.delta.md" "$reconciled/free-busy.delta.md" <<'PY'
+import sys
+text = open(sys.argv[1]).read()
+entry = "### stories/US-002-set-working-hours.md\n"
+approved = (
+    "Text:\n\n~~~markdown\n---\ntype: story\ntitle: \"US-002: Set working hours\"\n"
+    "description: A member sets working hours so others see the time outside them apart from busy blocks.\n"
+    "status: stable\n---\n\n# US-002: Set working hours\n\n**PRD Requirement:** FR-03, FR-02\n\n"
+    "## Story\n\nAs a member,\nI want to set the hours of my working day,\n"
+    "so that others see when I am outside working hours.\n\n## Acceptance Criteria\n\n"
+    "- [ ] I can set the start and end of my working day\n"
+    "- [ ] Others see the time outside my working day apart from my busy blocks\n~~~\n"
+)
+assert entry in text
+open(sys.argv[2], "w").write(text.replace(entry, entry + "\n" + approved, 1))
+PY
+  run python3 "$DELTAS" canonize "$FEATURE" working-hours --date 2027-03-08 --deltas "$reconciled"
+  echo "$output"
+  [ "$status" -eq 0 ]
+  grep -q "apart from my busy blocks" "$FEATURE/stories/US-002-set-working-hours.md"
+  refute_grep -q "don't invite me to meetings" "$FEATURE/stories/US-002-set-working-hours.md"
+  grep -q "don't invite me to meetings" "$FEATURE/changes/archive/2027-03-08-working-hours/stories/US-002-set-working-hours.md"
+  rm -rf "$WORK"
 }
 
 @test "fixture: the reconciled deltas leave out deferred units and carry the approved text" {

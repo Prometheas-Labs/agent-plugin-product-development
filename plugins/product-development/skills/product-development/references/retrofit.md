@@ -13,7 +13,7 @@ Two rules hold throughout:
 - Specs in other formats count as evidence for shaping. Code alone never admits a spec to `features/` (`SKILL.md`, Stages): behavior that exists only in code enters through `shaping/` or `ideas/`, and a change whose code has already shipped still goes through promotion.
 - Market and positioning details found along the way, such as segments, competitors, pricing comparisons and survey results, go to research notes in `docs/product/research/`, as [product-vision.md](product-vision.md#market-context-research-note) describes. Name each note for when its evidence was gathered and record where each detail came from.
 
-Before step 1, if `docs/product/` lacks the 0.2.0 scaffold, run `scripts/init.sh`; it never overwrites. The Foundation Gate blocks drafting a PRD, not ideas or shaping, so a retrofit can run before the constitution and vision exist.
+Before step 1, if `docs/product/` lacks the 0.2.0 scaffold, run `"<skill-dir>/scripts/init.sh" .` from the project root; it never overwrites. The Foundation Gate blocks drafting a PRD, not ideas or shaping, so a retrofit can run before the constitution and vision exist.
 
 A project can mix 0.1.0 feature folders with undocumented features. Version 0.1.0 also installed `docs/product/AGENTS.md` and `docs/product/README.md`, which `scripts/init.sh` keeps, and their instructions still tell agents to edit PRDs in place under `features/`. When they are present, reconcile them before seeding, as modernization's setup describes ([modernization.md](modernization.md#how-it-runs)), in the retrofit PR or a PR of its own before it.
 

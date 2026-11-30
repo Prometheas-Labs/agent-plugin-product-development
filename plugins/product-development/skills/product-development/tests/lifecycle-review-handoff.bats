@@ -125,9 +125,9 @@ drop_row() {
   local text
   text=$(joined "$REFS/ratification.md")
   grep -q "overlap check" <<< "$text"
-  grep -qF "scripts/open-questions.py blocking docs/product {feature}/{change} --level design" <<< "$text"
+  grep -qF 'python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product {feature}/{change} --level design' <<< "$text"
   grep -q "reports anything else that is still open" <<< "$text"
-  grep -qF "scripts/open-questions.py blocking docs/product {feature}/{change} --level release" <<< "$text"
+  grep -qF 'python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product {feature}/{change} --level release' <<< "$text"
   grep -q "references/changes-and-deltas.md\|changes-and-deltas.md" <<< "$text"
   grep -q "open-questions.md" <<< "$text"
 }
@@ -169,6 +169,19 @@ drop_row() {
   grep -q "does not silently expand" <<< "$text"
   grep -q "facet spec" <<< "$text"
   grep -q "overlap report" <<< "$text"
+}
+
+@test "the promotion-review checklist permits regenerated OKF indexes and a split's lineage entry" {
+  local text prep
+  text=$(joined "$REFS/promotion-review.md")
+  grep -qF "the generated OKF indexes (\`index.md\`)" <<< "$text"
+  grep -qF "the Feature split entry in the lineage log, \`features/log.md\`" <<< "$text"
+  grep -q "regenerated before this review" <<< "$text"
+  # Ratification regenerates both indexes before the promotion review runs.
+  prep=$(sed -n '/^## 1. Prepare the promotion PR/,/^Before you open the PR/p' "$REFS/ratification.md")
+  grep -q '^5\. \*\*Indexes\.\*\*' <<< "$prep"
+  grep -q '^6\. \*\*Promotion review\.\*\*' <<< "$prep"
+  grep -qF 'okf-profile.py" index --pending {unconverted} docs/product' <<< "$prep"
 }
 
 @test "the promotion-review checklist checks terminology against the skill's glossary" {
@@ -225,7 +238,7 @@ drop_row() {
   grep -qi "a deferral is recorded, needs maintainer approval, and names where the question went" <<< "$text"
   grep -q "Deferred to" <<< "$text"
   grep -q "Approval" <<< "$text"
-  grep -qF "scripts/open-questions.py index docs/product" <<< "$text"
+  grep -qF 'python3 "<skill-dir>/scripts/open-questions.py" index docs/product' <<< "$text"
 }
 
 @test "triage leaves the register and the levels to the open-questions reference" {
@@ -250,7 +263,7 @@ drop_row() {
   text=$(joined "$REFS/implementation-handoff.md")
   grep -q "drafted at ratification" <<< "$text"
   grep -q "sent once no implementation-level question remains open" <<< "$text"
-  grep -qF "scripts/open-questions.py blocking docs/product {feature}/{change} --level implementation" <<< "$text"
+  grep -qF 'python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product {feature}/{change} --level implementation' <<< "$text"
 }
 
 @test "the handoff carries the release check to whoever fires the ship signal" {
@@ -293,6 +306,20 @@ drop_row() {
   grep -qF '`references/implementation-handoff.md`' <<< "$text"
   grep -qF -- "--level implementation" <<< "$text"
   grep -q '^\*\*Gate:\*\* Do not start implementation until the handoff has been sent' <<< "$text"
+}
+
+@test "workflow selection routes by approved inputs and sends unfinished artifacts back to their own workflow" {
+  local skill="$SCRIPT_DIR/SKILL.md"
+  grep -qxF '| PRD or TRD drafted, not yet approved | Requirements: finish its review and approval |' "$skill"
+  grep -qxF '| PRD and TRD approved, no stories yet | User Stories |' "$skill"
+  grep -qxF '| Stories drafted, not yet approved, or without acceptance criteria | User Stories: finish them |' "$skill"
+  grep -qxF '| Stories approved, with acceptance criteria defined | BDD Scenarios |' "$skill"
+  grep -qxF '| Scenarios drafted, not yet approved | BDD Scenarios: finish their review and approval |' "$skill"
+  refute_grep -qF '| PRD exists, needs decomposition |' "$skill"
+  refute_grep -qF '| Stories exist, needs testable criteria |' "$skill"
+  # The rows agree with the workflows' own triggers.
+  grep -qx '\*\*Trigger:\*\* PRD and TRD are reviewed and stable.' "$skill"
+  grep -qx '\*\*Trigger:\*\* User stories have acceptance criteria defined.' "$skill"
 }
 
 @test "the lifecycle map and workflow selection place the handoff before implementation" {
@@ -442,14 +469,14 @@ drop_row() {
   [ -n "$steps" ]
   [ "$handoff" -eq $((promotion + 2)) ]
   [ "$steps" -eq $((handoff + 2)) ]
-  grep -qF '`open-questions.py blocking --level implementation` exits 0' <<< "$(sed -n "${handoff}p" "$tmpl")"
+  grep -qF 'the implementation-level open-questions check exits 0' <<< "$(sed -n "${handoff}p" "$tmpl")"
   grep -q "maintainer's approval" <<< "$(sed -n "${promotion}p" "$tmpl")"
 }
 
 @test "the generated README states the send condition as the implementation-level check exiting 0" {
   local tmpl="$SCRIPT_DIR/templates/README.md.tmpl"
   refute_grep -q "no implementation-level" "$tmpl"
-  [ "$(grep -cF '`open-questions.py blocking --level implementation` exits 0' "$tmpl")" -eq 2 ]
+  [ "$(grep -cF 'the implementation-level open-questions check exits 0' "$tmpl")" -eq 2 ]
 }
 
 # --- Findings from review: pinning, delta targets, cleanup, gates ---
