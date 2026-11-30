@@ -293,7 +293,8 @@ stage_fixture() {
 }
 
 @test "the skill writes no implementation plan and keeps execution plans out of Git" {
-  refute_grep -rq "docs/plans" "$SCRIPT_DIR/SKILL.md" "$SCRIPT_DIR/references" "$SCRIPT_DIR/docs" "$PLUGIN_ROOT/README.md"
+  # The modernization guide names docs/plans/ as where 0.1.0 committed plans, which it removes.
+  refute_grep -rq --exclude=modernization.md "docs/plans" "$SCRIPT_DIR/SKILL.md" "$SCRIPT_DIR/references" "$SCRIPT_DIR/docs" "$PLUGIN_ROOT/README.md"
   refute_grep -rq "Implementation Planning" "$SCRIPT_DIR/SKILL.md" "$SCRIPT_DIR/references" "$SCRIPT_DIR/docs" "$SCRIPT_DIR/templates"
   refute_grep -q "Delegate to \`writing-plans\`" "$SCRIPT_DIR/SKILL.md"
   grep -q "Execution plans stay out of Git" "$SCRIPT_DIR/SKILL.md"

@@ -1,0 +1,149 @@
+# Modernization
+
+Load this reference when a project has specs written with version 0.1.0 of this skill. In 0.1.0, each feature was a folder, `docs/product/features/{feature}/`, holding one PRD and one TRD edited in place, each with a status field and a changelog table, beside its stories and scenarios. Implementation plans and design documents were committed under `docs/plans/`. Modernization converts that folder into a feature bundle ([feature-bundles.md](feature-bundles.md)), separating shipped behavior, approved unbuilt work and drafts. Terms follow the skill's glossary, [CONTEXT.md](../CONTEXT.md); "feature folder" here means the 0.1.0 layout, never a feature bundle.
+
+A codebase with no specs at all is a retrofit, not a modernization: see #47 (the retrofit guide).
+
+## How it runs
+
+Convert one feature folder at a time, in one pull request per folder, the modernization PR. The agent drafts each step and the maintainer decides: the maintainer rules on every mismatch between the documents and the code, and approves every retirement. Nothing is converted automatically. Opening the modernization PR waits for the maintainer's approval, like every write to GitHub (`SKILL.md`, GitHub Writes), and the maintainer merges it.
+
+Before step 1:
+
+- **Set up the bundle.** If `docs/product/` lacks the 0.2.0 scaffold, run `scripts/init.sh`; it never overwrites. The constitution and vision gain front matter as [okf-profile.md](okf-profile.md#front-matter) describes; a 0.1.0 vision is split as [product-vision.md](product-vision.md#splitting-an-existing-vision) describes, in its own PR.
+- **Gather the folder's material:** its `PRD.md`, `TRD.md`, `stories/` and `scenarios/`; surface-specific scenarios under `apps/{surface}/docs/features/{feature}/scenarios/`; plans and design documents under `docs/plans/` that concern the feature; decision ledgers from spikes; engineering notes; and the code, its tests and release history, which show what shipped.
+- **Account for each requirement** in the original documents, with evidence from the code, tests or releases: shipped as written, shipped but different from the documents (a mismatch, step 3), or never shipped (step 4). Ask the maintainer where the evidence is thin. The accounting goes in the modernization PR's body.
+
+If nothing in the folder shipped, there is no feature spec to derive and no bundle to archive into: a feature bundle exists only from its first ratified change ([feature-bundles.md](feature-bundles.md#feature-bundle-layout)). The whole folder is unbuilt work (step 4), and its originals retire under step 7 once their content is in the shaping document.
+
+## The seven steps
+
+### 1. Archive the originals
+
+The original PRD and TRD move byte for byte to `features/{feature}/changes/archive/YYYY-MM-DD-initial/`, where they serve as the feature's first change. The date is the original documents' created date, from the PRD's header. Move them with `git mv` and change nothing in them: their status fields, changelog tables and wording stay as written, as the record of what was approved under 0.1.0.
+
+They get no OKF front matter, so under OKF v0.3 they are not concepts, and the profile's `type` and `status` checks skip them. The profile skips only a Markdown file with no front matter directly in a dated `-initial` archive directory, and checks anything else there as usual ([okf-profile.md](okf-profile.md#files-in-the-bundle)). The archive's generated `index.md` lists them as archived originals, and a feature-log entry records the move: the Modernized entry (step 5).
+
+Confirm each archived file is unchanged by comparing it with the original at the modernization PR's base: `git show <base>:docs/product/features/{feature}/PRD.md | cmp - <archived PRD>`.
+
+### 2. Derive the feature spec from what shipped
+
+Write the spec overview and facet specs from the code and the original documents, covering shipped behavior only. The code says what shipped; the original documents give the intent, the words and the IDs. Use the templates in `templates/documents/` and write in durable tense ([feature-bundles.md](feature-bundles.md#durable-tense)). The overview is complete from the start, not metadata-only, because its behavior has shipped. Start `log.md` from `templates/documents/feature-log.md.tmpl`.
+
+Each spec unit gets a stable ID. Keep the original document's ID for each requirement you carry into the spec, so `FR-1` in the archived PRD is `FR-1` in the facet spec. A unit with no original ID takes the next free number for its prefix, checked against the archived originals too: an ID they use is never reused ([feature-bundles.md](feature-bundles.md#spec-units)).
+
+Stories and scenarios for shipped behavior move to the feature root. A story gains front matter (`type: story`, `status: stable`) and loses its 0.1.0 `**Status:**` line; its text stays. A platform-level scenario file moves unchanged. A file that mixes shipped and unshipped scenarios is split: the shipped scenarios go to the feature root, and the rest go with the change in step 4. Stories and scenarios for unshipped behavior go with that change too. Surface-specific scenarios stay with their app.
+
+Behavior in the code that no original document describes is not part of this conversion: code alone never admits a spec, so it enters through `shaping/` or `ideas/` (`SKILL.md`, Stages).
+
+### 3. Rule on each mismatch
+
+Wherever the spec and the code disagree, the maintainer decides which is right. Present each mismatch with what the original document says, what the code does, and the evidence for each.
+
+- **The code is right:** the feature spec states what the code does.
+- **The document is right:** the code never shipped the intended behavior. The feature spec still states what shipped, and the intended behavior is unbuilt work: step 4 carries it as a modification of that spec unit.
+
+Each ruling becomes a feature-log entry, a Decision entry with the mismatch, the ruling, its reason and who ruled. A consequential one also becomes an ADR: a decision that is hard to reverse, surprising and the result of a real trade-off ([tech-decisions.md](tech-decisions.md)). ADRs live outside `docs/product/`, and the log entry links the ADR.
+
+### 4. Carry the unbuilt work forward
+
+Requirements that never shipped become one change in `shaping/`, with deltas against the new spec: `shaping/{feature}--{change}/`, named for what the change delivers. Its shaping document carries `x-amends: {feature}`, quotes each carried-forward requirement as written, links the archived originals and holds the provenance record ([changes-and-deltas.md](changes-and-deltas.md#provenance)). A carried-forward requirement keeps its original ID in the archive as provenance; the change's delta adds it with the next free ID, as canonization does for a deferred addition ([canonization.md](canonization.md#1-coverage-check)). A ruling that the document was right becomes a `MODIFIED` entry, with the shipped unit as its base text.
+
+Approval under 0.1.0 doesn't carry over: the change reaches `features/{feature}/changes/` only through its own promotion PR, after its PRD, TRD, stories and scenarios are drafted and approved like any other change. A 0.1.0 PRD still marked as a draft, never approved, is handled the same way.
+
+Live open questions in the original documents move to the shaping document they now concern, or to the register, `docs/product/open-questions.md` ([open-questions.md](open-questions.md)), with a blocking level and a resolution method.
+
+### 5. Convert the history
+
+Changelog rows become `log.md` entries, one entry for each row of each changelog table, under the row's date. The feature log runs oldest first, while 0.1.0 changelogs ran newest first, so reverse the order. Each entry names the row's change, the document whose changelog held it, linked in the archive, and its rationale as the reason; leave the reason out when the rationale was blank or a dash:
+
+```markdown
+## 2026-05-11
+
+- **Recorded in 0.1.0:** Added FR-3: no reminders for declined events
+  - Document: PRD changelog, [archived](changes/archive/2026-04-20-initial/PRD.md)
+  - Reason: Members who declined an event were still reminded, and some turned reminders off altogether.
+```
+
+Decision-ledger files become ADRs, for consequential decisions, or feature-log entries, for the rest. Each ledger then retires under step 7.
+
+Market and positioning details go to research notes in `docs/product/research/`, as [product-vision.md](product-vision.md#market-context-research-note) describes: segments, competitors, survey results, positioning claims. Name each note for when its evidence was gathered and record in it where the detail came from. The archived originals keep the detail as written; the feature spec and the shaping document don't repeat it.
+
+Finish the log with a Modernized entry, dated the day of the modernization PR. It records the move to the archive, what the feature spec covers, the change that carries the unbuilt work, the research notes written, each retired artifact with where its content went and the maintainer's approval, and the modernization PR. Put each mismatch ruling's Decision entry under the same date, before it.
+
+### 6. Move plans out
+
+Committed implementation plans leave the repository. Anything durable in them goes to the feature spec, an ADR or the log first: a decision and its reason, a finding that explains shipped behavior, or why a requirement waits. Task lists, file lists and step-by-step instructions are not durable; Git history keeps them. Design documents under `docs/plans/` go the same way, their durable content to the shaping document, an ADR or the log. From here on, execution plans stay out of Git (`SKILL.md`, Implementation).
+
+### 7. Retire artifacts with approval
+
+The maintainer approves each retirement. A document describing shipped behavior retires only once its content is in the feature spec. A plan or design document retires once its content is in a shaping document, an ADR or the log. Retiring an artifact deletes it in the modernization PR; Git keeps its content. List each retirement in the PR body for the maintainer to approve, and record it in the Modernized entry. The archived originals are not retired: they are the feature's first change.
+
+Engineering references found along the way, such as architecture contracts, vendor notes and implementation notes, stay outside `docs/product/`. Move them to the project's engineering documentation if they sit inside it; a spec or TRD links them as external links.
+
+## Finishing the modernization PR
+
+Regenerate the indexes and run both checks from the project root ([okf-profile.md](okf-profile.md#checks)):
+
+```bash
+python3 "<skill-dir>/scripts/okf-profile.py" index docs/product
+python3 "<skill-dir>/scripts/okf-profile.py" check docs/product
+```
+
+Before asking the maintainer to merge, confirm:
+
+- the original PRD and TRD sit in the archive, byte-identical;
+- the feature spec covers only shipped behavior;
+- each requirement that never shipped is in the change in `shaping/`;
+- each market detail is in a research note;
+- the log carries every changelog row and every mismatch ruling;
+- no plan remains;
+- every concept's OKF `type` and `status` match its path, and the profile checks pass.
+
+The PR body holds the accounting, each mismatch with the maintainer's ruling, and each retirement with the maintainer's approval. When the project tracks changes on a board, the change carried forward gets an item in Shaping once the maintainer approves the board write ([board-mapping.md](board-mapping.md)).
+
+## Worked example
+
+The `event-reminders` feature of a shared-calendar product reminds members before events on a calendar they share. Under 0.1.0 its folder holds a PRD and a TRD, both `**Status:** Implemented` and created 2026-04-20, each with a two-row changelog; story `US-001`; and `scenarios/event-reminders.feature`. `docs/plans/2026-04-22-event-reminders.md` is the committed implementation plan. The PRD lists four requirements:
+
+| ID | Requirement | What the code does |
+|----|-------------|--------------------|
+| FR-1 | A push notification before each event | Shipped |
+| FR-2 | The reminder arrives 30 minutes before the event starts | Sends it 10 minutes before |
+| FR-3 | No reminder for a declined event | Shipped |
+| FR-4 | SMS for members without the app | Never shipped |
+
+Its Problem section also cites a March 2026 survey and says competing shared-calendar apps remind only the event's creator.
+
+**1. Archive.** The PRD and TRD move unchanged to `features/event-reminders/changes/archive/2026-04-20-initial/`.
+
+**2. Derive.** `event-reminders-spec.md` and the facet spec `reminders.md` state FR-1, FR-2 and FR-3, with their original IDs. `US-001` moves to `stories/` with front matter, and `scenarios/event-reminders.feature` moves unchanged. Nothing about SMS reaches the feature spec.
+
+**3. Rule.** FR-2 is a mismatch. The plan records a usability test in which five of six testers had forgotten a reminder that arrived 30 minutes ahead. The maintainer rules the code right, and FR-2 reads "The reminder arrives 10 minutes before the event starts." The ruling is a Decision entry; it is not consequential, so no ADR.
+
+**4. Carry forward.** FR-4 starts `shaping/event-reminders--sms-reminders/`: a shaping document that quotes FR-4 and the PRD's privacy note, and a draft delta that adds the requirement as FR-5, since FR-4 stays with the archive. It is not ratified; it needs its own promotion PR.
+
+**5. Convert.** The four changelog rows become four Recorded in 0.1.0 entries under 2026-04-20 and 2026-05-11. The survey and the competitor detail go to `research/2026-03-16-reminder-survey.md`.
+
+**6. Move plans out.** The plan's lead-time finding is already the ruling's reason, and its note that the SMS provider contract was never signed goes to the shaping document.
+
+**7. Retire.** The maintainer approves retiring the plan, and the modernization PR, #160, deletes it. The log ends:
+
+```markdown
+## 2026-12-02
+
+- **Decision:** FR-2 reminder lead time
+  - Mismatch: The original PRD says the reminder arrives 30 minutes before the event starts; the shipped code sends it 10 minutes before.
+  - Ruling: The code is right. FR-2 states the 10-minute lead time.
+  - Reason: In a usability test on 2026-04-28, five of six testers had forgotten a reminder that arrived 30 minutes ahead by the time the event started.
+  - Ruled by: the maintainer, in modernization PR #160
+- **Modernized:** event-reminders
+  - Archive: [2026-04-20-initial](changes/archive/2026-04-20-initial/), the original PRD and TRD, byte for byte and without front matter
+  - Feature spec: FR-1, FR-2 and FR-3 in `reminders.md`, derived from the shipped code and the original documents; `stories/US-001-get-reminded.md` and `scenarios/event-reminders.feature` at the feature root
+  - Carried forward: FR-4, SMS reminders, never shipped. It starts the change `shaping/event-reminders--sms-reminders/`; its approval under 0.1.0 does not carry over.
+  - Research: the March 2026 survey and the comparison with competing apps went to `research/2026-03-16-reminder-survey.md`
+  - Retired: `docs/plans/2026-04-22-event-reminders.md`, once its lead-time finding was in the FR-2 decision and its SMS note in the shaping document. The maintainer approved the retirement in modernization PR #160.
+  - Links: modernization PR #160
+```
+
+The skill's test fixture, `tests/fixtures/modernization/`, holds this example before and after, and `tests/modernization.bats` checks the result.

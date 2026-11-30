@@ -1,6 +1,6 @@
 ---
 name: product-development
-description: "Use when the user asks to create a feature, write a PRD or TRD, add user stories, write scenarios, create acceptance criteria, capture an idea, shape a change, run a spike, promote a change, ratify a change, review a promotion PR, triage open questions, draft or send the implementation handoff, draft downstream comments, make a tech decision, research compliance or standards, run the pre-ship Release Check, execute a delivery-plan step (for example a rollout), record a ship signal, canonize a shipped change, hand a ratified change to implementation, map change states to a project board, initialize product docs, set up product documentation, create, approve, amend, or validate a Product Constitution, run the Constitution Grill, create or maintain Product Vision, run a Vision Grill, or work anywhere in the product development lifecycle from project setup through canonization."
+description: "Use when the user asks to create a feature, write a PRD or TRD, add user stories, write scenarios, create acceptance criteria, capture an idea, shape a change, run a spike, promote a change, ratify a change, review a promotion PR, triage open questions, draft or send the implementation handoff, draft downstream comments, make a tech decision, research compliance or standards, run the pre-ship Release Check, execute a delivery-plan step (for example a rollout), record a ship signal, canonize a shipped change, hand a ratified change to implementation, map change states to a project board, modernize specs written with version 0.1.0 of this skill, initialize product docs, set up product documentation, create, approve, amend, or validate a Product Constitution, run the Constitution Grill, create or maintain Product Vision, run a Vision Grill, or work anywhere in the product development lifecycle from project setup through canonization."
 ---
 
 # Product Development Lifecycle
@@ -236,6 +236,14 @@ Release questions can also name a delivery-plan step, by path and anchor. Before
 
 **Gate:** Opening the canonization PR waits for the maintainer's approval. The maintainer confirms any change in meaning, any deferred item and any rebased delta before it merges. Run the base check again just before it merges.
 
+## Modernization
+
+**Trigger:** The project has specs written with version 0.1.0 of this skill: a feature folder with one PRD and one TRD edited in place, changelog tables, status fields, or committed implementation plans.
+
+**Process:** Follow `references/modernization.md`, one feature folder at a time, in one modernization PR each: archive the original PRD and TRD byte for byte, derive the feature spec from what shipped, have the maintainer rule on each mismatch, carry unbuilt requirements forward as a change in `shaping/`, convert the history, move plans out, and retire artifacts with the maintainer's approval.
+
+**Gate:** Opening the modernization PR waits for the maintainer's approval. The maintainer rules on every mismatch and approves every retirement before it merges. Work carried forward is not ratified: it needs its own promotion PR.
+
 ## Gates and Review Passes
 
 ### Gate behavior
@@ -382,6 +390,7 @@ Not every feature starts at the beginning. Match the entry point to the current 
 | Ship signal fired for a ratified change | Ship Signal and Canonization |
 | Shipped change waiting for canonization | Ship Signal and Canonization |
 | Code exists with no spec | Discovery and Design (code alone never admits a spec) |
+| Specs written with version 0.1.0 of this skill (a PRD and TRD per feature folder, changelog tables, committed plans) | Modernization (`references/modernization.md`) |
 
 Clear requirements may skip brainstorming only after Foundation Gate passes. If this is the first PRD and `docs/product/constitution.md` or `docs/product/vision.md` is missing, unapproved, or unversioned, run the Foundation workflow before Requirements.
 
@@ -430,6 +439,7 @@ Detailed guidance for each workflow lives in reference files to keep context tar
 - **`references/open-question-triage.md`** — Working through open questions one at a time by blocking level, with recorded deferrals
 - **`references/implementation-handoff.md`** — The handoff: its contents, when it is drafted and sent, and an example for a feature's first change
 - **`references/canonization.md`** — Recording the ship signal, the five canonization steps, the canonization PR, and a worked example with a change in meaning, a deferral and a rebased delta
+- **`references/modernization.md`** — Converting a feature folder written with 0.1.0 into a feature bundle: the seven steps, archived originals, mismatch rulings, retirements, and a worked example
 - **`references/downstream-comments.md`** — Drafting comments for downstream owners; posting waits for the maintainer's approval
 - **`references/tech-decisions.md`** — Technology choices for a change's TRD, with an ADR when consequential
 - **`references/compliance-research.md`** — Source-cited research on laws, regulations and standards, without overclaims
@@ -443,7 +453,7 @@ Load `references/source/product-constitution-guide.md` only through `references/
 
 - **`scripts/init.sh`** — Project initialization script. Scaffolds `docs/product/` from templates with placeholder substitution. Supports interactive prompts, CLI arguments, and `--dry-run`.
 - **`scripts/open-questions.py`** — Generates the open-questions index in `docs/product/open-questions.md`, checks it in CI, and lists the open questions that hold a change at a check point. See `references/open-questions.md`.
-- **`scripts/okf-profile.py`** — OKF profile tooling. `index` regenerates every `index.md` in `docs/product/`, keeping the root front matter; `index --check` reports stale indexes; `check` runs the profile checks. Needs PyYAML.
+- **`scripts/okf-profile.py`** — OKF profile tooling. `index` regenerates every `index.md` in `docs/product/`, keeping the root front matter; `index --check` reports stale indexes; `check` runs the profile checks, skipping the originals that modernization archives without front matter. Needs PyYAML.
 
 ## Templates
 

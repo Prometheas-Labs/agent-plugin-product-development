@@ -44,9 +44,13 @@ joined() {
   tr -s '\n ' '  ' < "$1"
 }
 
-# The text of one numbered step of the reference, wrapped lines joined.
+# The text of one numbered step of the reference, wrapped lines joined. A
+# heading inside a code fence doesn't end the step.
 step() {
-  sed -n "/^### $1\. /,/^##/p" "$REF" | sed '$d' | tr -s '\n ' '  '
+  awk -v n="$1" '
+    /^(```|~~~)/ { fence = !fence }
+    !fence && /^##/ { on = ($0 ~ "^### " n "\\. ") }
+    on' "$REF" | tr -s '\n ' '  '
 }
 
 # Prints the rows of a 0.1.0 changelog table as Date|Change|Rationale.
