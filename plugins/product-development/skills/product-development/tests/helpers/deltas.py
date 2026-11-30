@@ -81,6 +81,8 @@ def parse_delta(path):
     fields maps a label ("Text", "Base text", "New text", "Section") to its
     value. Fenced values keep their exact content.
     """
+    if target_name(path) in RESERVED:
+        raise InputError(f"{path}: targets {target_name(path)}, a reserved OKF file, not a facet spec")
     _, body = split_front_matter(path.read_text(), path)
     entries = []
     section = None

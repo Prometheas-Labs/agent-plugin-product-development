@@ -1073,6 +1073,31 @@ overview_linking() {
   done
 }
 
+@test "helper: a delta never targets a reserved index.md or log.md" {
+  local work feature name
+  for name in log index; do
+    work="$(mktemp -d)"
+    feature="$work/f"
+    mkdir -p "$feature/changes/c/deltas"
+    printf '%s\n' '# A' '' '## Requirements' '' '### FR-01 One' '' 'One.' > "$feature/a.md"
+    printf '%s\n' '# F log' '' '## 2026-11-01' '' '- Ratified.' > "$feature/$name.md"
+    cp "$feature/$name.md" "$work/before"
+    # A whole-document rewrite whose base text matches the file.
+    { printf '%s\n' "# Delta: $name.md" '' '## DOCUMENT' '' 'Base text:' '' '~~~markdown'
+      cat "$feature/$name.md"
+      printf '%s\n' '~~~' '' 'New text:' '' '~~~markdown' '---' 'type: feature-spec-facet' \
+        'title: Overwrite' 'description: Overwrite.' 'status: stable' '---' '' '# Overwrite' '~~~'
+    } > "$feature/changes/c/deltas/$name.delta.md"
+    run python3 "$DELTAS" canonize "$feature" c --date 2026-12-01
+    echo "$output"
+    [ "$status" -ne 0 ] || { echo "$name.delta.md accepted" >&2; rm -rf "$work"; return 1; }
+    [[ "$output" == *"$name.delta.md: targets $name.md, a reserved OKF file, not a facet spec"* ]] \
+      || { rm -rf "$work"; return 1; }
+    cmp -s "$work/before" "$feature/$name.md" || { echo "$name.md changed" >&2; rm -rf "$work"; return 1; }
+    rm -rf "$work"
+  done
+}
+
 @test "helper: editing one unit keeps blank lines inside another" {
   local work feature before
   work="$(mktemp -d)"
