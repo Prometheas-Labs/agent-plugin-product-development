@@ -504,7 +504,9 @@ drop_row() {
   local text
   text=$(joined "$REFS/downstream-comments.md")
   refute_grep -qF "**Approval** or **Deferred to** cell" <<< "$text"
-  grep -qF "**Deferred to** always links the target's row in the bundle" <<< "$text"
+  refute_grep -qF "**Deferred to** always links" <<< "$text"
+  grep -qF "An active deferral's **Deferred to** links the target's row in the bundle" <<< "$text"
+  grep -q "keeps the original destination as plain text and links the answer's home" <<< "$text"
   # The validator refuses a comment URL as a deferral target.
   local prd="$B/$CHANGE_DIR/PRD.md"
   sed -i.bak 's#| this change | maintainer decision | — | — |#| this change | maintainer decision | [comment](https://github.com/example/calendar-sync/issues/4\#issuecomment-1) | 2026-08-20, \#87 |#' "$prd"
