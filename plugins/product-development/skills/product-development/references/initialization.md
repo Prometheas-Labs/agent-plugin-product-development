@@ -84,6 +84,8 @@ After running the script:
    python3 "<skill-dir>/scripts/okf-profile.py" check docs/product
    ```
 
+   On a project upgrading from 0.1.0, run only `index` here. Its constitution and vision have no front matter until the modernization guide's setup adds it, and its feature folders are still in the 0.1.0 layout, so the check fails until then. After that step, regenerate the indexes and then run the check, both with one `--pending` for each feature folder not yet converted; the front matter moves the constitution and vision into the root index, so the earlier index is stale ([modernization.md](modernization.md#how-it-runs)).
+
    Run them with a `python3` that has PyYAML: the project's dev shell if it provides one, a virtual environment with PyYAML installed, or `nix-shell -p 'python3.withPackages (ps: [ ps.pyyaml ])'`. Without PyYAML, `okf-profile.py` exits 2 and writes nothing. Setup is unfinished until `docs/product/index.md` exists, even with every scaffold file in place; Workflow Selection resumes it at this step.
 
 2. Review the generated files and adjust wording if needed
