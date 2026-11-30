@@ -4,7 +4,7 @@ Load this reference when you create, read or change anything under `docs/product
 
 ## The product bundle
 
-`docs/product/` is one Open Knowledge Format (OKF) v0.3 bundle. `docs/product/index.md` is the bundle root and declares `okf_version: "0.3"`. Every directory has a generated `index.md`; below the root these are plain listings without front matter. `index.md` and `log.md` are reserved names at every level, and neither carries front matter below the root. ADR 0003 (product documents form one OKF bundle) records the decision. The OKF profile reference, the index generator and the profile checks come with #25 (the OKF profile).
+`docs/product/` is one Open Knowledge Format (OKF) v0.3 bundle. `docs/product/index.md` is the bundle root and declares `okf_version: "0.3"`. Every directory has a generated `index.md`; below the root these are plain listings without front matter. `index.md` and `log.md` are reserved names at every level, and neither carries front matter below the root. ADR 0003 (product documents form one OKF bundle) records the decision. The skill's OKF profile, [okf-profile.md](okf-profile.md), covers front matter, the generated indexes and the profile checks.
 
 Every product document carries front matter with `type`, `title`, `description` and `status`, and may carry `tags`. `README.md` and `AGENTS.md` have no `type`, so they are not OKF concepts and keep their roles. `.feature` files are assets.
 
@@ -92,15 +92,16 @@ Surface-specific scenarios stay with their app, under `apps/{surface}/docs/featu
 
 Each feature bundle has a `log.md`, the feature log: the feature's dated history and the reasons behind each change. It replaces the changelog tables that PRDs and TRDs used to end with. As an OKF reserved file it has no front matter. Template: `templates/documents/feature-log.md.tmpl`.
 
-Entries are append-only and in date order, oldest first. Each entry has a heading with the date and the event, then the change, the reason and links:
+Entries are append-only and in date order, oldest first. They sit under date headings in the `## YYYY-MM-DD` form, which OKF v0.3 requires of every `log.md`; entries from the same day share one date heading. OKF v0.3 makes a log a flat list of entries, so an entry has no heading of its own. Each entry is one list item: the event in bold, then what it applies to, with the change, the reason and links nested inside it:
 
 ```markdown
-## 2026-12-01 Canonized: invite-expiry
+## 2026-12-01
 
-- Change: [invite-expiry](changes/archive/2026-12-01-invite-expiry/)
-- Reason: Invitees left invitations unanswered for weeks, so organizers could not plan.
-- Outcome: Added FR-12 and `scenarios/invitation-expiry.feature`; modified FR-03. Nothing deferred.
-- Links: canonization PR #123
+- **Canonized:** invite-expiry
+  - Change: [invite-expiry](changes/archive/2026-12-01-invite-expiry/)
+  - Reason: Invitees left invitations unanswered for weeks, so organizers could not plan.
+  - Outcome: Added FR-12 and `scenarios/invitation-expiry.feature`; modified FR-03. Nothing deferred.
+  - Links: canonization PR #123
 ```
 
 Write an entry for each of these events:
@@ -120,7 +121,7 @@ Change events go in the log, never in the feature spec.
 
 ## Lineage log
 
-`docs/product/features/log.md` is the lineage log: the product-wide record of events that a single feature log can't hold. Template: `templates/documents/lineage-log.md.tmpl`. Write an entry, with a reason, for each:
+`docs/product/features/log.md` is the lineage log: the product-wide record of events that a single feature log can't hold. Template: `templates/documents/lineage-log.md.tmpl`. Its entries use the feature log's format: a `## YYYY-MM-DD` date heading, then one list item for each event. Write an entry, with a reason, for each:
 
 - **Feature split**: one feature becomes two or more.
 - **Feature merge**: two or more features become one.
@@ -152,12 +153,13 @@ The overlap check for the promotion PR compares these deltas with the changes in
 When the change is canonized, the canonization PR deletes `features/calendar-links/` and adds to the lineage log:
 
 ```markdown
-## 2027-01-20 Feature merge: calendar-links into shared-calendars
+## 2027-01-20
 
-- Reason: A calendar link is one way to share a calendar; two features split one concept.
-- Change: [absorb-calendar-links](shared-calendars/changes/archive/2027-01-20-absorb-calendar-links/)
-- Units: calendar-links FR-01 → shared-calendars FR-14; FR-02 → FR-15
-- Removed: `features/calendar-links/`, last present in commit 4f2a9c1
+- **Feature merge:** calendar-links into shared-calendars
+  - Reason: A calendar link is one way to share a calendar; two features split one concept.
+  - Change: [absorb-calendar-links](shared-calendars/changes/archive/2027-01-20-absorb-calendar-links/)
+  - Units: calendar-links FR-01 → shared-calendars FR-14; FR-02 → FR-15
+  - Removed: `features/calendar-links/`, last present in commit 4f2a9c1
 ```
 
 No `calendar-links` directory remains. Its history is in this entry, in the archived change and in Git. The skill's test fixture, `tests/fixtures/feature-merge/`, runs a merge like this one.
@@ -167,9 +169,10 @@ No `calendar-links` directory remains. Its history is in this entry, in the arch
 The change `recurring-invitations` was ratified, then the maintainer withdrew it before it shipped. The PR that drops it deletes `features/shared-calendars/changes/recurring-invitations/` and adds:
 
 ```markdown
-## 2027-02-03 Dropped change: shared-calendars/recurring-invitations
+## 2027-02-03
 
-- Reason: Usage showed organizers re-invite per event; the series model added cost without demand.
-- State when dropped: Ratified
-- Removed: `features/shared-calendars/changes/recurring-invitations/`, last present in commit 9b07e3d
+- **Dropped change:** shared-calendars/recurring-invitations
+  - Reason: Usage showed organizers re-invite per event; the series model added cost without demand.
+  - State when dropped: Ratified
+  - Removed: `features/shared-calendars/changes/recurring-invitations/`, last present in commit 9b07e3d
 ```

@@ -18,4 +18,4 @@ OKF `status` follows from the document's path: `draft` in `ideas/` and `shaping/
 - ADRs, engineering references and test code stay outside `docs/product/`; links to them are external links, which OKF consumers accept even when broken.
 - `index.md` and `log.md` are reserved names at every level. Only the bundle-root `index.md` carries front matter.
 - Moving a document between stages changes its `status` in the same pull request.
-- The profile reference, the index generator and the profile checks are delivered separately, under the OKF profile work.
+- The profile reference, `references/okf-profile.md` in the skill, describes the index generator and the profile checks, `scripts/okf-profile.py`. The profile checks stay separate from generic OKF conformance, which the upstream validator checks.

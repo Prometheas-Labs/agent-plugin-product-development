@@ -115,7 +115,7 @@ The specification is tied to automated tests. When behavior changes, the specifi
 
 ## Feature Log Conventions
 
-The feature log replaces the changelog tables PRDs and TRDs used to end with. Each feature's `log.md` holds dated entries, oldest first, for each change's ratification, ship signal and canonization, and for decisions no change record holds.
+The feature log replaces the changelog tables PRDs and TRDs used to end with. Each feature's `log.md` holds dated entries, oldest first, for each change's ratification, ship signal and canonization, and for decisions no change record holds. Entries follow the log format in [feature-bundles.md](../references/feature-bundles.md#feature-log): a `## YYYY-MM-DD` date heading, then one list item for each event, with its details nested inside it.
 
 - Record the date, the change, the reason and links
 - Link records that outlive canonization: the promotion PR for Ratified, the ship evidence for Shipped, the archive path for Canonized. `changes/{change}/` is deleted when the change is archived

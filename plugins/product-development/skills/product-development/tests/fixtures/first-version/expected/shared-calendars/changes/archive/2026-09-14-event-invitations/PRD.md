@@ -1,7 +1,7 @@
 ---
 type: prd
 title: "PRD: event-invitations"
-description: The first version of shared calendars: invitations to events and responses to them.
+description: "The first version of shared calendars: invitations to events and responses to them."
 status: deprecated
 ---
 

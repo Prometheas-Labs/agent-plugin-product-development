@@ -149,6 +149,7 @@ nix develop -c bats plugins/product-development/skills/product-development/tests
 nix develop -c bats plugins/product-development/skills/product-development/tests/feature-evolution.bats
 nix develop -c bats plugins/product-development/skills/product-development/tests/open-questions.bats
 nix develop -c bats plugins/product-development/skills/product-development/tests/board-mapping.bats
+nix develop -c bats plugins/product-development/skills/product-development/tests/okf-profile.bats
 nix develop -c bats plugins/delivery-engineering/tests/plugin-package.bats
 nix develop -c bats plugins/okf-bundle/tests/plugin-package.bats
 nix develop -c bats plugins/branch-guard/tests
