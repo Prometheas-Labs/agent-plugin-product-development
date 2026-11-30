@@ -21,7 +21,7 @@ When it fires, record a Shipped entry in the feature log, `features/{feature}/lo
   - Evidence: [release 4.4](https://example.com/releases/4.4), which includes implementation PR #148
 ```
 
-Link evidence that outlives canonization: a release, a merged implementation PR, a flag change record. Once the entry lands, the change is Shipped, and canonization is due. Several Shipped changes to one feature are canonized one at a time, in the order they shipped.
+Link evidence that outlives canonization: a release, a merged implementation PR, a flag change record. Once the entry lands, the change is Shipped, and canonization is due. Several Shipped changes to one feature are canonized one at a time. Changes the overlap check reported are canonized in the order the maintainer recorded for them at the overlap check, in the later change's promotion PR ([changes-and-deltas.md](changes-and-deltas.md#overlap-check)); other changes, in ship order. If the recorded order conflicts with the order the changes actually shipped, for example when both ship in one release or the rollout order changed, ask the maintainer which order to use before canonizing either, and record the answer in the canonization PR's body.
 
 ## The five steps
 
