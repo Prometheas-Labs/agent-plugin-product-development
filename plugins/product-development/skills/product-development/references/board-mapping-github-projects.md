@@ -122,19 +122,23 @@ promotion_prs() {
 
 ## Built-in workflows
 
-GitHub Projects' built-in workflows write only the **Status** field. Spec state is a separate field, so no built-in workflow can move it. Never hold spec states in **Status**, and never rename **Status** to "Spec state": the workflows below would then write spec states on events that don't define them, such as marking a change done when its promotion PR merges.
+GitHub Projects' built-in workflows write only the **Status** field. Spec state is a separate field, so no built-in workflow can set it. Never hold spec states in **Status**, and never rename **Status** to "Spec state": the workflows would then write spec states on events that don't define them, such as marking a change done when a pull request merges.
 
-The workflows that matter, and what to do with each:
+Writing only **Status** does not make them safe. Each one still changes a change's item without the maintainer's approval: it sets the item's **Status**, adds or archives the item, or closes the change's issue. Every board write needs approval. Turn off every built-in workflow and sync that can change a change's item, on the project that holds the changes:
 
-| Workflow | On a new project | What to do |
-|----------|------------------|-----------|
-| Item closed | On | Leave it to the implementation workflow; it sets **Status**, not Spec state. Keep the change's issue open until the change is Canonized or Dropped, so it never fires at ratification. |
-| Pull request merged | On | Harmless while no promotion PR is on the board. It is the reason a merged promotion PR must never be the change's item. |
-| Auto-close issue | Check its setting | It closes an issue when its item's **Status** changes. Turn it off, or keep **Status** from reaching its trigger value on a change's issue before Canonized or Dropped. |
-| Auto-add to project | Off | Leave it off: adding an item is a board write that needs approval. If the team relies on it for delivery work, filter it to issues (`is:issue`) so it never adds a pull request, and by label so it never adds a change's issue; the agent adds change items itself, after approval. |
-| Auto-archive items | Off | Leave it off: archiving an item is a board write that needs approval. |
+| Workflow | Default | What it changes | Set to |
+|----------|---------|-----------------|--------|
+| Item added to project | Off | Sets **Status** on each item added | Off |
+| Item reopened | Off | Sets **Status** when a change's issue reopens | Off |
+| Item closed | On | Sets **Status** when a change's issue closes, such as at canonization | Off |
+| Pull request merged | On | Sets **Status** on pull request items, which never belong on this board | Off |
+| Code changes requested | Off | Sets **Status** on pull request items | Off |
+| Code review approved | Off | Sets **Status** on pull request items | Off |
+| Auto-close issue | On | Closes an issue when its item's **Status** reaches the trigger value, so moving a card closes the change's issue | Off |
+| Auto-add to project | Off | Adds matching issues and pull requests to the board | Off |
+| Auto-archive items | Off | Archives matching items | Off |
 
-The other built-in workflows (item added, item reopened, code changes requested, code review approved) also write only **Status**, and issue status sync ties **Status** to issue statuses. They belong to the implementation workflow. GitHub Actions or other automation must not write Spec state either.
+GitHub can't exempt single items from these workflows: only Auto-add and Auto-archive take filters, and a filter still lets a matching change's item through. If the implementation workflow needs them, isolate it: give changes a project of their own with every workflow off, and run the delivery workflows on another project. Keep each change's issue out of any project where Auto-close issue is on, because moving its card there would close the issue. GitHub Actions and other automation must not write Spec state, or add, archive or close a change's item, either.
 
 ## Event moves
 
@@ -248,7 +252,7 @@ The reworked change opens as promotion PR #219 (promote invite-expiry, per-calen
 
 ### Ratified
 
-#219 merges, and the change is in `features/shared-calendars/changes/invite-expiry/`. The agent proposes Ratified. The pull request merged workflow fires but touches only **Status**, and issue #210 stays open because #219 does not close it.
+#219 merges, and the change is in `features/shared-calendars/changes/invite-expiry/`. The agent proposes Ratified. Issue #210 stays open because #219 does not close it.
 
 ### Shipped
 

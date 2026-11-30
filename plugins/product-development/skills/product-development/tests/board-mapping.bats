@@ -189,6 +189,25 @@ load_helpers() {
   grep -q 'Never hold spec states in \*\*Status\*\*' <<< "$(tr -s '\n ' '  ' <<< "$section")"
 }
 
+@test "GitHub Projects reference turns off every workflow that can change a tracked item" {
+  local section text
+  section=$(sed -n '/^## Built-in workflows/,/^## /p' "$GITHUB")
+  text=$(tr -s '\n ' '  ' <<< "$section")
+  # Each built-in workflow writes Status, archives, adds or closes: all board
+  # writes without approval. None may touch a change's item.
+  grep -q "Turn off every built-in workflow and sync that can change a change's item" <<< "$text"
+  grep -q 'give changes a project of their own' <<< "$text"
+  for workflow in "Item closed" "Item reopened" "Item added to project" "Pull request merged" \
+      "Code changes requested" "Code review approved" "Auto-close issue" \
+      "Auto-add to project" "Auto-archive items"; do
+    grep -qE "^\| $workflow \|.*\| Off" <<< "$section" \
+      || { echo "workflow table does not turn off $workflow" >&2; return 1; }
+  done
+  refute_grep -qi 'harmless' "$GITHUB"
+  refute_grep -q 'Leave it to the implementation workflow' "$GITHUB"
+  refute_grep -qi 'merged workflow fires' "$GITHUB"
+}
+
 @test "GitHub Projects reference maps forge and repository events to states" {
   local section
   section=$(sed -n '/^## Event moves/,/^## /p' "$GITHUB")
