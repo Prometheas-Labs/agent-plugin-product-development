@@ -406,7 +406,7 @@ load_helpers() {
   # 230: a closing keyword in a commit message and a Development-sidebar link.
   run closing_refs 230
   grep -qxF 'commit 2a4c6e8: Closes #301' <<< "$output"
-  grep -qxF 'closes on merge: #301' <<< "$output"
+  grep -qxF 'closes on merge: https://github.com/example-org/calendar/issues/301' <<< "$output"
   # 233: a closing keyword in the PR body, with a cross-repository reference.
   run closing_refs 233
   grep -qxF 'title or body: Fixes example-org/calendar#305' <<< "$output"
@@ -443,6 +443,18 @@ load_helpers() {
   grep -q 'If `closing_refs` exits non-zero, the PR is not cleared' <<< "$(joined "$GITHUB")"
 }
 
+@test "promotion_pr_closers names the promotion PR and the issue each reference closes" {
+  load_helpers
+  run promotion_pr_closers
+  [ "$status" -eq 0 ]
+  [ "$output" = "Promotion PR #230 (calendar-links/embed): closes on merge: https://github.com/example-org/calendar/issues/301
+Promotion PR #230 (calendar-links/embed): commit 2a4c6e8: Closes #301" ] \
+    || { echo "got: $output" >&2; return 1; }
+  GH_FAIL='api --paginate */pulls/230/commits'
+  run promotion_pr_closers
+  [ "$status" -ne 0 ]
+}
+
 @test "promotion PRs are checked for closing references before they merge" {
   local model github events
   model=$(joined "$MODEL")
@@ -453,7 +465,7 @@ load_helpers() {
   events=$(sed -n '/^## Event moves/,/^## /p' "$GITHUB")
   grep -q '`closing_refs <n>` prints nothing' <<< "$events"
   grep -q 'run `closing_refs` again just before the maintainer merges' <<< "$github"
-  grep -q 'closing_refs "$pr"' <<< "$(sed -n '/^## Correcting drift/,/^## /p' "$GITHUB")"
+  grep -q '^promotion_pr_closers$' <<< "$(sed -n '/^## Correcting drift/,/^## /p' "$GITHUB" | sed 's/^ *//')"
 }
 
 @test "GitHub Projects walkthrough reopens the original promotion PR and moves it back to In review" {

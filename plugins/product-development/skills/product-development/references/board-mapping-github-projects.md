@@ -143,7 +143,7 @@ closing_refs() {
   fi
   gh pr view "$1" --json title,body,closingIssuesReferences --jq "$closers"'
     ((.title, .body) | closers | "title or body: \(.)"),
-    (.closingIssuesReferences[] | "closes on merge: #\(.number)")' || return 1
+    (.closingIssuesReferences[] | "closes on merge: \(.url)")' || return 1
   grep '^commit ' <<< "$commits" || true
 }
 
@@ -157,6 +157,19 @@ promotion_prs() {
     changes=$(promotion_change "$pr") || return 1
     [ -z "$changes" ] || printf '%s\n' "$changes" | awk -v pr="$pr" '{ print pr "\t" $0 }'
   done <<< "$prs"
+}
+
+# promotion_pr_closers: each closing reference in an open promotion PR, one per
+# line, prefixed with the PR and the change it promotes. Prints nothing when
+# every promotion PR is cleared.
+promotion_pr_closers() {
+  local rows pr change refs
+  rows=$(promotion_prs) || return 1
+  while IFS=$'\t' read -r pr change; do
+    [ -n "$pr" ] || continue
+    refs=$(closing_refs "$pr") || return 1
+    [ -z "$refs" ] || printf '%s\n' "$refs" | awk -v p="Promotion PR #$pr ($change): " '{ print p $0 }'
+  done <<< "$rows"
 }
 ```
 
@@ -229,12 +242,10 @@ Run a drift check when the maintainer asks, before a planning or review session,
    Check that no promotion PR would close an issue:
 
    ```sh
-   promotion_prs | while IFS=$'\t' read -r pr change; do
-     closing_refs "$pr" | awk -v pr="$pr" '{ print "#" pr " " $0 }'
-   done
+   promotion_pr_closers
    ```
 
-   A promotion PR with a closing reference would close the change's issue at ratification; report it as in [Event moves](#event-moves).
+   Each line names the promotion PR, the change, and what would close an issue; each `closes on merge` line gives the issue's URL. A promotion PR with a closing reference would close the change's issue at ratification; report it as in [Event moves](#event-moves). If `promotion_pr_closers` exits non-zero, a read failed: report which, and treat the PRs as not cleared.
 
 3. Compare. Drift is any of: an item whose Spec state differs from the repository's state; a change with no item; an item that matches no change; a change with two items; a pull request on the board as a change's item.
 
