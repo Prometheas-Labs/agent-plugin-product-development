@@ -83,6 +83,24 @@ status: stable
 EOF
 }
 
+# Adds a modernized archive to the small bundle: the original PRD and TRD,
+# with no front matter, in a dated -initial archive with no deltas/, and a
+# feature log whose Modernized entry links that archive.
+modernized_archive() {
+  local archive="$BUNDLE/features/demo/changes/archive/2026-04-20-initial"
+  mkdir -p "$archive"
+  printf '# Demo PRD\n\n**Status:** Implemented\n' > "$archive/PRD.md"
+  printf '# Demo TRD\n\n**Status:** Implemented\n' > "$archive/TRD.md"
+  cat > "$BUNDLE/features/demo/log.md" <<'EOF'
+# Feature log: demo
+
+## 2026-12-02
+
+- **Modernized:** demo
+  - Archive: [2026-04-20-initial](changes/archive/2026-04-20-initial/), the original PRD and TRD
+EOF
+}
+
 # --- The modernization reference ---
 
 @test "modernization reference documents the seven steps in order" {
@@ -195,6 +213,10 @@ EOF
   refute_grep -q "is #46" <<< "$text"
   grep -q "archived original" <<< "$text"
   grep -qF 'changes/archive/YYYY-MM-DD-initial/' <<< "$text"
+  # The archived originals are identified explicitly, not by location alone.
+  grep -qF 'only `PRD.md` and `TRD.md`' <<< "$text"
+  grep -qF 'no `deltas/`' <<< "$text"
+  grep -qF 'Modernized entry' <<< "$text"
 }
 
 @test "docs/development.md runs this suite" {
@@ -203,10 +225,9 @@ EOF
 
 # --- Archived originals in the profile checks ---
 
-@test "profile: a file with no front matter in a dated -initial archive is skipped and indexed as an archived original" {
+@test "profile: the original PRD and TRD in a modernized -initial archive are skipped and indexed as archived originals" {
   small_bundle
-  mkdir -p "$BUNDLE/features/demo/changes/archive/2026-04-20-initial"
-  printf '# Demo PRD\n\n**Status:** Implemented\n' > "$BUNDLE/features/demo/changes/archive/2026-04-20-initial/PRD.md"
+  modernized_archive
   run python3 "$PROFILE" index "$BUNDLE"
   [ "$status" -eq 0 ]
   run python3 "$PROFILE" check "$BUNDLE"
@@ -215,7 +236,57 @@ EOF
   local index="$BUNDLE/features/demo/changes/archive/2026-04-20-initial/index.md"
   grep -qx "# Other files" "$index"
   grep -qx "\* \[PRD.md\](PRD.md) - Archived original, kept byte for byte without front matter." "$index"
+  grep -qx "\* \[TRD.md\](TRD.md) - Archived original, kept byte for byte without front matter." "$index"
   refute_grep -qx "# Documents" "$index"
+}
+
+@test "profile: any other file with no front matter in a modernized -initial archive still fails" {
+  small_bundle
+  modernized_archive
+  local archive="features/demo/changes/archive/2026-04-20-initial"
+  printf '# Notes\n' > "$BUNDLE/$archive/notes.md"
+  python3 "$PROFILE" index "$BUNDLE" >/dev/null
+  run python3 "$PROFILE" check "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 1 ]
+  grep -qF "$archive/notes.md: no type" <<< "$output"
+  refute_grep -qF "$archive/PRD.md" <<< "$output"
+  # Only the PRD and TRD are labeled archived originals.
+  [ "$(grep -c "Archived original" "$BUNDLE/$archive/index.md")" -eq 2 ]
+  refute_grep -qF "[notes.md](notes.md) - Archived original" "$BUNDLE/$archive/index.md"
+}
+
+@test "profile: a PRD with no front matter in an -initial archive that modernization did not make still fails" {
+  local archive="features/demo/changes/archive/2026-04-20-initial" variant
+  local delta='---\ntype: delta\ntitle: Demo delta\ndescription: A delta.\nstatus: deprecated\n---\n\n# Delta: demo.md\n'
+  for variant in canonized no-entry other-archive deltas; do
+    small_bundle
+    modernized_archive
+    case "$variant" in
+      # A change named `initial`, canonized as usual: deltas/ and a
+      # Canonized entry, no Modernized entry.
+      canonized)
+        mkdir -p "$BUNDLE/$archive/deltas"
+        printf -- "$delta" > "$BUNDLE/$archive/deltas/demo.delta.md"
+        printf '# Feature log: demo\n\n## 2026-04-20\n\n- **Canonized:** initial\n  - Archive: [2026-04-20-initial](changes/archive/2026-04-20-initial/)\n' > "$BUNDLE/features/demo/log.md" ;;
+      # The feature log has no Modernized entry.
+      no-entry)
+        printf '# Feature log: demo\n\n## 2026-04-20\n\n- **Shipped:** initial\n' > "$BUNDLE/features/demo/log.md" ;;
+      # The Modernized entry links a different archive.
+      other-archive)
+        printf '# Feature log: demo\n\n## 2026-12-02\n\n- **Modernized:** demo\n  - Archive: [2026-03-01-initial](changes/archive/2026-03-01-initial/)\n' > "$BUNDLE/features/demo/log.md" ;;
+      # The Modernized entry links this archive, but it holds deltas/.
+      deltas)
+        mkdir -p "$BUNDLE/$archive/deltas"
+        printf -- "$delta" > "$BUNDLE/$archive/deltas/demo.delta.md" ;;
+    esac
+    python3 "$PROFILE" index "$BUNDLE" >/dev/null
+    run python3 "$PROFILE" check "$BUNDLE"
+    [ "$status" -eq 1 ] || { echo "$variant: $output" >&2; return 1; }
+    grep -qF "$archive/PRD.md: no type" <<< "$output" || { echo "$variant: $output" >&2; return 1; }
+    refute_grep -qF "Archived original" "$BUNDLE/$archive/index.md" || { echo "$variant: labeled an archived original" >&2; return 1; }
+    rm -rf "$BUNDLE"
+  done
 }
 
 @test "profile: a file with no front matter anywhere else still fails" {

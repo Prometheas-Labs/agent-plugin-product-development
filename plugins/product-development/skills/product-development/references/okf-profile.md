@@ -26,7 +26,7 @@ ADRs, engineering references and test code stay outside `docs/product/`. Links t
 | `log.md` | Feature log in a feature bundle, lineage log in `features/`; reserved at every level | None |
 | `README.md`, `AGENTS.md`, `CONTEXT.md` | Guidance for readers and agents, and the product glossary. Never concepts, whatever their front matter says | None; never a `type` |
 | Any other `.md` file | A product document: an OKF concept | Required |
-| An archived original: a `.md` file with no front matter directly in `features/{feature}/changes/archive/YYYY-MM-DD-initial/` | A PRD or TRD written with 0.1.0, archived byte for byte by [modernization](modernization.md). Not a concept; the profile checks skip it and the index lists it under Other files | None |
+| An archived original: only `PRD.md` and `TRD.md`, with no front matter, directly in `features/{feature}/changes/archive/YYYY-MM-DD-initial/`, when that archive has no `deltas/` and the feature's `log.md` has a Modernized entry that links it | The PRD and TRD written with 0.1.0, archived byte for byte by [modernization](modernization.md). Not a concept; the profile checks skip it and the index lists it under Other files. Any other file there, and a PRD in a canonized change's archive, is checked as usual | None |
 | `.feature` files and other non-Markdown files | Assets; a link or a delta may name them | None |
 | Implementation code, such as `.ts`, `.js`, `.py`, `.rs`, `.go`, `.swift`, `.kt`, `.java` or `.sh` files | Not allowed. Code lives outside the bundle. It may link to its feature with an optional `@feature` tag or the path convention ([feature-tags.md](feature-tags.md)); an untagged codebase is supported | — |
 | Names that start with `.` | Not part of the bundle | — |
