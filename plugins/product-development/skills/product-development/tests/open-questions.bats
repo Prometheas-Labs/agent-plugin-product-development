@@ -129,6 +129,10 @@ assert_index_links_resolve() {
   refute_grep -q "never moves" <<< "$homes"
   grep -q "a feature merge can delete a feature bundle" <<< "$homes"
   grep -q "lineage-log entry" <<< "$homes"
+  # Every row in an answered deferral chain goes, not only the first and last.
+  grep -q "every row deferred to it, directly or through other rows" <<< "$homes"
+  # A dropped settling change falls back to the lineage log like a merge.
+  grep -q "the change that settled it is dropped and its PRD deleted" <<< "$homes"
 }
 
 @test "SKILL.md links the reference and lists the script and the register template" {
@@ -651,6 +655,34 @@ expect_refused() {
   run "$OQ" blocking "$B" shared-calendars/decline-with-note --level design
   [ "$status" -eq 1 ]
   [[ "$output" == *"$decline#oq-1"* ]]
+}
+
+@test "answering a three-row deferral chain removes every row in it" {
+  # invite-expiry OQ-2 -> extend-invitations OQ-1 -> decline-with-note OQ-1.
+  local decline="shaping/shared-calendars--decline-with-note/PRD.md"
+  printf '%s\n' '| <a name="oq-1"></a>OQ-1 | Can an organizer extend an invitation that has expired? Deferred from [extend-invitations OQ-1](../shared-calendars--extend-invitations/shaping.md#oq-1). | design | this change | maintainer decision | — | — |' \
+    >> "$B/$decline"
+  sed -i.bak 's@| design | this change | maintainer decision | — | — |$@| design | this change | maintainer decision | [decline-with-note OQ-1](../shared-calendars--decline-with-note/PRD.md#oq-1) | 2026-11-19, #12 |@' "$B/$EXTEND"
+  rm "$B/$EXTEND.bak"
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+
+  # Answered at the end of the chain. Removing only the first and last rows
+  # leaves the middle row deferred to a removed row.
+  sed -i.bak '/name="oq-1"/d' "$B/$decline" && rm "$B/$decline.bak"
+  sed -i.bak '/name="oq-2"/d' "$B/$INVITE" && rm "$B/$INVITE.bak"
+  run "$OQ" index "$B"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"$EXTEND"*"OQ-1"* ]]
+
+  # The same PR removes the middle row too.
+  sed -i.bak '/name="oq-1"/d' "$B/$EXTEND" && rm "$B/$EXTEND.bak"
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+  refute_grep -qF "$EXTEND" "$B/open-questions.md"
+  refute_grep -qF "$decline" "$B/open-questions.md"
+  run "$OQ" check "$B"
+  [ "$status" -eq 0 ]
 }
 
 @test "an unknown blocking level is refused" {
