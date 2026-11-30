@@ -118,6 +118,7 @@ Version rules:
 - Governance changes supersede prior approved versions; they do not silently rewrite history.
 - Immutable approved copies live under `docs/product/constitutions/constitution-vX.Y.Z.md`.
 - `docs/product/constitution.md` is the current pointer containing the latest approved version and a link to the archived immutable copy.
+- The archived copy sits one directory down, so rebase each relative link in it to resolve from `constitutions/`: `vision.md` becomes `../vision.md`, and a link into `constitutions/` loses that prefix. Set the copy's `status` to `deprecated`, as the OKF profile requires for history (`references/okf-profile.md`). This is a manual step: no script checks links in a snapshot, so a stale snapshot link never fails a check.
 
 ## Amendment behavior
 
@@ -161,7 +162,7 @@ Skill-maintenance propagation is separate. Normal amendments to a user's `docs/p
 Artifact boundaries:
 
 - `docs/product/constitution.md`: invariant product governance principles, durable standards, and constraints.
-- `docs/product/vision.md`: product direction, target users, value proposition, platform principles, surface vision, success metrics, assumptions, and open questions.
+- `docs/product/vision.md`: the core vision (spirit, who it is for, problems it solves, principles, north-star metric, what the product is not), with companion documents for surface experience, architecture direction and business goals. Open questions go in `docs/product/open-questions.md`.
 - `docs/product/CONTEXT.md`: glossary and domain language only.
 - `CONTEXT-MAP.md`: root routing file when product context is not root-level and `grill-with-docs` needs to discover it.
 - ADRs: durable decision records for consequential technical/product tradeoffs, defaulting to `docs/adr/` unless the repository already uses another convention.

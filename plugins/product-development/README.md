@@ -88,6 +88,7 @@ At each gate, you can:
 | Project Setup | Documentation structure | `docs/product/README.md`, `docs/product/AGENTS.md` |
 | Foundation workflow | Constitution | `docs/product/constitution.md`, `docs/product/constitutions/constitution-vX.Y.Z.md` |
 | Foundation workflow | Product vision | `docs/product/vision.md`, `docs/product/visions/vision-vX.Y.Z.md` |
+| Foundation workflow | Vision companions, delivery plan, research notes | `docs/product/vision-{topic}.md`, `docs/product/roadmap.md`, `docs/product/research/YYYY-MM-DD-{topic}.md` |
 | Discovery and Design | Shaping document | `docs/product/shaping/{feature}--{change}/` |
 | Requirements | PRD | `docs/product/shaping/{feature}--{change}/PRD.md` |
 | Requirements | TRD | `docs/product/shaping/{feature}--{change}/TRD.md` |
