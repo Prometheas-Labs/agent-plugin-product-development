@@ -295,8 +295,12 @@ EOF
   [ -f "$FIXTURE/features/due-date-reminders/PRD.md" ]
   [ -f "$FIXTURE/features/due-date-reminders/TRD.md" ]
   ls "$FIXTURE"/research/*.md | grep -vq '/index\.md$'
-  # Code alone admits nothing: no feature bundle came from the retrofit.
-  refute_grep -rlq "type: feature-spec" "$FIXTURE/features"
+  # Code alone admits nothing: features/ holds only the 0.1.0 folder
+  # routed to modernization, and the generated index.
+  local features
+  features=$(cd "$FIXTURE/features" && find . -type f | sort)
+  [ "$features" = "$(printf '%s\n' ./due-date-reminders/PRD.md ./due-date-reminders/TRD.md ./index.md)" ] ||
+    { echo "features/: $features" >&2; return 1; }
   # The feature routed to modernization keeps its 0.1.0 documents untouched.
   refute_grep -q '^---$' "$FIXTURE/features/due-date-reminders/PRD.md"
 }
@@ -309,9 +313,34 @@ EOF
   grep -q "| Evidence |" "$doc"
 }
 
-@test "fixture: the feature inventory was deleted once the features were seeded" {
+@test "fixture: the provenance evidence links each source, with synthetic links only" {
+  local doc="$FIXTURE/shaping/recurring-tasks--repeat-schedules/repeat-schedules.md" evidence urls
+  evidence=$(grep '^| Evidence |' "$doc")
+  grep -qE '\]\([^)]*openspec/specs/recurring-tasks/spec\.md\)' <<< "$evidence"
+  grep -qE '\]\([^)]*recurrence[^)]*\.test\.ts[^)]*\)' <<< "$evidence"
+  grep -qE '\]\([^)]*/pull/[0-9]+\)' <<< "$evidence"
+  grep -qE '\]\([^)]*pulls\?q=[^)]*\)' <<< "$evidence"
+  # Every link in the fixture is synthetic.
+  urls=$(grep -rhoE 'https?://[^ )>]+' "$FIXTURE" | grep -vE '^https://(github\.com/example/|([a-z]+\.)?example\.com/)' || true)
+  [ -z "$urls" ] || { echo "non-synthetic links: $urls" >&2; return 1; }
+}
+
+@test "fixture: the shaping document holds a live question that the register's index lists" {
+  local doc="$FIXTURE/shaping/recurring-tasks--repeat-schedules/repeat-schedules.md"
+  local register="$FIXTURE/open-questions.md" bundle="$WORK/product"
+  grep -qF '| <a name="oq-1"></a>OQ-1 |' "$doc"
+  grep -q "^type: open-questions$" "$register"
+  # The register's index lists the shaping document's question.
+  grep -qF '(shaping/recurring-tasks--repeat-schedules/repeat-schedules.md#oq-1)' "$register"
+  cp -R "$FIXTURE" "$bundle"
+  run python3 "$SCRIPT_DIR/scripts/open-questions.py" check --pending due-date-reminders "$bundle"
+  [ "$status" -eq 0 ] || { echo "open-questions check: $output" >&2; return 1; }
+}
+
+@test "fixture: the seeded bundle holds no feature inventory, and none sits beside it" {
   refute_grep -rilq "feature inventory" "$FIXTURE"
   [ -z "$(find "$FIXTURE" -iname '*inventory*')" ]
+  [ -z "$(find "$(dirname "$FIXTURE")" -maxdepth 1 -iname '*inventory*')" ]
 }
 
 @test "fixture: the seeded bundle passes the profile check and the validator, modernization pending" {
