@@ -75,6 +75,64 @@ for e in deltas.parse_delta(Path(sys.argv[2])):
 EOF
 }
 
+# Prints one field of one delta entry, as the delta helper parses it:
+# delta_field DELTA SECTION UNIT FIELD. Fails when there is no such entry.
+delta_field() {
+  python3 - "$SCRIPT_DIR/tests/helpers" "$@" <<'EOF'
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import deltas
+delta, section, unit, field = sys.argv[2:6]
+for e in deltas.parse_delta(Path(delta)):
+    if e["section"] == section and e["unit"] == unit and field in e["fields"]:
+        print(e["fields"][field])
+        sys.exit(0)
+sys.exit(1)
+EOF
+}
+
+# Prints each entry of a feature log on one line, its parts joined by tabs:
+# the date heading, the entry's first line and each sub-bullet.
+log_entries() {
+  awk '
+    /^## / { if (e != "") print e; e = ""; date = substr($0, 4); next }
+    /^- / { if (e != "") print e; e = date "\t" $0; next }
+    /^  - / { if (e != "") e = e "\t" $0; next }
+    END { if (e != "") print e }
+  ' "$1"
+}
+
+# Fails unless LOG has exactly one Recorded in 0.1.0 entry for each row of
+# the original PRD's and TRD's changelogs, under the row's date, naming the
+# document whose changelog held it and, within that same entry, its
+# rationale; and no other Recorded in 0.1.0 entries.
+check_log_rows() {
+  local log="$1" doc date change rationale want entries rows=0
+  entries=$(log_entries "$log")
+  for doc in PRD TRD; do
+    while IFS='|' read -r date change rationale; do
+      rows=$((rows + 1))
+      want="$date"$'\t'"- **Recorded in 0.1.0:** $change"$'\t'"  - Document: $doc changelog, [archived](changes/archive/2026-04-20-initial/$doc.md)"
+      [ "$rationale" = "—" ] || want="$want"$'\t'"  - Reason: $rationale"
+      [ "$(grep -cxF -- "$want" <<< "$entries")" -eq 1 ] || { echo "missing entry: $doc $date $change" >&2; return 1; }
+    done <<< "$(changelog_rows "$OLD/$doc.md")"
+  done
+  [ "$(grep -c $'\t''- \*\*Recorded in 0\.1\.0:\*\* ' <<< "$entries")" -eq "$rows" ] || { echo "unexpected Recorded in 0.1.0 entries" >&2; return 1; }
+}
+
+# Fails unless the parsed delta adds FR-5 with the text carried forward
+# from the original FR-4.
+check_sms_delta() {
+  local text fr4
+  text=$(delta_field "$1" ADDED FR-5 Text) || { echo "no ADDED FR-5 entry" >&2; return 1; }
+  fr4=$(sed -n 's/^| FR-4 | \(.*\) | Could |$/\1/p' "$OLD/PRD.md")
+  [ -n "$fr4" ]
+  [ "$(head -1 <<< "$text")" = "### FR-5 SMS reminders" ] || { echo "FR-5 heading: $text" >&2; return 1; }
+  grep -qF -- "$fr4" <<< "$text" || { echo "FR-5 text lacks FR-4: $text" >&2; return 1; }
+  [ "$(delta_field "$1" ADDED FR-5 Section)" = "Requirements" ]
+}
+
 # Prints a file without its front matter block and the blank line after it.
 body() {
   sed '1,/^---$/d' "$1" | sed '1{/^$/d;}'
@@ -627,7 +685,7 @@ EOF
   grep -qx "type: delta" "$delta"
   grep -qx "status: draft" "$delta"
   # FR-4 stays in the archive as provenance; the delta adds the next free ID.
-  grep -qx "### FR-5 SMS reminders" "$delta"
+  check_sms_delta "$delta"
   refute_grep -q "FR-4" "$delta"
   run python3 "$DELTAS" base-check "$FEATURE" "$SHAPING"
   echo "$output"
@@ -635,6 +693,18 @@ EOF
   # Nothing is ratified: the feature holds no change but the archive.
   [ "$(ls "$FEATURE/changes")" = "archive" ]
   [ "$(ls "$FEATURE/changes/archive")" = "2026-04-20-initial" ]
+}
+
+@test "converted: the delta check fails when the delta does not add FR-5" {
+  local delta="$WORK/reminders.delta.md"
+  sed 's/^## ADDED$/## ADDITIONS/' "$SHAPING/deltas/reminders.delta.md" > "$delta"
+  ! cmp -s "$delta" "$SHAPING/deltas/reminders.delta.md"
+  # The heading and text are still there, but the parser yields no ADDED entry.
+  grep -qx "### FR-5 SMS reminders" "$delta"
+  run check_sms_delta "$delta"
+  echo "$output"
+  [ "$status" -eq 1 ]
+  grep -qF "no ADDED FR-5 entry" <<< "$output"
 }
 
 @test "converted: the open question moved to the shaping document, inbound links rebased, and the open-questions check passes" {
@@ -671,21 +741,35 @@ EOF
 }
 
 @test "converted: the log carries every changelog row" {
-  local log="$FEATURE/log.md" row date change rationale entry
-  local rows
-  rows=$(changelog_rows "$OLD/PRD.md"; changelog_rows "$OLD/TRD.md")
-  [ "$(wc -l <<< "$rows")" -eq 4 ]
-  while IFS='|' read -r date change rationale; do
-    entry=$(sed -n "/^## $date\$/,/^## /p" "$log")
-    grep -qxF -- "- **Recorded in 0.1.0:** $change" <<< "$entry" || { echo "missing row: $date $change" >&2; return 1; }
-    if [ "$rationale" != "—" ]; then
-      grep -qxF -- "  - Reason: $rationale" <<< "$entry" || { echo "missing rationale: $rationale" >&2; return 1; }
-    fi
-  done <<< "$rows"
+  local log="$FEATURE/log.md"
+  [ "$( (changelog_rows "$OLD/PRD.md"; changelog_rows "$OLD/TRD.md") | wc -l)" -eq 4 ]
+  check_log_rows "$log"
   # Dated headings, oldest first, one per day.
   local dates
   dates=$(sed -n 's/^## \([0-9-]*\)$/\1/p' "$log")
   [ "$dates" = "$(sort -u <<< "$dates")" ]
+}
+
+@test "converted: the log check fails when a changelog row's entry is missing or its document or rationale moves" {
+  local log="$WORK/log.md"
+  # The TRD's Initial version entry deleted: the PRD's has the same text.
+  awk '/^- \*\*Recorded in 0\.1\.0:\*\* Initial version$/ { n++; if (n == 2) { skip = 1; next } }
+       skip && /^  - / { next } { skip = 0; print }' "$FEATURE/log.md" > "$log"
+  [ "$(grep -c "Initial version" "$log")" -eq 1 ]
+  run check_log_rows "$log"
+  echo "$output"
+  [ "$status" -eq 1 ]
+  grep -qF "missing entry: TRD 2026-04-20 Initial version" <<< "$output"
+  # The two 2026-05-11 entries' reasons swapped: each is still in the day's
+  # section, but no longer in its own entry.
+  local a="  - Reason: Members who declined an event were still reminded, and some turned reminders off altogether."
+  local b="  - Reason: Follows the PRD change that added FR-3."
+  awk -v a="$a" -v b="$b" '$0 == a { print b; next } $0 == b { print a; next } { print }' "$FEATURE/log.md" > "$log"
+  ! cmp -s "$log" "$FEATURE/log.md"
+  [ "$(sort "$log")" = "$(sort "$FEATURE/log.md")" ]
+  run check_log_rows "$log"
+  echo "$output"
+  [ "$status" -eq 1 ]
 }
 
 @test "converted: the log carries the mismatch ruling and the modernization" {
