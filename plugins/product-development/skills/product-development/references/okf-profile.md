@@ -29,7 +29,7 @@ ADRs, engineering references and test code stay outside `docs/product/`. Links t
 | `.feature` files and other non-Markdown files | Assets; a link or a delta may name them | None |
 | Names that start with `.` | Not part of the bundle | — |
 
-A symbolic link that resolves outside `docs/product/` is not part of the bundle either: OKF consumers do not follow one out of the bundle. The index generator neither reads nor lists it, and the profile check reports it. An `index.md` is always a regular file; the generator writes nothing while any `index.md` is a symbolic link. The bundle root is never a symbolic link either: the script refuses a bundle path that is one, or that passes through one, and exits 2.
+A symbolic link that resolves outside `docs/product/` is not part of the bundle either: OKF consumers do not follow one out of the bundle. The index generator neither reads nor lists it, and the profile check reports it. An `index.md` is always a regular file; the generator writes nothing while any `index.md` is a symbolic link. The bundle root is never a symbolic link either: the script refuses a bundle path that is one, or a relative bundle path with a symbolic link among its directories, and exits 2. It does not check the directories above an absolute bundle path.
 
 A `log.md` is a flat list of entries grouped under `## YYYY-MM-DD` date headings, the form OKF v0.3 requires. Each entry is one list item; its details nest inside it. See [feature-bundles.md](feature-bundles.md#feature-log).
 
