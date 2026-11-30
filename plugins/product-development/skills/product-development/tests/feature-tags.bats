@@ -135,6 +135,28 @@ EOF
   [[ "$output" == *"src/quote.rs:1: @feature weekly-digest"* ]]
 }
 
+@test "a Rust block comment nests, so its inner close does not end it" {
+  put src/nested.rs <<'EOF'
+/* outer /* inner */ still outer
+/// @feature weekly-digest
+*/
+/** Shares calendars. /* note */ @feature shared-calendars */
+pub fn share() {}
+EOF
+  check src
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"1 tag"* ]]
+
+  # Languages without nesting end a comment at its first close.
+  put src/nested.c <<'EOF'
+/* outer /* inner */ /** @feature weekly-digest */
+EOF
+  check src
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"src/nested.c:1: @feature weekly-digest"* ]]
+}
+
 @test "a //! inner doc comment tag is recognized" {
   put src/calendar.rs <<'EOF'
 //! Calendar sharing.

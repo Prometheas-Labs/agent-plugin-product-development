@@ -74,6 +74,7 @@ SHEBANG = re.compile(r"^#!\S*(?:/|\benv\s+)(?:sh|bash|zsh|ksh|dash)\b")
 
 # A Rust raw string opens with r, br or cr, any number of #, and a quote.
 RUST_RAW = re.compile(r'[bc]?r(#*)"')
+BLOCK_MARK = re.compile(r"/\*|\*/")
 # Group 1 is the indentation and any `- ` entry markers; group 2 the key.
 # Anchors (`&name`) and tags (`!tag`) may precede the `|` or `>` indicator.
 BLOCK_SCALAR = re.compile(
@@ -111,6 +112,20 @@ class Source:
         return bisect.bisect_right(self.starts, offset)
 
 
+def block_comment_end(text: str, start: int, nested: bool) -> int:
+    """The offset of the `*/` that closes a block comment whose body starts
+    at start, or -1 when none does. Where comments nest, as in Rust, each
+    inner `/*` needs its own `*/`; elsewhere the first `*/` closes it."""
+    if not nested:
+        return text.find("*/", start)
+    depth = 1
+    for mark in BLOCK_MARK.finditer(text, start):
+        depth += 1 if mark.group() == "/*" else -1
+        if depth == 0:
+            return mark.start()
+    return -1
+
+
 def c_doc_comments(src: Source, ext: str):
     """Yields (offset, content) for each doc comment in C-family source.
 
@@ -118,7 +133,7 @@ def c_doc_comments(src: Source, ext: str):
     single- or double-quoted string ends at a newline even when unclosed,
     which keeps a stray quote from hiding the rest of the file. Rust's
     strings, raw strings included, span lines, as do backtick and triple-
-    quoted strings where the language has them.
+    quoted strings where the language has them. Rust block comments nest.
     """
     text = src.text
     n = len(text)
@@ -146,7 +161,7 @@ def c_doc_comments(src: Source, ext: str):
                 yield i + 3, text[i + 3:end]
             i = end
         elif c == "/" and text.startswith("/*", i):
-            end = text.find("*/", i + 2)
+            end = block_comment_end(text, i + 2, rust)
             end = n if end < 0 else end
             if text.startswith("/**", i) and not text.startswith("/**/", i):
                 yield i + 3, text[i + 3:end]
