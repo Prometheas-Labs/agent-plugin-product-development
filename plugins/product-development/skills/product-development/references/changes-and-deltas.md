@@ -318,4 +318,4 @@ The step-by-step canonization workflow comes with #21 (canonize shipped changes 
 
 ## Changing a ratified change
 
-A ratified change records an approval, so a change in its meaning needs one too. Draft the revision in `shaping/{feature}--{change}/` and open a promotion PR for it. Its destination, `changes/{change}/`, already exists, so promotion stops and the maintainer decides how the revision lands. Edits that don't change meaning (typos, links, clarifications) may go in directly.
+A ratified change records an approval, so a change in its meaning needs one too. Draft the revision in `shaping/{feature}--{change}/` and, with the maintainer's approval, open a promotion PR for it. Its destination, `changes/{change}/`, already exists, so promotion stops and the maintainer decides how the revision lands. Edits that don't change meaning (typos, links, clarifications) may go in directly.
