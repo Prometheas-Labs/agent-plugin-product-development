@@ -113,6 +113,41 @@ def bundle_relative(rel, href):
     return f"{joined}#{fragment}" if fragment else joined
 
 
+def rebase(rel, href):
+    """Rewrites a relative href found in document `rel` to be bundle-relative,
+    which is relative to the register at the bundle root."""
+    if EXTERNAL.match(href) or href.startswith("/"):
+        return href
+    return bundle_relative(rel, href)
+
+
+def rebase_text(rel, text):
+    """Question text with its relative links rewritten for the register."""
+    return LINK.sub(lambda m: f"[{m.group(1)}]({rebase(rel, m.group(2))})", text)
+
+
+def unresolved(bundle, href):
+    """Whether a bundle-relative href names a missing file or question anchor."""
+    path, _, fragment = href.partition("#")
+    target = bundle / path
+    if not target.is_file():
+        return True
+    return bool(fragment) and fragment.startswith("oq-") and f'<a name="{fragment}"></a>' not in target.read_text(encoding="utf-8")
+
+
+def index_errors(bundle, questions):
+    """Every relative link a question puts in the generated index must resolve
+    from the register."""
+    errors = []
+    for q in questions:
+        cells = f"[{q.ref}]({q.ref}) {deferred_cell(q)} {rebase_text(q.path, q.text)}"
+        for match in LINK.finditer(cells):
+            href = match.group(2)
+            if not (EXTERNAL.match(href) or href.startswith("/")) and unresolved(bundle, href):
+                errors.append(f"{q.path}:{q.line}: {q.qid} link {href} does not resolve from {REGISTER}")
+    return errors
+
+
 def documents(bundle):
     for path in sorted(bundle.rglob("*.md")):
         if path.is_file() and path.name not in RESERVED:
@@ -312,7 +347,7 @@ def render_index(questions):
         for q in questions:
             lines.append(
                 f"| [{q.ref}]({q.ref}) | {q.level} | {', '.join(q.targets)} | "
-                f"{deferred_cell(q) if q.deferred else '—'} | {q.text} |"
+                f"{deferred_cell(q) if q.deferred else '—'} | {rebase_text(q.path, q.text)} |"
             )
     else:
         lines.append("No open or deferred questions.")
@@ -370,9 +405,13 @@ def main(argv=None):
         print(f"No open question holds {args.target} at the {args.level} check.")
         return 0
 
+    errors = index_errors(bundle, questions)
+    if errors:
+        return fail(errors)
+    index = render_index(questions)
     current = register.read_text(encoding="utf-8")
     try:
-        updated = with_index(current, render_index(questions))
+        updated = with_index(current, index)
     except ValueError as error:
         return fail([str(error)])
     if args.command == "check":

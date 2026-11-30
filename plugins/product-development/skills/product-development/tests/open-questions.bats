@@ -48,6 +48,24 @@ index_row() {
   index_block | grep -F "[$1]($1)"
 }
 
+# Fails unless every relative link in the generated index resolves from the
+# register's location, including its question anchor.
+assert_index_links_resolve() {
+  local href path frag count=0
+  while IFS= read -r href; do
+    case "$href" in *://*) continue ;; esac
+    path="${href%%#*}"
+    frag=""
+    [[ "$href" == *"#"* ]] && frag="${href#*#}"
+    [ -f "$B/$path" ] || { echo "index link $href: no such file" >&2; return 1; }
+    if [[ "$frag" == oq-* ]]; then
+      grep -qF "<a name=\"$frag\"></a>" "$B/$path" || { echo "index link $href: no such anchor" >&2; return 1; }
+    fi
+    count=$((count + 1))
+  done < <(index_block | grep -oE '\]\([^)]+\)' | sed -E 's/^\]\((.*)\)$/\1/')
+  [ "$count" -gt 0 ] || { echo "no index links found" >&2; return 1; }
+}
+
 # --- The reference ---
 
 @test "the reference defines the four blocking levels with their check points" {
@@ -167,6 +185,21 @@ index_row() {
   index_row "$INVITE#oq-2"
 }
 
+@test "links inside question text resolve from the register" {
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ]
+  index_row "$EXTEND#oq-1" | grep -qF "Deferred from [invite-expiry OQ-2]($INVITE#oq-2)."
+  refute_grep -qF '](../' "$B/open-questions.md"
+  assert_index_links_resolve
+  run "$OQ" check "$B"
+  [ "$status" -eq 0 ]
+}
+
+@test "a question whose text links to a missing file is refused" {
+  expect_refused '| <a name="oq-1"></a>OQ-1 | Does [the notes study](../../research/notes.md) cover edits? | design | this change | research | — | — |' \
+    "research/notes.md does not resolve"
+}
+
 @test "a second regeneration adds no duplicates" {
   run "$OQ" index "$B"
   [ "$status" -eq 0 ]
@@ -202,6 +235,8 @@ index_row() {
   [ "$status" -eq 0 ]
   index_row "$moved#oq-1" | grep -qF "| shared-calendars/invite-expiry |"
   refute_grep -qF "$INVITE" "$B/open-questions.md"
+  index_row "$EXTEND#oq-1" | grep -qF "Deferred from [invite-expiry OQ-2]($moved#oq-2)."
+  assert_index_links_resolve
   grep -qF '<a name="oq-1"></a>OQ-1' "$B/$moved"
   run "$OQ" check "$B"
   [ "$status" -eq 0 ]
