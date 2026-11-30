@@ -24,7 +24,8 @@ question anchor (`#oq-N`), and exits 1 on any problem. A table is an
 open-questions table when it sits under an Open Questions heading, starts with
 ID and Question columns, or has a row with a question ID; its header must then
 match the columns exactly. Tables are read with or without outer pipes,
-as GitHub renders them. Links may be inline, with or without a title, or
+as GitHub renders them, and end where GitHub ends them: at a blank line or a
+blockquote, heading, list item or code fence. Links may be inline, with or without a title, or
 reference-style. The table
 format is in the skill's references/open-questions.md. Archived changes
 (`features/{feature}/changes/archive/`) are history: their tables are neither
@@ -60,6 +61,9 @@ REF_LINK = re.compile(r"\[([^\]]*)\](?:" + INLINE + r"|\[([^\]]*)\])")
 REF_DEF = re.compile(r"^ {0,3}\[([^\]]+)\]:\s*<?([^\s>]+)>?")
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 HEADING = re.compile(r"^ {0,3}#{1,6}\s+(.*?)[\s#]*$")
+# A line that starts another block and so ends a table: a blockquote,
+# heading, list item or code fence.
+BLOCK_START = re.compile(r"^ {0,3}(>|#{1,6}(\s|$)|[-+*]\s|\d{1,9}[.)]\s|`{3,}|~{3,})")
 HTML_ANCHOR = re.compile(r"""<a\s+(?:name|id)=["']([^"']+)["']""")
 QUESTION_ID = re.compile(r"\boq-\d+", re.IGNORECASE)
 
@@ -271,7 +275,8 @@ def tables(lines):
     where heading is the text of the nearest heading above it. A table starts
     at a line that begins with a pipe, or, without outer pipes, at a line with
     a pipe followed by a delimiter row of as many cells. Its rows are the
-    lines right after it that carry a pipe."""
+    lines right after it that carry a pipe, up to a blank line or a line
+    that starts another block (BLOCK_START)."""
     heading = ""
     i = 0
     while i < len(lines):
@@ -296,7 +301,7 @@ def tables(lines):
             i < len(lines)
             and lines[i][0] == lines[i - 1][0] + 1
             and has_pipe(lines[i][1])
-            and not HEADING.match(lines[i][1])
+            and not BLOCK_START.match(lines[i][1])
         ):
             rows.append(lines[i])
             i += 1

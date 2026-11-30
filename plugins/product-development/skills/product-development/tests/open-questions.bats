@@ -429,6 +429,18 @@ assert_index_links_resolve() {
   [ "$status" -eq 0 ]
 }
 
+@test "a table ends at a blockquote, heading, list item or code fence right after it" {
+  local line
+  for line in '> Compare A | B' '# Compare A | B' '- Compare A | B' '* Compare A | B' '+ Compare A | B' '1. Compare A | B' '2) Compare A | B' '```text | B'; do
+    rm -rf "$B"
+    cp -R "$FIXTURE" "$B"
+    printf '%s\n' "$line" '```' >> "$B/$INVITE"
+    run "$OQ" index "$B"
+    [ "$status" -eq 0 ] || { echo "line $line: $output" >&2; return 1; }
+    index_row "$INVITE#oq-2"
+  done
+}
+
 @test "a product-wide release question blocks only its named target" {
   run "$OQ" index "$B"
   [ "$status" -eq 0 ]
