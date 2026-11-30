@@ -181,7 +181,7 @@ assert_index_links_resolve() {
   ship=$(sed -n '/^### Ship Signal and Canonization/,/^## /p' "$skill")
   grep -q '^\*\*Trigger:\*\* .*about to fire the ship signal' <<< "$release"
   grep -q "release-level" <<< "$release"
-  grep -q "open-questions.py blocking" <<< "$release"
+  grep -qF 'open-questions.py" blocking' <<< "$release"
   grep -q '^\*\*Gate:\*\* Do not fire the ship signal until' <<< "$release"
   grep -q "^\*\*Trigger:\*\* The project's ship signal fires" <<< "$ship"
   refute_grep -qi "before the ship signal fires" <<< "$ship"
@@ -193,8 +193,10 @@ assert_index_links_resolve() {
   local skill="$SCRIPT_DIR/SKILL.md" release
   release=$(sed -n '/^### Release Check/,/^### Ship Signal and Canonization/p' "$skill")
   grep -q "delivery-plan step" <<< "$release"
-  grep -qF 'scripts/open-questions.py blocking docs/product roadmap.md#broader-rollout --level release' <<< "$release"
+  grep -qF 'python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product roadmap.md#broader-rollout --level release' <<< "$release"
   grep -q "run both checks" <<< "$release"
+  grep -q "questions that block the whole delivery plan" <<< "$release"
+  grep -q "blocks every step in it" <<< "$(joined "$REF")"
   grep -qE '^\| About to execute a step in the delivery plan \| Release Check \|$' "$skill"
   grep -q "A step in the delivery plan is checked before the step is executed" <<< "$(joined "$REF")"
 }
@@ -423,6 +425,31 @@ assert_index_links_resolve() {
   run "$OQ" blocking "$B" roadmap.md#broader-rollout --level release
   [ "$status" -eq 0 ]
   [[ "$output" == *"No open question holds roadmap.md#broader-rollout"* ]]
+}
+
+@test "a release check on a delivery-plan step also lists the plan's questions that block the whole plan" {
+  cat > "$B/roadmap.md" <<'MD'
+# Delivery plan
+
+## Broader rollout
+
+Every calendar, once invite expiry is live.
+
+## Open Questions
+
+| ID | Question | Blocking level | Blocks | Resolution | Deferred to | Approval |
+|----|----------|----------------|--------|------------|-------------|----------|
+| <a name="oq-1"></a>OQ-1 | Does every region allow the expiry notice wording? | release | this document | research | — | — |
+| <a name="oq-2"></a>OQ-2 | Which regions go first? | release | [Rollout plan](roadmap.md) | maintainer decision | — | — |
+MD
+  run "$OQ" blocking "$B" roadmap.md#broader-rollout --level release
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"roadmap.md#oq-1  release"* ]]
+  [[ "$output" == *"roadmap.md#oq-2  release"* ]]
+
+  # A whole-document question holds only steps of its own document.
+  run "$OQ" blocking "$B" shared-calendars/invite-expiry --level release
+  [[ "$output" != *"roadmap.md#oq-"* ]]
 }
 
 @test "a question table with or without outer pipes holds its change" {
@@ -859,4 +886,16 @@ expect_refused() {
     >> "$B/$INVITE"
   run "$OQ" index "$B"
   [ "$status" -eq 0 ]
+}
+
+@test "--help says valid rows in a pending folder still count and only 0.1.0 tables are skipped" {
+  local command text
+  for command in index check blocking; do
+    run python3 "$OQ" "$command" --help
+    [ "$status" -eq 0 ]
+    text=$(tr -s '\n ' '  ' <<< "$output")
+    grep -qF "valid rows there still count" <<< "$text" || { echo "$command: $output" >&2; return 1; }
+    grep -qF "rows of tables still in the 0.1.0 format are skipped" <<< "$text"
+    refute_grep -qF "skip features/FEATURE/" <<< "$text"
+  done
 }

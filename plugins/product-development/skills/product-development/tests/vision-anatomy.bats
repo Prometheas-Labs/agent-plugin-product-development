@@ -195,7 +195,7 @@ PYCHECK
 @test "splitting a vision redirects live question links to the register and regenerates the index" {
   split="$(section "Splitting an existing vision")"
   grep -qF 'vision.md#oq-' <<< "$split"
-  grep -qF 'scripts/open-questions.py index' <<< "$split"
+  grep -qF 'python3 "<skill-dir>/scripts/open-questions.py" index' <<< "$split"
 }
 
 @test "splitting a vision keeps or reclassifies each moved row's Blocks target and rebases its links" {

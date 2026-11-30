@@ -241,7 +241,7 @@ def change_name(change_dir):
 def file_units(deltas):
     """Map each whole-file unit, as (qualifier, path), to (section, text),
     where text is the Text or New text a reconciled entry carries for a
-    split file, or None."""
+    changed, rebased or split file, or None."""
     units = {}
     for delta, q in deltas:
         for e in parse_delta(delta):
@@ -833,8 +833,9 @@ def apply_canonization(feature, change, date, deltas, reconciled, writes, emptie
         if text is None:
             shutil.move(str(change_dir / prefix(q) / rel), str(dest))
         else:
-            # A split file: the reconciled entry carries the shipped part, and
-            # the change's file, with the deferred part, is archived.
+            # A changed, rebased or split file: the reconciled entry carries
+            # the text that shipped, and the change's file, as ratified, is
+            # archived.
             dest.write_text(text.rstrip("\n") + "\n")
     for d in sorted(change_dir.rglob("*"), reverse=True):
         if d.is_dir() and not any(d.iterdir()):

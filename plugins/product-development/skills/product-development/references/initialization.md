@@ -19,7 +19,7 @@ Each stage directory gets its own `AGENTS.md` that says when agents read the sta
 
 ## Running the script
 
-The initialization script lives at `scripts/init.sh` relative to this skill's root directory.
+The initialization script lives at `<skill-dir>/scripts/init.sh`, where `<skill-dir>` is the directory that holds this skill's `SKILL.md`, wherever the plugin is installed. It takes the project root as its argument. It copies no scripts into the project: the other scripts also run from the installed skill, with the project root as the working directory.
 
 ### Via agent orchestration
 
@@ -29,7 +29,7 @@ The initialization script lives at `scripts/init.sh` relative to this skill's ro
 4. Run the script with the collected values:
 
 ```bash
-scripts/init.sh /path/to/project \
+"<skill-dir>/scripts/init.sh" /path/to/project \
   --project-name "MyProject" \
   --surfaces "mobile,web" \
   --platform-scenario-example "Every invitee sees the event's current time." \
@@ -39,7 +39,7 @@ scripts/init.sh /path/to/project \
 ### Via standalone execution
 
 ```bash
-./scripts/init.sh /path/to/project
+"<skill-dir>/scripts/init.sh" /path/to/project
 ```
 
 The script prompts interactively for any values not provided as arguments.
@@ -47,7 +47,7 @@ The script prompts interactively for any values not provided as arguments.
 ### Non-interactive mode
 
 ```bash
-./scripts/init.sh /path/to/project --non-interactive
+"<skill-dir>/scripts/init.sh" /path/to/project --non-interactive
 ```
 
 Uses auto-detected and default values without prompting.
@@ -77,12 +77,21 @@ If the user doesn't have examples yet, the defaults are reasonable placeholders 
 
 After running the script:
 
-1. Review the generated files and adjust wording if needed
-2. Run the Product Constitution workflow before the Product Vision workflow
-3. Create and approve versioned `docs/product/constitution.md` through the Constitution Grill (use the immutable + supersede evolution strategy)
-4. Run the Product Vision workflow before the first PRD
-5. Create approved, versioned `docs/product/vision.md` through the Vision Grill (use the immutable + supersede evolution strategy)
-6. Draft the first PRD, in `docs/product/shaping/`, only after the Foundation Gate passes
+1. Generate the OKF indexes from the project root, both after agent orchestration and after standalone execution. They include the bundle root, `docs/product/index.md`, which declares `okf_version: "0.3"`; without it the profile check fails ([okf-profile.md](okf-profile.md#indexes)). The script prints this step instead of running it, because `okf-profile.py` needs PyYAML and, on a rerun over feature folders written with 0.1.0, must name them with `--pending` ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)):
+
+   ```bash
+   python3 "<skill-dir>/scripts/okf-profile.py" index docs/product
+   python3 "<skill-dir>/scripts/okf-profile.py" check docs/product
+   ```
+
+   Run them with a `python3` that has PyYAML: the project's dev shell if it provides one, a virtual environment with PyYAML installed, or `nix-shell -p 'python3.withPackages (ps: [ ps.pyyaml ])'`. Without PyYAML, `okf-profile.py` exits 2 and writes nothing. Setup is unfinished until `docs/product/index.md` exists, even with every scaffold file in place; Workflow Selection resumes it at this step.
+
+2. Review the generated files and adjust wording if needed
+3. Run the Product Constitution workflow before the Product Vision workflow
+4. Create and approve versioned `docs/product/constitution.md` through the Constitution Grill (use the immutable + supersede evolution strategy)
+5. Run the Product Vision workflow before the first PRD
+6. Create approved, versioned `docs/product/vision.md` through the Vision Grill (use the immutable + supersede evolution strategy)
+7. Draft the first PRD, in `docs/product/shaping/`, only after the Foundation Gate passes
 
 When running the Constitution Grill or Vision Grill, prefer `grill-with-docs` if it is installed. If it is missing, notify the user up front, recommend installing it for doc-aware interrogation, and continue with the built-in fallback only if the user declines installation or asks to proceed.
 

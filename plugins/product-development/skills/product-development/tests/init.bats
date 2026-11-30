@@ -412,7 +412,7 @@ EOF
   run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
   [ "$status" -eq 0 ]
   grep -q "Foundation Gate" <<< "$output"
-  [[ "$output" == *"2. Run the Product Constitution workflow to create approved, versioned docs/product/constitution.md"*"3. Run the Product Vision workflow to create approved, versioned docs/product/vision.md"* ]]
+  [[ "$output" == *"3. Run the Product Constitution workflow to create approved, versioned docs/product/constitution.md"*"4. Run the Product Vision workflow to create approved, versioned docs/product/vision.md"* ]]
   refute_grep -q "Start your first feature with: docs/product/features/{feature}/PRD.md" <<< "$output"
 }
 
@@ -618,14 +618,16 @@ EOF
 
 @test "a missing foundation document triggers the Foundation workflow only at PRD drafting" {
   grep -q "A missing foundation document does not trigger this workflow during ideas, discovery, design or other shaping work" "$SCRIPT_DIR/SKILL.md"
-  grep -q "The user asks to create, update or approve product-anchor docs" "$SCRIPT_DIR/SKILL.md"
+  grep -q "The user asks to create, update or approve foundation documents: the constitution or the vision" "$SCRIPT_DIR/SKILL.md"
+  refute_grep -qi "product-anchor\|anchor doc" "$SCRIPT_DIR/SKILL.md"
+  grep -q "Further foundation document types" "$SCRIPT_DIR/SKILL.md"
 }
 
 @test "promotion moves each change into its own directory and stops on a collision" {
   local promotion
   promotion=$(sed -n '/^### Promotion/,/^### Handoff$/p' "$SCRIPT_DIR/SKILL.md")
   grep -q 'moves the change.s approved documents from `docs/product/shaping/{feature}--{change}/` into `docs/product/features/{feature}/changes/{change}/`' <<< "$promotion"
-  grep -q 'if `features/{feature}/changes/{change}/` already exists' <<< "$promotion"
+  grep -qF 'if the change is named `archive` (reserved for the change archive), `features/{feature}/changes/{change}/` already exists' <<< "$promotion"
   grep -q "stop and ask the maintainer. Never overwrite a ratified document during promotion" <<< "$promotion"
   refute_grep -q "provisional" <<< "$promotion"
 }
@@ -663,16 +665,74 @@ EOF
   done
 }
 
+@test "init prints the OKF index step, and following it leaves a bundle that passes the profile check" {
+  run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
+  [ "$status" -eq 0 ]
+  local step="python3 \"$SCRIPT_DIR/scripts/okf-profile.py\" index docs/product"
+  grep -qF "$step" <<< "$output"
+  # Scaffolding alone leaves no bundle root, so the profile check fails.
+  run bash -c 'cd "$1" && python3 "$2/scripts/okf-profile.py" check docs/product' _ "$TEST_PROJECT" "$SCRIPT_DIR"
+  [ "$status" -eq 1 ]
+  grep -qF 'there is no index.md' <<< "$output"
+  # The printed step, run from the project root, completes the bundle.
+  run bash -c 'cd "$1" && eval "$2"' _ "$TEST_PROJECT" "$step"
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+  grep -qx 'okf_version: "0.3"' "$TEST_PROJECT/docs/product/index.md"
+  run bash -c 'cd "$1" && python3 "$2/scripts/okf-profile.py" check docs/product' _ "$TEST_PROJECT" "$SCRIPT_DIR"
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+  run bash -c 'cd "$1" && python3 "$2/scripts/open-questions.py" check docs/product' _ "$TEST_PROJECT" "$SCRIPT_DIR"
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+}
+
+@test "agent and standalone setup both generate the OKF indexes before Project Setup is done" {
+  local setup post
+  setup=$(sed -n '/^### Project Setup/,/^### Foundation workflow/p' "$SCRIPT_DIR/SKILL.md")
+  grep -qF 'python3 "<skill-dir>/scripts/okf-profile.py" index docs/product' <<< "$setup"
+  grep -qF '`docs/product/index.md` — the OKF bundle root' <<< "$setup"
+  post=$(sed -n '/^## Post-initialization/,/^When running the Constitution Grill/p' "$SCRIPT_DIR/references/initialization.md")
+  grep -qF 'python3 "<skill-dir>/scripts/okf-profile.py" index docs/product' <<< "$post"
+  grep -q "both after agent orchestration and after standalone execution" <<< "$post"
+}
+
 @test "Project Setup skips only when every scaffold file exists" {
   local setup
   setup=$(sed -n '/^### Project Setup/,/^### Foundation workflow/p' "$SCRIPT_DIR/SKILL.md")
   grep -q "Skip only when every scaffold file exists" <<< "$setup"
-  grep -q 're-run `scripts/init.sh`' <<< "$setup"
+  grep -qF 're-run `"<skill-dir>/scripts/init.sh" .` from the project root' <<< "$setup"
   refute_grep -q 'Skip if `docs/product/README.md` already exists' <<< "$setup"
-  grep -qE '^\| No `docs/product/` directory, or any scaffold file missing .*\| Project Setup \|$' "$SCRIPT_DIR/SKILL.md"
+  grep -qE '^\| No `docs/product/` directory, any scaffold file missing .*\| Project Setup' "$SCRIPT_DIR/SKILL.md"
   for file in README.md AGENTS.md ideas/AGENTS.md shaping/AGENTS.md features/AGENTS.md; do
     grep -qF "docs/product/$file" <<< "$setup"
   done
+}
+
+@test "a missing bundle root leaves Project Setup unfinished, resumed at index generation" {
+  local setup post
+  # Scaffolding writes all six scaffold files before the index step, and
+  # without PyYAML the index step exits 2 and writes no bundle root.
+  run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
+  [ "$status" -eq 0 ]
+  grep -qF "Project Setup is unfinished until docs/product/index.md exists" <<< "$output"
+  grep -qF "needs a python3 with PyYAML" <<< "$output"
+  mkdir -p "$TEST_PROJECT/no-yaml"
+  echo 'raise ImportError("no PyYAML here")' > "$TEST_PROJECT/no-yaml/yaml.py"
+  run bash -c 'cd "$1" && PYTHONPATH="$1/no-yaml" python3 "$2/scripts/okf-profile.py" index docs/product' _ "$TEST_PROJECT" "$SCRIPT_DIR"
+  [ "$status" -eq 2 ]
+  [ ! -e "$TEST_PROJECT/docs/product/index.md" ]
+  for file in README.md AGENTS.md ideas/AGENTS.md shaping/AGENTS.md features/AGENTS.md open-questions.md; do
+    [ -f "$TEST_PROJECT/docs/product/$file" ]
+  done
+  # So the skip condition and Workflow Selection count the bundle root too.
+  setup=$(sed -n '/^### Project Setup/,/^### Foundation workflow/p' "$SCRIPT_DIR/SKILL.md" | tr -s '\n ' '  ')
+  grep -qF 'and so does the bundle root, `docs/product/index.md`' <<< "$setup"
+  grep -qF 'If only `docs/product/index.md` is missing, Setup stopped before index generation' <<< "$setup"
+  grep -qF 'resume there with a `python3` that has PyYAML (`references/initialization.md#post-initialization`)' <<< "$setup"
+  grep -qE '^\| No `docs/product/` directory, any scaffold file missing \(.*\), or no bundle root \(`docs/product/index.md`\) \| Project Setup; with only the bundle root missing, resume at index generation \|$' "$SCRIPT_DIR/SKILL.md"
+  # The setup reference says how to get a Python with PyYAML, never Homebrew.
+  post=$(sed -n '/^## Post-initialization/,/^When running the Constitution Grill/p' "$SCRIPT_DIR/references/initialization.md" | tr -s '\n ' '  ')
+  grep -qF "nix-shell -p 'python3.withPackages (ps: [ ps.pyyaml ])'" <<< "$post"
+  grep -qF 'Setup is unfinished until `docs/product/index.md` exists' <<< "$post"
+  refute_grep -qi 'brew' "$SCRIPT_DIR/references/initialization.md" "$SCRIPT_DIR/SKILL.md" "$INIT_SCRIPT"
 }
 
 @test "changes to ratified specs go through shaping and promotion, not in-place edits" {

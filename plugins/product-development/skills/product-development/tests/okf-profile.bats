@@ -65,6 +65,31 @@ drop_key() {
 
 # --- Reference ---
 
+@test "every script invocation in SKILL.md, the references, the templates and init.sh's output uses the installed skill's path" {
+  local bare out
+  local -a docs
+  # A command line names the script, then a subcommand, path or flag. The
+  # scripts stay in the installed skill; init.sh copies none of them. The
+  # templates are scaffolded into projects, so they follow the same rule.
+  docs=("$SCRIPT_DIR/SKILL.md" "$SCRIPT_DIR"/references/*.md)
+  while IFS= read -r file; do docs+=("$file"); done < <(find "$SCRIPT_DIR/templates" -type f -name '*.tmpl')
+  bare=$(grep -nE '(^|[^>/[:alnum:]_-])(\./)?scripts/(open-questions|okf-profile|feature-tags)\.py"? [a-z./-]|(^|[^>/[:alnum:]_-])(\./)?scripts/init\.sh"? [a-z./-]' \
+    "${docs[@]}" || true)
+  [ -z "$bare" ] || { echo "$bare" >&2; return 1; }
+  # A script named with no path at all, then a subcommand, is bare too.
+  bare=$(grep -nE '(^|[^/[:alnum:]_-])(open-questions|okf-profile|feature-tags)\.py"? (index|check|blocking)' \
+    "${docs[@]}" || true)
+  [ -z "$bare" ] || { echo "$bare" >&2; return 1; }
+  # init.sh prints its next steps with the scripts' installed path.
+  mkdir -p "$WORK/project"
+  out=$("$SCRIPT_DIR/scripts/init.sh" "$WORK/project" --non-interactive --project-name "X")
+  bare=$(grep -E '(open-questions|okf-profile|feature-tags)\.py' <<< "$out" | grep -vF "\"$SCRIPT_DIR/scripts/" || true)
+  [ -z "$bare" ] || { echo "$bare" >&2; return 1; }
+  grep -qF 'python3 "<skill-dir>/scripts/open-questions.py" index docs/product' "$SCRIPT_DIR/templates/open-questions.md.tmpl"
+  grep -qF 'python3 "<skill-dir>/scripts/open-questions.py" check docs/product' "$SCRIPT_DIR/SKILL.md"
+  grep -qF '`scripts/init.sh` does not copy them into the project' "$SCRIPT_DIR/SKILL.md"
+}
+
 @test "profile reference names the closed type list and links the status tables it reuses" {
   [ -f "$REF" ]
   local type

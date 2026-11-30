@@ -50,19 +50,19 @@ Base the accounting on the evidence the Shipped entry links and on what the impl
 - **Changed:** it went live with a different meaning. A change in meaning needs the maintainer's approval of the text that shipped. An edit that keeps the meaning, such as clearer wording, is not a change.
 - **Deferred:** it did not go live. Each deferred item becomes a shaping item: a shaping document in `shaping/{feature}--{change}/`, with `x-amends: {feature}`, that starts from copies of the deferred text and files and links the archived change. Name the new change for what it delivers. It is shaped, ratified and canonized like any other change; nothing in it is ratified yet. A deferred spec unit keeps its ID in the archive as provenance, and IDs are never reused ([feature-bundles.md](feature-bundles.md#spec-units)): when the follow-up change's delta is drafted, it assigns the next free ID to a deferred addition. A deferred modification or removal keeps targeting the existing unit's ID: a deferred revision to `FR-02` still modifies `FR-02`.
 
-Then write the reconciled deltas, the deltas to be applied: deferred units are left out, and changed units carry the approved text. A partly shipped story or scenario file, an app-local file or a `DOCUMENT` entry is reconciled as [changes-and-deltas.md](changes-and-deltas.md#deferred-stories-and-scenarios) describes. The ratified deltas stay as they were, for the archive. The reconciled deltas are working copies: the canonization PR shows their effect on the feature spec, its body holds the accounting, and the Canonized log entry records the outcome.
+Then write the reconciled deltas, the deltas to be applied: deferred units are left out, and changed units carry the approved text. A story or scenario file that is partly shipped, or a whole-file unit that changed in meaning or was rebased, carries its reconciled text in its entry, so canonization writes that text at the feature root instead of moving the ratified file; it, an app-local file and a `DOCUMENT` entry are reconciled as [changes-and-deltas.md](changes-and-deltas.md#deferred-stories-and-scenarios) describes. The ratified deltas stay as they were, for the archive. The reconciled deltas are working copies: the canonization PR shows their effect on the feature spec, its body holds the accounting, and the Canonized log entry records the outcome.
 
 ### 2. Base check
 
 Run the base check ([changes-and-deltas.md](changes-and-deltas.md#base-check)) on the reconciled deltas against the current feature spec. Each modified or removed spec unit must still match the base text the delta recorded.
 
-If the feature spec has drifted, usually because another change was canonized after this one was ratified, the delta is rebased first, and the maintainer confirms any change in meaning. Write the rebase into the reconciled deltas only: the rebased entry records the unit as it now stands as its base text, and the change's edit on top of it as its new text. An `ADDED` ID that is now taken is renumbered.
+If the feature spec has drifted, usually because another change was canonized after this one was ratified, the delta is rebased first, and the maintainer confirms any change in meaning. Write the rebase into the reconciled deltas only: the rebased entry records the unit as it now stands as its base text, and the change's edit on top of it as its new text. A rebased story or scenario file does the same, with the whole file as both. An `ADDED` ID that is now taken is renumbered.
 
 Run it again against the latest feature spec on the default branch just before the canonization PR merges. If a change was canonized in the meantime, rebase again.
 
 ### 3. Apply the reconciled deltas
 
-Apply the reconciled deltas to the feature spec, and move the story and scenario files the reconciled deltas list to the feature root. A split file's reconciled text is written at the feature root; a deferred file stays with the change. App-local scenario files are restored or rewritten as the contract says; they don't move.
+Apply the reconciled deltas to the feature spec, and move the story and scenario files the reconciled deltas list to the feature root. A whole-file unit whose reconciled entry carries text, because it was split, changed or rebased, is written from that text at the feature root, and the change's own file stays with the change; a deferred file stays with the change. App-local scenario files are restored or rewritten as the contract says; they don't move.
 
 Check the result before going on:
 
@@ -75,9 +75,27 @@ A lineage change may empty another feature's bundle; [feature-bundles.md](featur
 
 ### 4. Archive the change
 
-Move what is left of the change to `changes/archive/YYYY-MM-DD-{change}/`, dated the day of canonization, with the ratified deltas intact. Set every document's OKF `status` in the archived change from `stable` to `deprecated`; change nothing else. Deferred story and scenario files stay in the archive, where the shaping item's copies came from.
+Move what is left of the change to `changes/archive/YYYY-MM-DD-{change}/`, dated the day of canonization. The ratified deltas keep their payloads: every `Text:`, `New text:` and base text stays as ratified, never the reconciled or rebased text, so the archive shows what the maintainer approved. Deferred story and scenario files stay in the archive, where the shaping item's copies came from. In the archived documents, set OKF `status` from `stable` to `deprecated`, and change no wording.
 
-The change is now Canonized. Regenerate the indexes from the project root, `python3 "<skill-dir>/scripts/okf-profile.py" index docs/product`, and run the profile checks.
+The move breaks relative links in both directions, so the same PR updates them; a rebased link changes its path, never its label or the text around it:
+
+- **Links into the change** from the rest of the bundle, including the back-links in the target rows of approved deferrals, whose `Deferred from` link points at a question row in the change.
+- **Links out of the archived change**, which gain one directory level, including the **Deferred to** links of its deferred rows, which must still reach their open target rows ([open-questions.md](open-questions.md#deferral)).
+
+The open-questions worked example walks both links through this move ([open-questions.md](open-questions.md#worked-example), step 3).
+
+The change is now Canonized. From the project root, regenerate the indexes, then check them, so a link the move broke or a stale index fails here instead of on the default branch:
+
+```bash
+python3 "<skill-dir>/scripts/open-questions.py" index --pending {unconverted} docs/product
+python3 "<skill-dir>/scripts/okf-profile.py" index --pending {unconverted} docs/product
+python3 "<skill-dir>/scripts/open-questions.py" check --pending {unconverted} docs/product
+python3 "<skill-dir>/scripts/okf-profile.py" check --pending {unconverted} docs/product
+```
+
+`--pending {unconverted}` stands for one `--pending` for each feature folder written with 0.1.0 that awaits modernization, so no command fails on such a folder or writes an index into it ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)). With no such folder, drop it.
+
+The open-questions index drops the archived change's rows, since the change archive is history, and keeps their open target rows. The generator refuses to run while any question link does not resolve.
 
 ### 5. Write the feature-log entry
 
@@ -93,7 +111,7 @@ Write "Nothing deferred." in the outcome when nothing was, and leave out a field
 
 ## The canonization PR
 
-One PR canonizes one change. It holds the applied deltas, the moved files, the archived change, the shaping items for deferrals, the Canonized log entry and the regenerated indexes. Its body holds the coverage table, the base-check result with any rebased unit, and the list of shaping items.
+One PR canonizes one change. It holds the applied deltas, the moved files, the archived change with its rebased links, the links into it, the shaping items for deferrals, the Canonized log entry and the regenerated OKF and open-questions indexes. Its body holds the coverage table, the base-check result with any rebased unit, and the list of shaping items.
 
 Opening it waits for the maintainer's approval, like every write to GitHub (`SKILL.md`, GitHub Writes). The maintainer confirms any change in meaning, any deferred item and any rebased delta before it merges, and the base check runs again just before the merge. When the project tracks changes on a board, the merge moves the change's item to Canonized ([board-mapping.md](board-mapping.md)).
 
