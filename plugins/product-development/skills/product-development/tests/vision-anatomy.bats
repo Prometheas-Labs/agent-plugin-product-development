@@ -185,6 +185,14 @@ assert "companion" not in (data.get("tags") or []), data
   grep -qF 'scripts/open-questions.py index' <<< "$split"
 }
 
+@test "splitting a vision keeps or reclassifies each moved row's Blocks target and rebases its links" {
+  split="$(section "Splitting an existing vision" | tr -s '\n ' '  ')"
+  grep -qF 'Blocks' <<< "$split"
+  grep -qF '`this document`' <<< "$split"
+  grep -qF '`vision.md`' <<< "$split"
+  grep -qiF 'rebase' <<< "$split"
+}
+
 @test "a PRD or TRD links only the market evidence relevant to its change" {
   market="$(section "Market context research note")"
   grep -qF 'A PRD or TRD' <<< "$market"
