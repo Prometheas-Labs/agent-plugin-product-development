@@ -32,7 +32,9 @@ Shared calendars are the product's core.
 
 ## Open Questions
 
-None.
+| ID | Question | Owner |
+|----|----------|-------|
+| <a name="oq-1"></a>OQ-1 | Can the owner share a calendar with a person who has no account yet? | Product |
 
 ## Changelog
 

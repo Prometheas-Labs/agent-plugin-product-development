@@ -161,7 +161,7 @@ indexed_bundle() {
 # event-reminders conversion, after regenerating the open-questions index
 # as step 4 does. Fails on the first command that fails.
 finish_conversion() {
-  run python3 "$OPEN_QUESTIONS" index "$BUNDLE"
+  run python3 "$OPEN_QUESTIONS" index --feature event-reminders "$BUNDLE"
   [ "$status" -eq 0 ] || { echo "open-questions index: $output" >&2; return 1; }
   run python3 "$PROFILE" index --feature event-reminders "$BUNDLE"
   [ "$status" -eq 0 ] || { echo "profile index: $output" >&2; return 1; }
@@ -169,7 +169,7 @@ finish_conversion() {
   [ "$status" -eq 0 ] || { echo "profile check: $output" >&2; return 1; }
   run python3 "$VALIDATOR" "$BUNDLE"
   [ "$status" -eq 0 ] || { echo "validator: $output" >&2; return 1; }
-  run python3 "$OPEN_QUESTIONS" check "$BUNDLE"
+  run python3 "$OPEN_QUESTIONS" check --feature event-reminders "$BUNDLE"
   [ "$status" -eq 0 ] || { echo "open-questions check: $output" >&2; return 1; }
 }
 
@@ -320,11 +320,14 @@ EOF
   text=$(step 4)
   grep -q "Rebase every inbound link to a moved question" <<< "$text"
   grep -qF '../PRD.md#oq-1' <<< "$text"
-  grep -qF 'open-questions.py" index docs/product' <<< "$text"
-  grep -q "follows question links inside the change archive" <<< "$text"
-  # A broken link inside an original is an open decision, never an edit.
-  grep -q "don't edit the original" <<< "$text"
-  grep -q "as an open decision" <<< "$text"
+  grep -qF 'open-questions.py" index --feature {feature} docs/product' <<< "$text"
+  # History never blocks a live check: the archived originals' own links
+  # are not followed, and they are never edited; links into them are.
+  grep -q "doesn't follow the question links inside the archived originals" <<< "$text"
+  grep -q "never fails a check" <<< "$text"
+  grep -q "don't edit them" <<< "$text"
+  grep -q "A live document's link into the archive is checked like any other" <<< "$text"
+  refute_grep -q "as an open decision" <<< "$text"
 }
 
 @test "step 5 converts changelogs, decision ledgers and market details" {
@@ -355,7 +358,7 @@ EOF
   local text
   text=$(joined "$REF")
   grep -qF 'okf-profile.py" check --feature {feature} docs/product' <<< "$text"
-  grep -q "skips the other feature directories" <<< "$text"
+  grep -q "skip the other feature directories" <<< "$text"
   grep -q "After the last conversion, run the whole-bundle commands" <<< "$text"
   grep -qF 'okf-profile.py" check docs/product' <<< "$text"
   grep -qF 'okf-validate.py docs/product' <<< "$text"
@@ -396,6 +399,7 @@ EOF
   refute_grep -qF 'okf-profile.py" index docs/product' <<< "$block"
   grep -qF 'okf-profile.py" check --feature {feature} docs/product' <<< "$block"
   grep -qF 'python3 /tmp/okf-validate.py docs/product' <<< "$block"
+  grep -qF 'open-questions.py" check --feature {feature} docs/product' <<< "$block"
   local text
   text=$(joined "$REF")
   grep -q "gets an item in Shaping after the modernization PR merges" <<< "$text"
@@ -625,6 +629,135 @@ EOF
   [ "$status" -eq 0 ]
 }
 
+@test "open-questions: --feature skips the question tables of the folders not yet converted" {
+  grep -qF '| ID | Question | Owner |' "$OTHER_OLD/PRD.md"
+  indexed_bundle
+  local register="$BUNDLE/open-questions.md"
+  # Unscoped, both commands refuse the 0.1.0 table, and index writes nothing.
+  run python3 "$OPEN_QUESTIONS" check "$BUNDLE"
+  [ "$status" -eq 1 ]
+  grep -qF "features/calendar-sharing/PRD.md:" <<< "$output"
+  run python3 "$OPEN_QUESTIONS" index "$BUNDLE"
+  [ "$status" -eq 1 ]
+  grep -qF "features/calendar-sharing/PRD.md:" <<< "$output"
+  cmp "$BUNDLE_EXPECTED/open-questions.md" "$register"
+  # Scoped to the conversion, both pass, and the index is unchanged.
+  run python3 "$OPEN_QUESTIONS" index --feature event-reminders "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 0 ]
+  cmp "$BUNDLE_EXPECTED/open-questions.md" "$register"
+  run python3 "$OPEN_QUESTIONS" check --feature event-reminders "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 0 ]
+  diff -r "$OTHER_OLD" "$BUNDLE/features/calendar-sharing"
+}
+
+@test "open-questions: --feature keeps the questions of features already converted in the index" {
+  indexed_bundle
+  convert_other
+  cat >> "$BUNDLE/features/calendar-sharing/calendar-sharing-spec.md" <<'EOF'
+
+## Open Questions
+
+| ID | Question | Blocking level | Blocks | Resolution | Deferred to | Approval |
+|----|----------|----------------|--------|------------|-------------|----------|
+| <a name="oq-1"></a>OQ-1 | Can the owner share a calendar with a person who has no account yet? | none yet | this document | maintainer decision | — | — |
+EOF
+  run python3 "$OPEN_QUESTIONS" index "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 0 ]
+  local row='features/calendar-sharing/calendar-sharing-spec.md#oq-1'
+  grep -qF "$row" "$BUNDLE/open-questions.md"
+  cp "$BUNDLE/open-questions.md" "$WORK/register"
+  # A third folder still in the 0.1.0 layout, with its own question table.
+  mkdir -p "$BUNDLE/features/task-lists"
+  cp "$OTHER_OLD/PRD.md" "$BUNDLE/features/task-lists/PRD.md"
+  run python3 "$OPEN_QUESTIONS" check "$BUNDLE"
+  [ "$status" -eq 1 ]
+  grep -qF "features/task-lists/PRD.md:" <<< "$output"
+  # Scoped to event-reminders, calendar-sharing's question stays indexed.
+  run python3 "$OPEN_QUESTIONS" check --feature event-reminders "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 0 ]
+  run python3 "$OPEN_QUESTIONS" index --feature event-reminders "$BUNDLE"
+  [ "$status" -eq 0 ]
+  cmp "$WORK/register" "$BUNDLE/open-questions.md"
+}
+
+@test "open-questions: --feature still checks question links between the scope and the skipped folders" {
+  indexed_bundle
+  local spec="$BUNDLE/features/event-reminders/reminders.md"
+  local trd="$BUNDLE/features/calendar-sharing/TRD.md"
+  cp "$spec" "$WORK/spec"
+  cp "$trd" "$WORK/trd"
+  # A live document's link into a skipped folder must resolve.
+  printf '\nSee [sharing OQ-9](../calendar-sharing/PRD.md#oq-9).\n' >> "$spec"
+  run python3 "$OPEN_QUESTIONS" check --feature event-reminders "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 1 ]
+  grep -qF "features/event-reminders/reminders.md:" <<< "$output"
+  grep -qF "link ../calendar-sharing/PRD.md#oq-9 does not resolve" <<< "$output"
+  sed -i.bak 's|PRD.md#oq-9|PRD.md#oq-1|' "$spec"
+  run python3 "$OPEN_QUESTIONS" check --feature event-reminders "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 0 ]
+  cp "$WORK/spec" "$spec"
+  # A skipped folder's link into the scope must resolve too.
+  printf '\nSee [reminders OQ-3](../event-reminders/reminders.md#oq-3).\n' >> "$trd"
+  run python3 "$OPEN_QUESTIONS" check --feature event-reminders "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 1 ]
+  grep -qF "features/calendar-sharing/TRD.md:" <<< "$output"
+  grep -qF "link ../event-reminders/reminders.md#oq-3 does not resolve" <<< "$output"
+  # Its links within the skipped folders wait for its own conversion.
+  cp "$WORK/trd" "$trd"
+  printf '\nSee [PRD OQ-7](PRD.md#oq-7).\n' >> "$trd"
+  run python3 "$OPEN_QUESTIONS" check --feature event-reminders "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 0 ]
+}
+
+@test "open-questions: links inside the archived originals never fail a check; a live link into the archive does" {
+  indexed_bundle
+  local archive="$BUNDLE/features/event-reminders/changes/archive/2026-04-20-initial"
+  # A link that resolved from the feature folder breaks once the TRD is
+  # archived three levels down. The original stays as it is, and the check
+  # passes.
+  printf '\nSee [sharing OQ-1](../calendar-sharing/PRD.md#oq-1).\n' >> "$archive/TRD.md"
+  run python3 "$OPEN_QUESTIONS" check --feature event-reminders "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 0 ]
+  # Only the originals are exempt, identified as the profile identifies
+  # them: once the archive holds deltas/, the link is checked.
+  mkdir "$archive/deltas"
+  run python3 "$OPEN_QUESTIONS" check --feature event-reminders "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 1 ]
+  grep -qF "2026-04-20-initial/TRD.md:" <<< "$output"
+  rmdir "$archive/deltas"
+  # Any other file in the archive is checked as usual.
+  printf '# Notes\n\nSee [sharing OQ-1](../calendar-sharing/PRD.md#oq-1).\n' > "$archive/notes.md"
+  run python3 "$OPEN_QUESTIONS" check --feature event-reminders "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 1 ]
+  grep -qF "2026-04-20-initial/notes.md:" <<< "$output"
+  refute_grep -qF "2026-04-20-initial/TRD.md:" <<< "$output"
+  rm "$archive/notes.md"
+  # A live document's broken link into the archive fails.
+  printf '\nSee [original OQ-9](changes/archive/2026-04-20-initial/PRD.md#oq-9).\n' >> "$BUNDLE/features/event-reminders/reminders.md"
+  run python3 "$OPEN_QUESTIONS" check --feature event-reminders "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 1 ]
+  grep -qF "link changes/archive/2026-04-20-initial/PRD.md#oq-9 does not resolve" <<< "$output"
+}
+
+@test "open-questions: --feature refuses a feature directory that does not exist" {
+  indexed_bundle
+  run python3 "$OPEN_QUESTIONS" check --feature missing "$BUNDLE"
+  [ "$status" -eq 2 ]
+  grep -qF "features/missing" <<< "$output"
+}
+
 # --- The fixture: the 0.1.0 start state ---
 
 @test "fixture start: the 0.1.0 folder has a changelog table, a status field and a committed plan" {
@@ -793,14 +926,16 @@ EOF
   # The register's index lists the moved question.
   grep -qF 'shaping/event-reminders--sms-reminders/sms-reminders.md#oq-1' "$BUNDLE_EXPECTED/open-questions.md"
   indexed_bundle
-  run python3 "$SCRIPT_DIR/scripts/open-questions.py" check "$BUNDLE"
+  run python3 "$OPEN_QUESTIONS" check --feature event-reminders "$BUNDLE"
   echo "$output"
   [ "$status" -eq 0 ]
   # With the story's link left pointing at the PRD's old path, the check fails.
   sed -i.bak 's|(../sms-reminders.md#oq-1)|(../PRD.md#oq-1)|' "$BUNDLE/shaping/event-reminders--sms-reminders/stories/US-001-get-reminded.md"
-  run python3 "$SCRIPT_DIR/scripts/open-questions.py" check "$BUNDLE"
+  run python3 "$OPEN_QUESTIONS" check --feature event-reminders "$BUNDLE"
   echo "$output"
   [ "$status" -eq 1 ]
+  grep -qF "stories/US-001-get-reminded.md:" <<< "$output"
+  grep -qF "link ../PRD.md#oq-1 does not resolve" <<< "$output"
 }
 
 @test "converted: the market detail ends up in a research note" {
@@ -935,6 +1070,14 @@ EOF
   grep -qF "features/calendar-sharing/TRD.md: no type" <<< "$output"
   # Every problem is in the folder not yet converted.
   refute_grep -vE '^features/calendar-sharing/|^[0-9]+ profile problems' <<< "$output"
+  # The unscoped open-questions check fails on its 0.1.0 question table, and
+  # only on that.
+  run python3 "$OPEN_QUESTIONS" check "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 1 ]
+  grep -qF "features/calendar-sharing/PRD.md:" <<< "$output"
+  grep -qF "open-questions table must have exactly the columns" <<< "$output"
+  refute_grep -vE '^features/calendar-sharing/' <<< "$output"
 }
 
 @test "converted: after the last conversion, the whole-bundle profile check and the pinned validator pass" {
@@ -956,6 +1099,10 @@ EOF
   echo "$output"
   [ "$status" -eq 0 ]
   [[ "$output" == *"0 errors"* ]]
+  # Its 0.1.0 question table is history now, in the archive.
+  run python3 "$OPEN_QUESTIONS" check "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 0 ]
 }
 
 @test "converted: the bundle conforms to OKF v0.3 under the pinned upstream validator" {

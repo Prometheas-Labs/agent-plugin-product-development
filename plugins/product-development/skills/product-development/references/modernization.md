@@ -8,7 +8,7 @@ A codebase with no specs at all is a retrofit, not a modernization: see #47 (the
 
 Convert one feature folder at a time, in one pull request per folder, the modernization PR. The agent drafts each step and the maintainer decides: the maintainer rules on every mismatch between the documents and the code, and approves every retirement. Nothing is converted automatically. Opening the modernization PR waits for the maintainer's approval, like every write to GitHub (`SKILL.md`, GitHub Writes), and the maintainer merges it.
 
-Until the last folder is converted, the folders still in the 0.1.0 layout fail the profile checks, because their documents have no front matter. Each modernization PR therefore checks its own conversion with the scoped profile check, which skips the other feature directories, and the whole bundle is checked after the last conversion ([Finishing the modernization PR](#finishing-the-modernization-pr)).
+Until the last folder is converted, the folders still in the 0.1.0 layout fail the profile checks, because their documents have no front matter, and the open-questions checks, because their question tables use the 0.1.0 columns. Each modernization PR therefore regenerates indexes and checks its own conversion with scoped commands, which skip the other feature directories, and the whole bundle is checked after the last conversion ([Finishing the modernization PR](#finishing-the-modernization-pr)).
 
 Before step 1:
 
@@ -60,13 +60,15 @@ List every story and scenario file the change carries in its delta, as the delta
 
 Approval under 0.1.0 doesn't carry over: the change reaches `features/{feature}/changes/` only through its own promotion PR, after its PRD, TRD, stories and scenarios are drafted and approved like any other change. A 0.1.0 PRD still marked as a draft, never approved, is handled the same way.
 
-Live open questions in the original documents move to the shaping document they now concern, or to the register, `docs/product/open-questions.md` ([open-questions.md](open-questions.md)), with a blocking level and a resolution method. Each takes the next number in its new home and names the original it came from. Rebase every inbound link to a moved question, such as a story's `../PRD.md#oq-1`, to the question's new home, then regenerate the open-questions index:
+Live open questions in the original documents move to the shaping document they now concern, or to the register, `docs/product/open-questions.md` ([open-questions.md](open-questions.md)), with a blocking level and a resolution method. Each takes the next number in its new home and names the original it came from. Rebase every inbound link to a moved question, such as a story's `../PRD.md#oq-1`, to the question's new home, then regenerate the open-questions index, scoped like the profile check:
 
 ```bash
-python3 "<skill-dir>/scripts/open-questions.py" index docs/product
+python3 "<skill-dir>/scripts/open-questions.py" index --feature {feature} docs/product
 ```
 
-`open-questions.py` follows question links inside the change archive too, so every question link in the archived originals must still resolve. A link between the archived PRD and TRD does, because they move together. If an original's own relative link to a question elsewhere breaks once it is archived, don't edit the original: keeping its bytes comes first. List the broken link in the modernization PR body as an open decision for the maintainer.
+With `--feature`, the script doesn't validate the question tables of the other feature directories, since a folder not yet converted holds 0.1.0 tables, but it still indexes a valid table there, so the questions of features converted earlier stay in the index. It checks question links in the scope, links from the scope into the other folders, and their links into the scope.
+
+`open-questions.py` doesn't follow the question links inside the archived originals, the PRD and TRD that the profile checks skip, identified the same way. They are history, and history never blocks a live check: a link in them that breaks once they are archived, such as a relative link to a question in another folder, never fails a check, and you don't edit them to fix it. A live document's link into the archive is checked like any other.
 
 ### 5. Convert the history
 
@@ -104,17 +106,18 @@ Regenerate the indexes and check the conversion from the project root: the scope
 python3 "<skill-dir>/scripts/okf-profile.py" index --feature {feature} docs/product
 python3 "<skill-dir>/scripts/okf-profile.py" check --feature {feature} docs/product
 python3 /tmp/okf-validate.py docs/product
-python3 "<skill-dir>/scripts/open-questions.py" check docs/product
+python3 "<skill-dir>/scripts/open-questions.py" check --feature {feature} docs/product
 ```
 
-The scoped commands cover `features/{feature}/` and everything outside the feature directories, such as `shaping/`, `research/` and the files directly in `features/`; they skip the other feature directories and name each one they skip. Index generation takes the same scope, so it writes no `index.md` into a folder not yet converted, which is left byte for byte as it was. Folders not yet converted still fail the whole-bundle check, so a modernization PR does not run it while any remain. The validator passes with them: it only warns that a file without front matter is not a concept.
+The scoped commands cover `features/{feature}/` and everything outside the feature directories, such as `shaping/`, `research/` and the files directly in `features/`; they skip the other feature directories and name each one they skip. Index generation takes the same scope, so it writes no `index.md` into a folder not yet converted, which is left byte for byte as it was. Folders not yet converted still fail the whole-bundle checks, the profile check on their missing front matter and the open-questions check on their 0.1.0 tables, so a modernization PR does not run them while any remain. The validator passes with them: it only warns that a file without front matter is not a concept.
 
-After the last conversion, run the whole-bundle commands: index generation and the profile check without `--feature`, and the validator again. From then on CI runs the checks on the whole bundle.
+After the last conversion, run the whole-bundle commands: index generation, the profile check and the open-questions check without `--feature`, and the validator again. From then on CI runs the checks on the whole bundle.
 
 ```bash
 python3 "<skill-dir>/scripts/okf-profile.py" index docs/product
 python3 "<skill-dir>/scripts/okf-profile.py" check docs/product
 python3 /tmp/okf-validate.py docs/product
+python3 "<skill-dir>/scripts/open-questions.py" check docs/product
 ```
 
 Before asking the maintainer to merge, confirm:
@@ -126,7 +129,7 @@ Before asking the maintainer to merge, confirm:
 - each market detail is in a research note;
 - the log carries every changelog row and every mismatch ruling;
 - no plan remains;
-- every concept's OKF `type` and `status` match its path, and the scoped profile check passes, or the whole-bundle checks after the last conversion.
+- every concept's OKF `type` and `status` match its path, and the scoped profile and open-questions checks pass, or the whole-bundle checks after the last conversion.
 
 The PR body holds the accounting, each mismatch with the maintainer's ruling, and each retirement with the maintainer's approval. When the project tracks changes on a board, the change carried forward gets an item in Shaping after the modernization PR merges, which puts its shaping directory on the default branch, and only once the maintainer approves the board write ([board-mapping.md](board-mapping.md#board-moves); `SKILL.md`, GitHub Writes).
 
@@ -149,7 +152,7 @@ Its Problem section also cites a March 2026 survey and says competing shared-cal
 
 **3. Rule.** FR-2 is a mismatch. The plan records a usability test in which five of six testers had forgotten a reminder that arrived 30 minutes ahead. The maintainer rules the code right, and FR-2 reads "The reminder arrives 10 minutes before the event starts." The ruling applies to `US-001`'s criterion and the lead-time scenario, which state 10 minutes and 13:50. The ruling is a Decision entry; it is not consequential, so no ADR.
 
-**4. Carry forward.** FR-4 starts `shaping/event-reminders--sms-reminders/`: a shaping document that quotes FR-4 and the PRD's privacy note, a draft delta that adds the requirement as FR-5, since FR-4 stays with the archive, and the split `US-001` and scenario file, each with its SMS item added back and listed in the delta as a `MODIFIED` whole-file unit. The PRD's open question on SMS consent, OQ-1, moves to the shaping document's Open Questions table, and the link to it from `US-001`'s SMS criterion is rebased from `../PRD.md#oq-1` to `../sms-reminders.md#oq-1`. The TRD's link to the question, `PRD.md#oq-1`, still resolves in the archive. The change is not ratified; it needs its own promotion PR.
+**4. Carry forward.** FR-4 starts `shaping/event-reminders--sms-reminders/`: a shaping document that quotes FR-4 and the PRD's privacy note, a draft delta that adds the requirement as FR-5, since FR-4 stays with the archive, and the split `US-001` and scenario file, each with its SMS item added back and listed in the delta as a `MODIFIED` whole-file unit. The PRD's open question on SMS consent, OQ-1, moves to the shaping document's Open Questions table, and the link to it from `US-001`'s SMS criterion is rebased from `../PRD.md#oq-1` to `../sms-reminders.md#oq-1`. The TRD's link to the question, `PRD.md#oq-1`, still resolves in the archive. `calendar-sharing`'s PRD keeps its 0.1.0 Open Questions table; the scoped open-questions commands skip it. The change is not ratified; it needs its own promotion PR.
 
 **5. Convert.** The four changelog rows become four Recorded in 0.1.0 entries under 2026-04-20 and 2026-05-11. The survey and the competitor detail go to `research/2026-03-16-reminder-survey.md`.
 
