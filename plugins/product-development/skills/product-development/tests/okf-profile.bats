@@ -344,6 +344,24 @@ EOF
   refute_grep -qE '^(README|AGENTS|CONTEXT)\.md:' <<< "$output"
 }
 
+@test "README.md and AGENTS.md are never concepts, even with concept-like front matter" {
+  local file
+  for file in README.md AGENTS.md; do
+    rm -rf "$BUNDLE" && cp -R "$FIXTURE" "$BUNDLE"
+    printf '%s\n' '---' 'type: research-note' 'title: Posing as a concept' \
+        'description: A guidance file with concept metadata.' 'status: stable' '---' \
+      | cat - "$FIXTURE/$file" > "$BUNDLE/$file"
+    run python3 "$PROFILE" index "$BUNDLE"
+    [ "$status" -eq 0 ]
+    refute_grep -q 'Posing as a concept' "$BUNDLE/index.md"
+    grep -q "^\* \[$file\]($file) - " "$BUNDLE/index.md" \
+      || { echo "$file is not under Other files" >&2; cat "$BUNDLE/index.md" >&2; return 1; }
+    run python3 "$PROFILE" check "$BUNDLE"
+    [ "$status" -eq 1 ] || { echo "$file with a type passed" >&2; return 1; }
+    [[ "$output" == *"$file: not a concept; remove its type"* ]] || { echo "$output" >&2; return 1; }
+  done
+}
+
 @test "status must match the path" {
   # file|wrong status|status the path gives
   local row file wrong want

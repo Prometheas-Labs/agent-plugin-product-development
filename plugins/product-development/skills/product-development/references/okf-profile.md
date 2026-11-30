@@ -24,7 +24,7 @@ ADRs, engineering references and test code stay outside `docs/product/`. Links t
 |------|------|--------------|
 | `index.md` | Generated directory listing, in every directory | Root only |
 | `log.md` | Feature log in a feature bundle, lineage log in `features/`; reserved at every level | None |
-| `README.md`, `AGENTS.md`, `CONTEXT.md` | Guidance for readers and agents, and the product glossary. Not concepts | None |
+| `README.md`, `AGENTS.md`, `CONTEXT.md` | Guidance for readers and agents, and the product glossary. Never concepts, whatever their front matter says | None; never a `type` |
 | Any other `.md` file | A product document: an OKF concept | Required |
 | `.feature` files and other non-Markdown files | Assets; a link or a delta may name them | None |
 | Names that start with `.` | Not part of the bundle | — |
@@ -118,7 +118,7 @@ When the bundle has no root `index.md`, the generator writes one that declares `
 
 Two checks run on the bundle, and they stay separate:
 
-- **Profile checks**, this skill's rules: `python3 scripts/okf-profile.py check docs/product`. They check that the root declares `okf_version: "0.3"`; that every Markdown file other than the reserved files, `README.md`, `AGENTS.md` and `CONTEXT.md` has a `type`, and that it is on the closed list; that `title`, `description` and `status` are present; that `status` matches the path; that `tags` is a list and a vision companion carries `companion`; and that every index is fresh.
+- **Profile checks**, this skill's rules: `python3 scripts/okf-profile.py check docs/product`. They check that the root declares `okf_version: "0.3"`; that every Markdown file other than the reserved files, `README.md`, `AGENTS.md` and `CONTEXT.md` has a `type`, and that it is on the closed list; that `README.md`, `AGENTS.md` and `CONTEXT.md` carry no `type`; that `title`, `description` and `status` are present; that `status` matches the path; that `tags` is a list and a vision companion carries `companion`; and that every index is fresh.
 - **OKF conformance**, generic OKF v0.3: the upstream validator, [`skills/okf-generate/scripts/validate.py`](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py), pinned to commit `527e81aff55992be21507e97004286789126f88c`. It checks that front matter parses as YAML and that `index.md` and `log.md` follow their reserved formats. It needs PyYAML.
 
 ```bash

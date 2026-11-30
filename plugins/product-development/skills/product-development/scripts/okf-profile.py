@@ -55,7 +55,8 @@ TYPES = (
     "open-questions",
 )
 
-# Markdown files that carry no type keep their roles; they are not concepts.
+# Guidance files keep their roles: they are never concepts, whatever their
+# front matter says, and must not carry a type.
 NOT_CONCEPTS = {"README.md", "AGENTS.md", "CONTEXT.md"}
 RESERVED = {"index.md", "log.md"}
 
@@ -160,7 +161,7 @@ def directories(bundle: Path) -> list[Path]:
 
 
 def is_concept(path: Path) -> bool:
-    if path.suffix != ".md" or path.name in RESERVED:
+    if path.suffix != ".md" or path.name in RESERVED or path.name in NOT_CONCEPTS:
         return False
     try:
         meta = front_matter(path)
@@ -390,10 +391,12 @@ def check_document(bundle: Path, path: Path) -> list[str]:
     except UnicodeDecodeError:
         return [f"{rel}: not UTF-8 text"]
 
+    if path.name in NOT_CONCEPTS:
+        if values and "type" in values:
+            return [f"{rel}: not a concept; remove its type (README.md, AGENTS.md and CONTEXT.md keep their roles)"]
+        return []
     concept_type = values.get("type") if values else None
     if blank(concept_type):
-        if path.name in NOT_CONCEPTS:
-            return []
         return [
             f"{rel}: no type; every product document has front matter with a type from the closed list "
             "(README.md, AGENTS.md and CONTEXT.md excepted)"
