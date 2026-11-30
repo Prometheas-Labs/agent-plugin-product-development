@@ -100,6 +100,7 @@ stage_fixture() {
   text=$(joined "$REF")
   grep -q "Land it on the default branch when the signal fires, before canonization starts" <<< "$text"
   grep -q "If the feature log already has a Shipped entry for the change, reuse it" <<< "$text"
+  grep -q "Until it lands, the repository and the board still record the change as Ratified" <<< "$text"
   # The canonization PR carries the Canonized entry only.
   local pr
   pr=$(sed -n '/^## The canonization PR/,/^## Worked example/p' "$REF" | tr -s '\n ' '  ')
@@ -122,20 +123,24 @@ stage_fixture() {
   refute_grep -q "in the order they shipped" <<< "$text"
   grep -q "in the order the maintainer recorded for them at the overlap check" <<< "$text"
   grep -q "ask the maintainer which order to use" <<< "$text"
+  grep -q "Check the recorded order as soon as either of the overlapping changes ships" <<< "$text"
+  grep -q "If a change ships while a change ordered before it is still Ratified, ask the maintainer before canonizing the one that shipped" <<< "$text"
 }
 
 @test "the coverage check records each scenario's outcome but applies the file as a whole-file unit" {
   local text
   text=$(joined "$REF")
   grep -q "each scenario in each scenario file, with its own outcome" <<< "$text"
-  grep -q "the file is still applied as one whole-file unit" <<< "$text"
+  grep -q "the file is still applied as one whole-file unit, its entry carrying only the shipped scenarios" <<< "$text"
+  grep -q "if every scenario in the file is deferred, the reconciled deltas drop its entry and the file stays in the archived change" <<< "$text"
 }
 
 @test "a deferred requirement keeps its ID as provenance and the follow-up takes the next free ID" {
   local text doc
   text=$(joined "$REF")
   grep -q "keeps its ID in the archive as provenance" <<< "$text"
-  grep -q "assigns the next free ID" <<< "$text"
+  grep -q "assigns the next free ID to a deferred addition" <<< "$text"
+  grep -q "A deferred modification or removal keeps targeting the existing unit's ID" <<< "$text"
   doc=$(joined "$SHAPING/travel-time-zones.md")
   refute_grep -qi "reserved" <<< "$doc"
   grep -q "FR-04 stays with the archived change as provenance" <<< "$doc"
