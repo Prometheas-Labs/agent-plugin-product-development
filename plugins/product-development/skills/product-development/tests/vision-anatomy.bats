@@ -136,14 +136,17 @@ section() {
 @test "the vision template carries OKF front matter for the vision" {
   [ -f "$TMPL" ]
   [ "$(sed -n 1p "$TMPL")" = "---" ]
-  front="$(sed -n '2,/^---$/p' "$TMPL")"
-  grep -qx 'type: vision' <<< "$front"
-  grep -qx 'status: stable' <<< "$front"
-  grep -q '^title: ' <<< "$front"
-  grep -q '^description: ' <<< "$front"
-  refute_grep -x -- '- companion' <<< "$front"
-  # A second ": " in a plain value makes the front matter invalid YAML.
-  refute_grep -E '^[a-z_]+: .*: ' <<< "$front"
+  close="$(awk 'NR > 1 && $0 == "---" { print NR; exit }' "$TMPL")"
+  [ -n "$close" ] || { echo "front matter has no closing ---" >&2; return 1; }
+  sed -n "2,$((close - 1))p" "$TMPL" | python3 -c '
+import sys, yaml
+data = yaml.safe_load(sys.stdin)
+assert isinstance(data, dict), data
+assert data.get("type") == "vision", data
+assert data.get("status") == "stable", data
+assert data.get("title") and data.get("description"), data
+assert "companion" not in (data.get("tags") or []), data
+'
 }
 
 @test "the vision template links the approved snapshot apart from what it supersedes" {
