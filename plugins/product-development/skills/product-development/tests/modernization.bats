@@ -184,6 +184,15 @@ EOF
   grep -q "feature-log entry records the move" <<< "$text"
 }
 
+@test "step 1 dates the archive without a Created header from the initial changelog row, else the creation commit" {
+  local text
+  text=$(step 1)
+  grep -qF "the PRD's \`**Created:**\` header" <<< "$text"
+  grep -q "the date of the changelog's initial row" <<< "$text"
+  grep -q "else the date of the commit that created the PRD" <<< "$text"
+  grep -qF 'git log --diff-filter=A --follow --format=%as' <<< "$text"
+}
+
 @test "step 2 derives the feature spec from shipped behavior only, with stable IDs" {
   local text
   text=$(step 2)
@@ -730,8 +739,16 @@ EOF
 }
 
 @test "converted: after the last conversion, the whole-bundle profile check and the pinned validator pass" {
+  # calendar-sharing has no Created header: its archive takes the date of
+  # its changelog's initial row.
+  refute_grep -q '^\*\*Created:\*\*' "$OTHER_OLD/PRD.md"
+  local date
+  date=$(changelog_rows "$OTHER_OLD/PRD.md" | awk -F'|' '$2 == "Initial version" { print $1 }')
+  [ "$date" = "2026-03-02" ]
   indexed_bundle
-  convert_other
+  convert_other "$date"
+  [ -f "$BUNDLE/features/calendar-sharing/changes/archive/2026-03-02-initial/PRD.md" ]
+  cmp "$OTHER_OLD/PRD.md" "$BUNDLE/features/calendar-sharing/changes/archive/2026-03-02-initial/PRD.md"
   python3 "$PROFILE" index "$BUNDLE" >/dev/null
   run python3 "$PROFILE" check "$BUNDLE"
   echo "$output"
