@@ -48,7 +48,7 @@ Feature content moves through three stage directories. A document's stage, and s
 
 - The maintainer moves an idea to `shaping/` when they start shaping it.
 - A PRD is drafted in `shaping/`. Merging the change's promotion PR ratifies the change and moves it into `features/{feature}/changes/{change}/`.
-- Implementation starts once the change's handoff has been sent: after ratification, once `open-questions.py blocking --level implementation` exits 0 for the change. That check also fails on an open design-level or `none yet` question that names the change.
+- Implementation starts once the change's handoff has been sent: after ratification, once the implementation-level open-questions check exits 0 for the change: `python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product {feature}/{change} --level implementation`, run from the project root, where `<skill-dir>` is the installed product-development skill's directory. That check also fails on an open design-level or `none yet` question that names the change.
 - When the change ships, canonization reconciles its deltas with what shipped, applies the reconciled deltas to the feature spec and archives the change. The product-development skill's canonization workflow (`references/canonization.md` in the installed skill) has the steps.
 - Code alone never admits a spec to `features/`.
 - Each stage directory has an `AGENTS.md` that says when agents read it and when they stay out.
@@ -78,7 +78,7 @@ Surface Scenarios (extend with interaction-specific behaviors, written before pr
   ↓
 Promotion PR (opened with the maintainer's approval; merge ratifies the change, moves it into features/{feature}/changes/{change}/ and lists its app-local scenarios)
   ↓
-Handoff (drafted at ratification, sent once `open-questions.py blocking --level implementation` exits 0; implementation starts here)
+Handoff (drafted at ratification, sent once the implementation-level open-questions check exits 0; implementation starts here)
   ↓
 Step Definitions (automate scenarios as executable tests)
   ↓
