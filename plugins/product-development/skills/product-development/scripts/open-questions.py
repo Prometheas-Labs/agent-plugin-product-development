@@ -663,7 +663,11 @@ def main(argv=None):
             action="append",
             default=[],
             metavar="FEATURE",
-            help="skip features/FEATURE/, a feature folder still in the 0.1.0 layout that awaits modernization; repeatable",
+            help=(
+                "features/FEATURE/ is still in the 0.1.0 layout and awaits modernization: "
+                "its tables are not validated and the rows of tables still in the 0.1.0 format are skipped; "
+                "valid rows there still count; repeatable"
+            ),
         )
         command.add_argument("bundle", type=Path)
     commands[2].add_argument("target")

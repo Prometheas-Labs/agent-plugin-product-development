@@ -887,3 +887,15 @@ expect_refused() {
   run "$OQ" index "$B"
   [ "$status" -eq 0 ]
 }
+
+@test "--help says valid rows in a pending folder still count and only 0.1.0 tables are skipped" {
+  local command text
+  for command in index check blocking; do
+    run python3 "$OQ" "$command" --help
+    [ "$status" -eq 0 ]
+    text=$(tr -s '\n ' '  ' <<< "$output")
+    grep -qF "valid rows there still count" <<< "$text" || { echo "$command: $output" >&2; return 1; }
+    grep -qF "rows of tables still in the 0.1.0 format are skipped" <<< "$text"
+    refute_grep -qF "skip features/FEATURE/" <<< "$text"
+  done
+}
