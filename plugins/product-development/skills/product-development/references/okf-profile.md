@@ -29,7 +29,7 @@ ADRs, engineering references and test code stay outside `docs/product/`. Links t
 | `.feature` files and other non-Markdown files | Assets; a link or a delta may name them | None |
 | Names that start with `.` | Not part of the bundle | — |
 
-A symbolic link that resolves outside `docs/product/` is not part of the bundle either: OKF consumers do not follow one out of the bundle. The index generator neither reads nor lists it, and the profile check reports it. An `index.md` is always a regular file; the generator writes nothing while any `index.md` is a symbolic link.
+A symbolic link that resolves outside `docs/product/` is not part of the bundle either: OKF consumers do not follow one out of the bundle. The index generator neither reads nor lists it, and the profile check reports it. An `index.md` is always a regular file; the generator writes nothing while any `index.md` is a symbolic link. The bundle root is never a symbolic link either: the script refuses a bundle path that is one, or that passes through one, and exits 2.
 
 A `log.md` groups its entries under `## YYYY-MM-DD` date headings, the form OKF v0.3 requires, with a `###` heading for each entry. See [feature-bundles.md](feature-bundles.md#feature-log).
 
@@ -133,7 +133,7 @@ python3 /tmp/okf-validate.py docs/product
 
 The validator warns that `README.md`, `AGENTS.md` and `CONTEXT.md` are not concepts; that is expected. A bundle can pass the upstream validator and still fail the profile: a document with `type: roadmap` is conformant OKF but is not on the closed list. Run both in CI, and treat a profile failure or a validator error as a failed build.
 
-Both scripts exit 0 on success and 1 on a failure. Both need PyYAML. The profile script reads front matter as YAML, so a `null` value counts as missing and a quoted comma stays inside its tag.
+Both scripts exit 0 on success and 1 on a failure; the profile script exits 2 on a usage problem, such as a bundle path that is or passes through a symbolic link. Both need PyYAML. The profile script reads front matter as YAML, so a `null` value counts as missing and a quoted comma stays inside its tag.
 
 ## Consumers
 

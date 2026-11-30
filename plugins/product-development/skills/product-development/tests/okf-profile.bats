@@ -459,6 +459,39 @@ EOF
   [[ "$output" == *"index.md: a symbolic link"* ]]
 }
 
+@test "a symbolic link at the bundle root, or above it in the project, is refused" {
+  mkdir -p "$WORK/outside"
+  cp "$BUNDLE/ideas/index.md" "$WORK/ideas-index.orig"
+  printf '%s\n' '* stale' >> "$BUNDLE/ideas/index.md"
+  ln -s "$BUNDLE" "$WORK/outside/product"
+  local cmd
+  for cmd in check index "index --check"; do
+    # $cmd splits on purpose: "index --check" is two words.
+    run python3 "$PROFILE" $cmd "$WORK/outside/product"
+    echo "$output"
+    [ "$status" -eq 2 ] || { echo "$cmd followed the link" >&2; return 1; }
+    [[ "$output" == *"outside/product: a symbolic link; pass the bundle's real path"* ]]
+  done
+  grep -qx '\* stale' "$BUNDLE/ideas/index.md"
+
+  # A symbolic link above the bundle, inside the project, is refused too.
+  mkdir -p "$WORK/project/real"
+  mv "$BUNDLE" "$WORK/project/real/product"
+  ln -s real "$WORK/project/docs"
+  cd "$WORK/project"
+  run python3 "$PROFILE" check docs/product
+  echo "$output"
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"docs: a symbolic link"* ]]
+  run python3 "$PROFILE" index docs/product
+  [ "$status" -eq 2 ]
+  grep -qx '\* stale' "$WORK/project/real/product/ideas/index.md"
+  # The real path still works.
+  run python3 "$PROFILE" index real/product
+  [ "$status" -eq 0 ]
+  cmp "$WORK/ideas-index.orig" "$WORK/project/real/product/ideas/index.md"
+}
+
 @test "index skips dot directories" {
   mkdir "$BUNDLE/.drafts"
   printf '%s\n' '---' 'type: idea' '---' > "$BUNDLE/.drafts/x.md"

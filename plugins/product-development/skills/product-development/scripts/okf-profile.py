@@ -21,6 +21,9 @@ The script needs Python 3.9 or later and PyYAML, which the upstream OKF
 validator also needs. It reads front matter as YAML and applies the profile's
 rules to the typed values: a null or empty value is missing, and a tag list
 is a YAML list of strings. Keys the profile does not use are ignored.
+
+BUNDLE must not be a symbolic link, and neither may any directory named in a
+relative BUNDLE path: the script checks and writes the bundle where it is.
 """
 
 from __future__ import annotations
@@ -519,6 +522,21 @@ def check(bundle: Path) -> tuple[list[str], int]:
 # --- Command line ---
 
 
+def symlinked_path(bundle: Path) -> Path | None:
+    """The first symbolic link in the bundle path as given, or None. The
+    bundle itself is checked, and for a relative path every directory on
+    the way to it, which sits inside the project the script runs from. The
+    ancestors of an absolute path are outside what the caller names and are
+    left alone."""
+    steps = [bundle]
+    if not bundle.is_absolute():
+        steps = [Path(*bundle.parts[: n + 1]) for n in range(len(bundle.parts))]
+    for step in steps:
+        if step.is_symlink():
+            return step
+    return None
+
+
 class Parser(argparse.ArgumentParser):
     def error(self, message):
         self.print_usage(sys.stderr)
@@ -537,6 +555,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     bundle = args.bundle
+    link = symlinked_path(bundle)
+    if link is not None:
+        print(
+            f"okf-profile.py: {link}: a symbolic link; pass the bundle's real path, "
+            "the script never checks or writes through a link",
+            file=sys.stderr,
+        )
+        return 2
     if not bundle.is_dir():
         print(f"okf-profile.py: {bundle} is not a directory", file=sys.stderr)
         return 2
