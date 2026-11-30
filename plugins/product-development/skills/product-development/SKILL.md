@@ -266,6 +266,7 @@ These workflows run inside the lifecycle when their trigger arises. None of them
 - **Downstream comments** (`references/downstream-comments.md`): a decision affects work someone else owns later. The skill drafts the comments; posting waits for the maintainer's approval.
 - **Tech decisions** (`references/tech-decisions.md`): a TRD needs a technology choice. The decision lands in the change's TRD, with an ADR when it is consequential.
 - **Compliance research** (`references/compliance-research.md`): a requirement or decision depends on a law, regulation, standard or platform policy. Claims that land in a spec, TRD or ADR cite primary sources there.
+- **Feature tags** (`references/feature-tags.md`): code is written or reviewed for a ratified change, a feature is renamed, split, merged or dropped, or a project sets up the check. Code names its feature in an `@feature <feature-id>` tag or by a `features/<feature-id>/` path; `scripts/feature-tags.py check` fails on any tag or path that names a missing feature.
 
 ## GitHub Writes
 

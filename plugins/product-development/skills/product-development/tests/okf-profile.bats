@@ -439,6 +439,39 @@ EOF
   grep -qxF '* [Q\&amp;A, \&copy; and \~\~struck\~\~ text](entities.md) - Entities.' "$index"
 }
 
+@test "check rejects implementation code anywhere in the bundle" {
+  local file
+  for file in features/shared-calendars/sync.ts features/shared-calendars/scenarios/steps.PY \
+      shaping/prototype.rs ideas/notify.sh research/client.go research/tool.pyw; do
+    printf 'x\n' > "$BUNDLE/$file"
+  done
+  run python3 "$PROFILE" index "$BUNDLE"
+  [ "$status" -eq 0 ]
+  run python3 "$PROFILE" check "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 1 ]
+  for file in features/shared-calendars/sync.ts features/shared-calendars/scenarios/steps.PY \
+      shaping/prototype.rs ideas/notify.sh research/client.go research/tool.pyw; do
+    [[ "$output" == *"$file: implementation code; it lives outside docs/product/"* ]] \
+      || { echo "not reported: $file" >&2; return 1; }
+  done
+  [[ "$output" == *"6 profile problems"* ]]
+  grep -qF 'that no implementation code file sits in the bundle' <<< "$(joined "$REF")"
+}
+
+@test "check allows scenarios and document assets in the bundle" {
+  printf '<svg/>\n' > "$BUNDLE/features/shared-calendars/flow.svg"
+  printf 'png\n' > "$BUNDLE/features/shared-calendars/screen.png"
+  printf 'a,b\n' > "$BUNDLE/research/survey.csv"
+  printf '{}\n' > "$BUNDLE/research/responses.json"
+  run python3 "$PROFILE" index "$BUNDLE"
+  [ "$status" -eq 0 ]
+  run python3 "$PROFILE" check "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 0 ]
+  ls "$BUNDLE"/features/shared-calendars/scenarios/*.feature
+}
+
 @test "index and check never read through a symbolic link that leaves the bundle" {
   mkdir -p "$WORK/outside" "$BUNDLE/shaping/shared-calendars--leak"
   printf '%s\n' '---' 'type: idea' 'title: Outside secret' 'description: Leaked description.' \
