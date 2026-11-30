@@ -132,6 +132,21 @@ drop_row() {
   grep -q "open-questions.md" <<< "$text"
 }
 
+@test "the promotion PR opens only once the approved change is in shaping/ on the default branch" {
+  local skill promotion prep model
+  skill=$(sed -n '/^### Promotion$/,/^### Handoff$/p' "$SCRIPT_DIR/SKILL.md" | tr -s '\n ' '  ')
+  grep -qF 'Before the promotion PR opens, the approved change must be on the default branch in `docs/product/shaping/{feature}--{change}/`' <<< "$skill"
+  grep -q "in a PR of its own, opened with the maintainer's approval" <<< "$skill"
+  # The prerequisite comes before the step that opens the promotion PR.
+  [[ "$skill" == *"Before the promotion PR opens"*"open a promotion PR that moves"* ]]
+  prep=$(sed -n '/^## 1\. Prepare the promotion PR$/,/^## 2\./p' "$REFS/ratification.md" | tr -s '\n ' '  ')
+  grep -qF '**Shaping on the default branch.**' <<< "$prep"
+  [[ "$prep" == *"**Shaping on the default branch.**"*"**Collision check.**"* ]]
+  grep -q "the move from \`shaping/\` to \`features/\`" <<< "$prep"
+  model=$(joined "$REFS/board-mapping.md")
+  grep -qF 'opens only once the change is in `shaping/` on the default branch ([ratification.md](ratification.md#1-prepare-the-promotion-pr))' <<< "$model"
+}
+
 @test "ratification runs both checks again against the PR's final head and the current features tree" {
   local text
   text=$(joined "$REFS/ratification.md")

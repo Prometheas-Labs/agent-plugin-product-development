@@ -270,7 +270,7 @@ Run a drift check when the maintainer asks, before a planning or review session,
    promotion_prs
    ```
 
-   `gh pr list --json files` gives one path per renamed file, so it can't show a move from `shaping/` to `changes/`. `promotion_change` reads the pull request's files from the REST API instead (at `repos/$REPO/`, the repository named in [Setup](#setup), not whichever one the current directory belongs to), where a renamed file carries both `previous_filename` and `filename`, and counts a pull request as a promotion only when files leave `shaping/{feature}--{change}/` and arrive in `features/{feature}/changes/{change}/` for the same change. It stops if it read fewer files than the pull request's `changed_files`, since the files endpoint lists at most 3,000.
+   `gh pr list --json files` gives one path per renamed file, so it can't show a move from `shaping/` to `changes/`. `promotion_change` reads the pull request's files from the REST API instead (at `repos/$REPO/`, the repository named in [Setup](#setup), not whichever one the current directory belongs to), where a renamed file carries both `previous_filename` and `filename`, and counts a pull request as a promotion only when files leave `shaping/{feature}--{change}/` and arrive in `features/{feature}/changes/{change}/` for the same change. Those files leave `shaping/` because a promotion PR opens only once the change is in `shaping/` on the default branch ([ratification.md](ratification.md#1-prepare-the-promotion-pr)); a pull request that adds a change straight to `features/` shows no such move and is not detected. It stops if it read fewer files than the pull request's `changed_files`, since the files endpoint lists at most 3,000.
 
    Check that no promotion PR would close an issue:
 
