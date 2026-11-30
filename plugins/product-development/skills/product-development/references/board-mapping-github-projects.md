@@ -58,9 +58,9 @@ gh project item-create "$PROJECT" --owner "$OWNER" \
 
 Never add a promotion PR to the board.
 
-These helpers list the board, look up the IDs that `gh project item-edit` takes, find promotion PRs and check them for closing references. They were checked against `gh` 2.100. In `gh project item-list --format json`, each field's value sits under a key made from the field's name with only its first letter lowercased, so the "Spec state" field exports as `spec state` (a field named "Spec State" would export as `spec State`).
+These helpers list the board, look up the IDs that `gh project item-edit` takes, find promotion PRs and check them for closing references. They were checked against `gh` 2.100. In `gh project item-list --format json`, each field's value sits under a key made from the field's name with only its first letter lowercased, so the "Spec state" field exports as `spec state` (a field named "Spec State" would export as `spec State`). The helpers need bash: they use here-strings and `$'…'` quoting, which `sh` and Dash can't parse.
 
-```sh
+```bash
 PROJECT_ID=$(gh project view "$PROJECT" --owner "$OWNER" --format json --jq .id)
 FIELD_ID=$(gh project field-list "$PROJECT" --owner "$OWNER" --format json \
   --jq '.fields[] | select(.name == "Spec state") | .id')
@@ -118,17 +118,26 @@ set_spec_state() {
 # promotion_change <pr-number>: the change a pull request promotes, as
 # {feature}/{change}. A file counts when it leaves shaping/{feature}--{change}/
 # (renamed away or removed) and one arrives in features/{feature}/changes/{change}/
-# (renamed in or added), for the same feature and change.
+# (renamed in or added), for the same feature and change. Exits non-zero when
+# it reads fewer files than the pull request changed.
 promotion_change() {
-  local moves
+  local total moves got
+  total=$(gh api "repos/{owner}/{repo}/pulls/$1" --jq .changed_files) || return 1
+  # One "file" line per file read, then one line per move out of shaping or into changes.
   moves=$(gh api --paginate "repos/{owner}/{repo}/pulls/$1/files" --jq '.[]
-    | (select(.status == "renamed" or .status == "removed")
+    | "file",
+      (select(.status == "renamed" or .status == "removed")
        | (.previous_filename // .filename)
        | capture("^docs/product/shaping/(?<dir>[^/]+)/") | "from \(.dir)"),
       (select(.status == "renamed" or .status == "added")
        | .filename | select(startswith("docs/product/features/") and (contains("/changes/archive/") | not))
        | capture("^docs/product/features/(?<f>[^/]+)/changes/(?<c>[^/]+)/")
        | "to \(.f)--\(.c) \(.f)/\(.c)")') || return 1
+  got=$(grep -cx 'file' <<< "$moves")
+  if [ "$got" -ne "$total" ]; then
+    echo "promotion_change $1: read $got of $total files; check the rest by hand" >&2
+    return 1
+  fi
   printf '%s\n' "$moves" |
     awk '$1 == "from" { from[$2] = 1 } $1 == "to" { to[$2] = $3 }
          END { for (dir in to) if (dir in from) print to[dir] }' | sort
@@ -252,7 +261,7 @@ Run a drift check when the maintainer asks, before a planning or review session,
    promotion_prs
    ```
 
-   `gh pr list --json files` gives one path per renamed file, so it can't show a move from `shaping/` to `changes/`. `promotion_change` reads the pull request's files from the REST API instead (`gh api` fills `{owner}/{repo}` from the current repository), where a renamed file carries both `previous_filename` and `filename`, and counts a pull request as a promotion only when files leave `shaping/{feature}--{change}/` and arrive in `features/{feature}/changes/{change}/` for the same change.
+   `gh pr list --json files` gives one path per renamed file, so it can't show a move from `shaping/` to `changes/`. `promotion_change` reads the pull request's files from the REST API instead (`gh api` fills `{owner}/{repo}` from the current repository), where a renamed file carries both `previous_filename` and `filename`, and counts a pull request as a promotion only when files leave `shaping/{feature}--{change}/` and arrive in `features/{feature}/changes/{change}/` for the same change. It stops if it read fewer files than the pull request's `changed_files`, since the files endpoint lists at most 3,000.
 
    Check that no promotion PR would close an issue:
 

@@ -42,10 +42,10 @@ setup() {
   GH_SWAP=""
 }
 
-# Prints the GitHub reference's fenced sh block that contains the given text.
+# Prints the GitHub reference's fenced sh or bash block that contains the given text.
 doc_block() {
   awk -v want="$1" '
-    /^ *```sh$/ { inb = 1; buf = ""; hit = 0; next }
+    /^ *```(sh|bash)$/ { inb = 1; buf = ""; hit = 0; next }
     inb && /^ *```$/ { if (hit) printf "%s", buf; inb = 0; next }
     inb { buf = buf $0 "\n"; if (index($0, want)) hit = 1 }
   ' "$GITHUB"
@@ -436,6 +436,30 @@ load_helpers() {
     || { echo "got: $output" >&2; return 1; }
   grep -q 'gh api --paginate "repos/{owner}/{repo}/pulls/$1/files"' "$GITHUB"
   refute_grep -q 'files\[\]\.path' "$GITHUB"
+}
+
+@test "promotion_change stops when it reads fewer files than the pull request changed" {
+  load_helpers
+  run promotion_change 214
+  [ "$status" -eq 0 ]
+  [ "$output" = "shared-calendars/invite-expiry" ]
+  grep -qxF 'api repos/{owner}/{repo}/pulls/214' "$GH_CALLS"
+  # The REST files endpoint lists at most 3,000 files.
+  GH_SWAP='pr-214:pr-214-over-cap'
+  run promotion_change 214
+  [ "$status" -ne 0 ]
+  grep -q 'read 4 of 3500 files' <<< "$output"
+  GH_SWAP=""
+  GH_FAIL='api */pulls/214'
+  run promotion_change 214
+  [ "$status" -ne 0 ]
+  grep -q 'the files endpoint lists at most 3,000' <<< "$(joined "$GITHUB")"
+}
+
+@test "the helpers block is fenced as bash and says it needs bash" {
+  # Here-strings and $'...' quoting fail under sh and Dash.
+  [ "$(awk '/^```/ { fence = $0 } /^item_id\(\) \{/ { print fence; exit }' "$GITHUB")" = '```bash' ]
+  grep -q 'The helpers need bash' <<< "$(joined "$GITHUB")"
 }
 
 @test "closing_refs passes plain references and flags every way a merge closes an issue" {
