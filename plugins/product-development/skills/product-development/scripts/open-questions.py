@@ -14,7 +14,8 @@ blocking  Lists the open questions that hold <target> at a check point: those
           `none yet`. A change also carries the questions scoped to its
           own documents. Approved deferrals don't hold it. Exits 1 if any do.
           <target> is a change as `{feature}/{change}`, or a document path
-          relative to <docs/product>, with an optional `#anchor`.
+          relative to <docs/product>, with an optional `#anchor`, such as
+          the delivery-plan step `roadmap.md#broader-rollout`.
 
 Every command first validates each open-questions table and every link to a
 question anchor (`#oq-N`), and exits 1 on any problem. A table is an

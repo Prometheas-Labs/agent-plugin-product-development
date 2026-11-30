@@ -42,7 +42,7 @@ The maintainer moves an idea to `shaping/` when they start shaping it. A PRD is 
 7. Write surface-specific scenarios under `apps/{surface}/docs/features/{feature}/scenarios/` before promotion.
 8. Run the overlap check and the design-level open-questions check, then open a promotion PR that moves the approved change into `docs/product/features/{feature}/changes/{change}/` and lists each app-local scenario file it adds or changes. Run the overlap check and the design-level open-questions check again just before it merges. Its merge ratifies the change. If the destination already exists, stop and ask instead of overwriting.
 9. Step definitions are created during implementation under the relevant app.
-10. Before the project's ship signal fires, run the release-level open-questions check. When it fires, record it in the feature log, then canonize the change: run the base check, apply its deltas to the feature spec, move the story and scenario files its reconciled deltas list to the feature root and archive it under `changes/archive/`.
+10. Before the project's ship signal fires, run the release-level open-questions check on the change; before a delivery-plan step is executed, run it on the step. When the ship signal fires, record it in the feature log, then canonize the change: run the base check, apply its deltas to the feature spec, move the story and scenario files its reconciled deltas list to the feature root and archive it under `changes/archive/`.
 
 ## Specification evolution
 

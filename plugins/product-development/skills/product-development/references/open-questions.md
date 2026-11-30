@@ -14,7 +14,7 @@ What the question holds back, and when that is checked:
 |----------------|--------|---------|
 | `design` | Ratification of the change | When the promotion PR is prepared, and again just before it merges |
 | `implementation` | Sending the handoff | Before the handoff is sent |
-| `release` | The ship decision, or a step in the delivery plan | Before the ship signal fires, by whoever fires it. When merging the implementation PR is the ship signal, the implementation workflow checks before that merge. |
+| `release` | The ship decision, or a step in the delivery plan | Before the ship signal fires, by whoever fires it. When merging the implementation PR is the ship signal, the implementation workflow checks before that merge. A step in the delivery plan is checked before the step is executed. |
 | `none yet` | Nothing yet | Must be classified before the change's next check |
 
 A check passes when no open question that names its target sits at the checked level or an earlier one, and none is `none yet`. A design-level question that is still open at the handoff fails that check too: the change was ratified with it settled or deferred, so an open one means it was added later and needs a decision before work goes on. An approved deferral satisfies the check.

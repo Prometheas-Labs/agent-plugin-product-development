@@ -162,6 +162,16 @@ assert_index_links_resolve() {
   grep -qE '^\| About to fire the ship signal for a ratified change \| Release Check \|$' "$skill"
 }
 
+@test "the release check also runs before a delivery-plan step, by the step's path and anchor" {
+  local skill="$SCRIPT_DIR/SKILL.md" release
+  release=$(sed -n '/^### Release Check/,/^### Ship Signal and Canonization/p' "$skill")
+  grep -q "delivery-plan step" <<< "$release"
+  grep -qF 'scripts/open-questions.py blocking docs/product roadmap.md#broader-rollout --level release' <<< "$release"
+  grep -q "run both checks" <<< "$release"
+  grep -qE '^\| About to execute a step in the delivery plan \| Release Check \|$' "$skill"
+  grep -q "A step in the delivery plan is checked before the step is executed" <<< "$(joined "$REF")"
+}
+
 @test "docs/development.md lists this suite" {
   grep -qF "nix develop -c bats plugins/product-development/skills/product-development/tests/open-questions.bats" "$REPO_ROOT/docs/development.md"
 }
@@ -325,6 +335,17 @@ assert_index_links_resolve() {
   [ "$status" -eq 1 ]
   [[ "$output" == *"$EXTEND"*"invite-expiry/PRD.md#oq-2 does not resolve"* ]]
   [[ "$output" == *"features/shared-calendars/changes/invite-expiry/PRD.md"*"shaping.md#oq-1 does not resolve"* ]]
+}
+
+@test "a release check on a delivery-plan step lists the questions that name the step" {
+  run "$OQ" blocking "$B" roadmap.md#invitation-extension --level release
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"open-questions.md#oq-2  release"* ]]
+  [[ "$output" != *"open-questions.md#oq-1"* ]]
+
+  run "$OQ" blocking "$B" roadmap.md#broader-rollout --level release
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"No open question holds roadmap.md#broader-rollout"* ]]
 }
 
 @test "a product-wide release question blocks only its named target" {

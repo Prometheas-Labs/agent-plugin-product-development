@@ -192,11 +192,13 @@ Check for collisions before moving anything: if `features/{feature}/changes/{cha
 
 ### Release Check
 
-**Trigger:** Someone is about to fire the ship signal for a ratified change: merge the implementation PR, cut the release, or widen the feature flag to everyone, whichever the project names.
+**Trigger:** Someone is about to fire the ship signal for a ratified change (merge the implementation PR, cut the release, or widen the feature flag to everyone, whichever the project names), or to execute a step in the delivery plan.
 
 **Process:** Whoever will fire the ship signal runs the release-level open-questions check (`references/open-questions.md`), `scripts/open-questions.py blocking docs/product {feature}/{change} --level release`: no open `design`, `implementation`, `release` or `none yet` question may name the change unless its deferral is approved. When merging the implementation PR is the ship signal, the implementation workflow runs this check before that merge.
 
-**Gate:** Do not fire the ship signal until the check passes.
+Release questions can also name a delivery-plan step, by path and anchor. Before executing a delivery-plan step, run the same check on the step: `scripts/open-questions.py blocking docs/product roadmap.md#broader-rollout --level release`. When that step fires a change's ship signal, run both checks, the change's and the step's.
+
+**Gate:** Do not fire the ship signal until its checks pass, and do not execute a delivery-plan step until its check passes.
 
 ### Ship Signal and Canonization
 
@@ -329,6 +331,7 @@ Not every feature starts at the beginning. Match the entry point to the current 
 | Approved change in `shaping/`, not yet ratified | Promotion |
 | Ratified change in `features/{feature}/changes/`, needs implementation | Implementation Planning |
 | About to fire the ship signal for a ratified change | Release Check |
+| About to execute a step in the delivery plan | Release Check |
 | Ship signal fired for a ratified change | Ship Signal and Canonization |
 | Code exists with no spec | Discovery and Design (code alone never admits a spec) |
 
