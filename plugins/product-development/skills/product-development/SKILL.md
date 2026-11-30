@@ -122,6 +122,8 @@ A missing foundation document does not trigger this workflow during ideas, disco
 
 Override the brainstorming skill's own hand-off. It saves its design under `docs/superpowers/specs/` and then invokes `writing-plans`. Here, save the approved design as the change's shaping document in `docs/product/shaping/{feature}--{change}/`, then return control to this skill. The shaping document includes the change's provenance record (`references/changes-and-deltas.md`, Provenance). A change to an existing feature names it in the shaping document's front matter: `x-amends: {feature}`. The override ends there: this skill never invokes `writing-plans` or plans implementation, which belongs to the implementation workflow.
 
+When the requirements are already clear and the Foundation Gate has passed, skip brainstorming: write them as the change's shaping document, provenance record included, and get the maintainer's approval of it as the design.
+
 An early idea that nobody is shaping yet goes to `docs/product/ideas/` instead, with no gate.
 
 **Output:** Approved design, saved as the change's shaping document in `docs/product/shaping/{feature}--{change}/`.
@@ -385,7 +387,7 @@ Not every feature starts at the beginning. Match the entry point to the current 
 | Missing, unapproved, or unversioned constitution or vision before first PRD | Foundation workflow |
 | Early idea nobody is shaping yet | Record it in `ideas/` |
 | Vague idea, no clarity on approach | Discovery and Design |
-| Clear requirements, needs documentation | Requirements after Foundation Gate |
+| Clear requirements, needs documentation | Discovery and Design: record them as the change's shaping document and get it approved, skipping brainstorming once the Foundation Gate passes; then Requirements |
 | PRD or TRD drafted, not yet approved | Requirements: finish its review and approval |
 | PRD and TRD approved, no stories yet | User Stories |
 | Stories drafted, not yet approved, or without acceptance criteria | User Stories: finish them |
@@ -406,7 +408,7 @@ Not every feature starts at the beginning. Match the entry point to the current 
 | A codebase whose features have no product docs, or specs only in other formats (Spec Kit, OpenSpec, design and plan files) | Retrofit (`references/retrofit.md`) |
 | Specs written with version 0.1.0 of this skill (a PRD and TRD per feature folder, changelog tables, committed plans) | Modernization (`references/modernization.md`) |
 
-Clear requirements may skip brainstorming only after Foundation Gate passes. If this is the first PRD and `docs/product/constitution.md` or `docs/product/vision.md` is missing, unapproved, or unversioned, run the Foundation workflow before Requirements.
+Clear requirements may skip brainstorming only after the Foundation Gate passes, never the approved shaping document: Requirements starts from an approved design (`references/requirements.md`), so record them as the change's shaping document and get it approved first. If this is the first PRD and `docs/product/constitution.md` or `docs/product/vision.md` is missing, unapproved, or unversioned, run the Foundation workflow before Requirements.
 
 ## Skill Delegation
 

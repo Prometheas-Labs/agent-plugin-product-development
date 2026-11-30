@@ -356,6 +356,10 @@ drop_row() {
   grep -qxF '| Scenarios drafted, not yet approved | BDD Scenarios: finish their review and approval |' "$skill"
   refute_grep -qF '| PRD exists, needs decomposition |' "$skill"
   refute_grep -qF '| Stories exist, needs testable criteria |' "$skill"
+  # Clear requirements still get an approved shaping design before Requirements.
+  grep -qxF '| Clear requirements, needs documentation | Discovery and Design: record them as the change'"'"'s shaping document and get it approved, skipping brainstorming once the Foundation Gate passes; then Requirements |' "$skill"
+  refute_grep -qF '| Requirements after Foundation Gate |' "$skill"
+  grep -q 'Clear requirements may skip brainstorming only after the Foundation Gate passes, never the approved shaping document' "$skill"
   # The rows agree with the workflows' own triggers.
   grep -qx '\*\*Trigger:\*\* PRD and TRD are reviewed and stable.' "$skill"
   grep -qx '\*\*Trigger:\*\* User stories have acceptance criteria defined.' "$skill"
