@@ -9,7 +9,7 @@ Ideas have no requirements authority, and agents do not read `docs/product/ideas
 ### When to run
 
 - Before Discovery and Design produces a design.
-- Before Implementation Planning writes a plan.
+- Before implementation starts, so the implementation workflow plans with any idea that bears on the change.
 
 Skip it when `docs/product/ideas/` holds no ideas.
 

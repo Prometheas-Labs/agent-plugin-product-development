@@ -444,7 +444,7 @@ EOF
   grep -q "docs/product/constitution.md" "$SCRIPT_DIR/references/bdd-scenarios.md"
   grep -q "docs/product/vision.md" "$SCRIPT_DIR/references/bdd-scenarios.md"
   grep -q "Constitutional behaviors have coverage" "$SCRIPT_DIR/references/bdd-scenarios.md"
-  grep -q "Load the approved constitution and approved vision" "$SCRIPT_DIR/SKILL.md"
+  grep -q "the foundation documents:\*\* the approved constitution and vision, with their versions" "$SCRIPT_DIR/references/implementation-handoff.md"
   grep -q "| Requirements TRD | Approved PRD, constitution, vision" "$SCRIPT_DIR/SKILL.md"
 }
 
@@ -608,9 +608,12 @@ EOF
 
 # --- Workflow hand-offs ---
 
-@test "brainstorming saves the design to shaping and returns control before ratification" {
+@test "brainstorming saves the design to shaping and returns control to the product skill" {
   grep -q 'save the approved design as the change.s shaping document in `docs/product/shaping/{feature}--{change}/`, then return control to this skill' "$SCRIPT_DIR/SKILL.md"
-  grep -q 'Do not invoke `writing-plans` or plan implementation before the change is ratified' "$SCRIPT_DIR/SKILL.md"
+  # The override ends at returning control; implementation planning belongs
+  # to the implementation workflow, never to this skill.
+  grep -q 'The override ends there: this skill never invokes `writing-plans`' "$SCRIPT_DIR/SKILL.md"
+  refute_grep -q 'before the change is ratified' "$SCRIPT_DIR/SKILL.md"
 }
 
 @test "a missing foundation document triggers the Foundation workflow only at PRD drafting" {
@@ -620,7 +623,7 @@ EOF
 
 @test "promotion moves each change into its own directory and stops on a collision" {
   local promotion
-  promotion=$(sed -n '/^### Promotion/,/^### Implementation Planning/p' "$SCRIPT_DIR/SKILL.md")
+  promotion=$(sed -n '/^### Promotion/,/^### Handoff$/p' "$SCRIPT_DIR/SKILL.md")
   grep -q 'moves the change.s approved documents from `docs/product/shaping/{feature}--{change}/` into `docs/product/features/{feature}/changes/{change}/`' <<< "$promotion"
   grep -q 'if `features/{feature}/changes/{change}/` already exists' <<< "$promotion"
   grep -q "stop and ask the maintainer. Never overwrite a ratified document during promotion" <<< "$promotion"
@@ -690,12 +693,12 @@ EOF
   refute_grep -q "Edit the document directly" "$SCRIPT_DIR/docs/METHODOLOGY.md"
 }
 
-@test "implementation planning loads ratified platform and app-local scenarios" {
-  local planning
-  planning=$(sed -n '/^### Implementation Planning/,/^## /p' "$SCRIPT_DIR/SKILL.md")
-  grep -q 'its platform scenarios from `docs/product/features/{feature}/changes/{change}/scenarios/`' <<< "$planning"
-  grep -q 'the feature spec and shipped scenarios at the feature root' <<< "$planning"
-  grep -q 'ratified app-local scenarios under `apps/{surface}/docs/features/{feature}/scenarios/` that the merged promotion PR listed' <<< "$planning"
+@test "the handoff gives implementation the ratified platform and app-local scenarios" {
+  local handoff="$SCRIPT_DIR/references/implementation-handoff.md"
+  grep -q 'one link per whole-file entry in the change.s deltas' "$handoff"
+  grep -q 'the app-local scenario files the promotion PR listed' "$handoff"
+  grep -q 'Resolve an app-local scenario file the same way, `git show <merge-sha>:<path>`' "$handoff"
+  grep -qF '(`references/implementation-handoff.md`)' <<< "$(sed -n '/^### Implementation$/,/^### Release Check$/p' "$SCRIPT_DIR/SKILL.md")"
 }
 
 @test "every spike ledger decision lands in one of four destinations before the ledger is deleted" {

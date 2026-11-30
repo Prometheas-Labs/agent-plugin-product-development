@@ -164,8 +164,8 @@ assert_index_links_resolve() {
 
 @test "ratification, handoff and ship guidance each name the level they check" {
   local skill="$SCRIPT_DIR/SKILL.md" promotion planning
-  promotion=$(sed -n '/^### Promotion/,/^### Implementation Planning/p' "$skill")
-  planning=$(sed -n '/^### Implementation Planning/,/^### Release Check/p' "$skill")
+  promotion=$(sed -n '/^### Promotion/,/^### Handoff$/p' "$skill")
+  planning=$(sed -n '/^### Handoff$/,/^### Release Check/p' "$skill")
   grep -q "design-level" <<< "$promotion"
   grep -q "implementation-level" <<< "$planning"
   grep -q "handoff" <<< "$planning"

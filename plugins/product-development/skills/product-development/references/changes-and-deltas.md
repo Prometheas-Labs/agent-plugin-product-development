@@ -314,7 +314,7 @@ Each project names its **ship signal**, the event that makes a change live: a me
 
 **Canonization** makes the shipped change part of the feature spec. It accounts for each requirement, scenario and `DOCUMENT` entry in the change as shipped, changed or deferred, runs the base check, applies the deltas as reconciled with that accounting, moves the story and scenario files the reconciled deltas list to the feature root, archives the change to `changes/archive/YYYY-MM-DD-{change}/` dated the day of canonization, and writes a Canonized entry in the feature log. Deferred units, including deferred story and scenario files, are left out of the spec and become shaping items; changed units carry the text the maintainer approved. The archive keeps the content of the ratified deltas as approved; canonization changes only their OKF `status`, from `stable` to `deprecated`, as it does for every document in the archived change.
 
-The step-by-step canonization workflow comes with #21 (canonize shipped changes into the feature spec). This reference defines the contract it consumes.
+The canonization workflow, step by step with a worked example, is in [canonization.md](canonization.md). This reference defines the contract it consumes.
 
 ## Changing a ratified change
 
