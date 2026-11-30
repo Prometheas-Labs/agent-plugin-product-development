@@ -121,6 +121,16 @@ assert_index_links_resolve() {
   grep -q "scripts/open-questions.py" <<< "$example"
 }
 
+@test "a research note is immutable, so a question about its evidence lives elsewhere" {
+  local homes agents
+  homes=$(sed -n '/^## Homes/,/^## /p' "$REF" | tr -s '\n ' '  ')
+  grep -qi "research notes are the exception" <<< "$homes"
+  grep -q "never in the note" <<< "$homes"
+  agents=$(tr -s '\n ' '  ' < "$SCRIPT_DIR/templates/AGENTS.md.tmpl")
+  grep -q "research note" <<< "$agents"
+  grep -q "never in the note" <<< "$agents"
+}
+
 @test "an answer has one home, and links to it follow the document when it moves" {
   local homes
   homes=$(sed -n '/^## Homes/,/^## /p' "$REF" | tr -s '\n ' '  ')
@@ -523,6 +533,77 @@ assert_index_links_resolve() {
   run "$OQ" index "$B"
   [ "$status" -eq 0 ]
   refute_grep -q "changes/archive" "$B/open-questions.md"
+}
+
+@test "foundation snapshots are history: their tables are neither indexed nor validated" {
+  mkdir -p "$B/visions" "$B/constitutions"
+  cat > "$B/visions/vision-v1.0.0.md" <<'EOF'
+# Product Vision
+
+## Open Questions
+
+| ID | Question | Blocking level | Blocks | Resolution | Deferred to | Approval |
+|----|----------|----------------|--------|------------|-------------|----------|
+| <a name="oq-1"></a>OQ-1 | Should calendars be shareable outside the group? | design | shared-calendars/invite-expiry | maintainer decision | — | — |
+EOF
+  # An old table in an earlier format must not break every command.
+  cat > "$B/constitutions/constitution-v1.0.0.md" <<'EOF'
+# Product Constitution
+
+## Open Questions
+
+| ID | Question | Blocking Level | Blocks |
+|----|----------|----------------|--------|
+| <a name="oq-1"></a>OQ-1 | Do we allow third-party integrations? | someday | everything |
+EOF
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ] || { echo "status $status: $output" >&2; return 1; }
+  refute_grep -qF "visions/" "$B/open-questions.md"
+  refute_grep -qF "constitutions/" "$B/open-questions.md"
+  run "$OQ" blocking "$B" shared-calendars/invite-expiry --level design
+  [[ "$output" != *"visions/"* ]] || { echo "output: $output" >&2; return 1; }
+  run "$OQ" check "$B"
+  [ "$status" -eq 0 ] || { echo "status $status: $output" >&2; return 1; }
+}
+
+@test "stale links in a foundation snapshot affect neither check nor blocking" {
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ] || { echo "status $status: $output" >&2; return 1; }
+  run "$OQ" blocking "$B" shared-calendars/invite-expiry --level design
+  before_status="$status"
+  before_output="$output"
+  mkdir -p "$B/visions" "$B/constitutions"
+  # Snapshots are history: the question they link to was removed, and the
+  # heading they link to was renamed, after they were approved.
+  cat > "$B/visions/vision-v1.0.0.md" <<'SNAP'
+# Product Vision
+
+- Still open: [OQ-9](../open-questions.md#oq-9)
+- Self link: [OQ-4](#oq-4)
+- [Broader rollout](../roadmap.md#a-heading-renamed-since)
+- [Unrebased](research/2026-01-10-market-context.md)
+SNAP
+  cat > "$B/constitutions/constitution-v1.0.0.md" <<'SNAP'
+# Product Constitution
+
+See the [removed question][q].
+
+[q]: ../open-questions.md#oq-99
+SNAP
+  run "$OQ" check "$B"
+  [ "$status" -eq 0 ] || { echo "status $status: $output" >&2; return 1; }
+  run "$OQ" blocking "$B" shared-calendars/invite-expiry --level design
+  [ "$status" -eq "$before_status" ] || { echo "status $status: $output" >&2; return 1; }
+  [ "$output" = "$before_output" ] || { echo "output: $output" >&2; return 1; }
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ] || { echo "status $status: $output" >&2; return 1; }
+}
+
+@test "the reference treats foundation snapshots as history" {
+  homes="$(joined "$REF")"
+  grep -qF 'docs/product/visions/' <<< "$homes"
+  grep -qF 'docs/product/constitutions/' <<< "$homes"
+  grep -qF 'snapshot' <<< "$homes"
 }
 
 @test "check reports a stale index and writes nothing" {

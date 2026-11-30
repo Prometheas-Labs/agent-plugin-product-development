@@ -103,7 +103,7 @@ A missing foundation document does not trigger this workflow during ideas, disco
 **Process:** Establish product-anchor docs in this hierarchy:
 
 1. Product Constitution workflow: create, ratify, or amend approved, versioned `docs/product/constitution.md`. Consult `references/product-constitution.md` for `grill-with-docs` dependency behavior, Constitution Grill workflow, versioning, amendment behavior, and constitution alignment checks.
-2. Product Vision workflow: run the Vision Grill after Constitution approval. Consult `references/product-vision.md` for `grill-with-docs` dependency behavior, context/ADR coordination, and vision versioning.
+2. Product Vision workflow: run the Vision Grill after Constitution approval. The vision is a six-part core; material that changes more often goes in companion documents linked from it, the delivery plan (`roadmap.md`), research notes (`research/`) and the open-questions register. Consult `references/product-vision.md` for `grill-with-docs` dependency behavior, the core and its companions, the Decided label, splitting an existing vision, context/ADR coordination, and vision versioning.
 3. Additional product-anchor workflows: planned extension point for product-anchor documents when approved.
 4. Foundation Gate: complete only when approved, versioned `docs/product/constitution.md` and approved, versioned `docs/product/vision.md` exist.
 
@@ -354,6 +354,8 @@ Product specifications are living artifacts, and each kind changes in its own wa
 | Artifact | Strategy |
 |----------|----------|
 | Constitution, Vision | Immutable + supersede (semver) |
+| Vision companion documents | Current state; each change approved by the maintainer, consistent with the core |
+| Research notes | Dated; superseded by a newer note, never edited in place |
 | Idea, shaping document | Draft; authority comes from the stage directory |
 | Change: PRD, TRD, deltas, its stories and scenarios | Dated record of one change; archived at canonization |
 | Feature spec, feature-root stories and scenarios | Current state; changed only by canonization |
@@ -368,7 +370,7 @@ Detailed guidance for each workflow lives in reference files to keep context tar
 
 - **`references/initialization.md`** — Project initialization workflow, placeholders, post-init steps
 - **`references/product-constitution.md`** — Product Constitution workflow, Foundation Gate, Constitution Grill, versioning, amendment behavior, and alignment checks
-- **`references/product-vision.md`** — Product Vision workflow, Foundation Gate, Vision Grill, versioning, and context/ADR coordination
+- **`references/product-vision.md`** — Product Vision workflow, Foundation Gate, Vision Grill, the core vision and its companion documents, the Decided label, market-context research notes, splitting an existing vision, versioning, and context/ADR coordination
 - **`references/idea-discovery-and-spikes.md`** — Idea discovery before a design or plan, spikes, and the decision ledger
 - **`references/feature-bundles.md`** — Feature bundle layout, feature spec and spec units, OKF `status` mapping, feature log and lineage log
 - **`references/changes-and-deltas.md`** — The change and delta contract, change states, overlap and base checks, worked examples
@@ -395,4 +397,4 @@ Load `references/source/product-constitution-guide.md` only through `references/
 - **`templates/AGENTS.md.tmpl`** — Agent guidance template
 - **`templates/ideas/AGENTS.md.tmpl`**, **`templates/shaping/AGENTS.md.tmpl`**, **`templates/features/AGENTS.md.tmpl`** — Stage guidance: each stage's authority, and when agents read it or stay out
 - **`templates/open-questions.md.tmpl`** — The product-wide open-questions register with its index markers
-- **`templates/documents/`** — Document templates the agent copies: feature spec overview and facet, delta, feature log and lineage log
+- **`templates/documents/`** — Document templates the agent copies: feature spec overview and facet, delta, feature log and lineage log, and the core vision (`vision.md.tmpl`)

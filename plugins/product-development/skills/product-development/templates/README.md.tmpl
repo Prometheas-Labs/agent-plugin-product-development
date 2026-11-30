@@ -9,7 +9,10 @@ Product documentation for {{PROJECT_NAME}} lives in a three-tier hierarchy: plat
 Product governance and cross-surface specifications. Artifacts here describe what the product does, why, and architectural decisions that apply regardless of surface.
 
 - `constitution.md` — approved, versioned product constitution required before the first PRD
-- `vision.md` — approved, versioned north-star product vision required before the first PRD
+- `vision.md` — approved, versioned north-star product vision required before the first PRD: a six-part core
+- `vision-{topic}.md` — vision companion documents, such as experience by surface or business goals, linked from the vision
+- `roadmap.md` — the delivery plan: ship order and the conditions each step must meet
+- `research/` — dated research notes, such as market context, linked from the documents they support
 - `open-questions.md` — product-wide open questions, and the generated index of every open or deferred question
 - `ideas/` — early sketches nobody is shaping yet (see [Stages](#stages))
 - `shaping/{feature}--{change}/` — one change being worked out: its shaping document and draft PRD, TRD, deltas, stories and scenarios
@@ -108,7 +111,10 @@ docs/product/
 ├── README.md                 ← this file
 ├── AGENTS.md                 ← guidance for AI coding agents
 ├── constitution.md           ← approved, versioned product constitution
-├── vision.md                 ← approved, versioned product vision
+├── vision.md                 ← approved, versioned product vision: the core
+├── vision-{topic}.md         ← vision companion documents, linked from the vision
+├── roadmap.md                ← delivery plan: ship order and conditions
+├── research/                 ← research notes, such as market context
 ├── CONTEXT.md                ← optional product-domain context for grill-with-docs
 ├── open-questions.md         ← product-wide open questions and the generated index
 ├── ideas/                    ← early sketches, no requirements authority
