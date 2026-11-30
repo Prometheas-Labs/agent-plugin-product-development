@@ -100,7 +100,7 @@ The mapping lives in the code. Feature `index.md` files list documents only. The
 Run it from the project root, naming the source roots:
 
 ```bash
-python3 "<skill-dir>/scripts/feature-tags.py" check src apps --exclude src/test/fixtures --exclude 'apps/*/features'
+python3 "<skill-dir>/scripts/feature-tags.py" check src apps --exclude src/test/fixtures --exclude apps/web/test/fixtures
 ```
 
 `<skill-dir>` is this skill's installed directory. `--product <bundle>` points the check at a product bundle other than `docs/product`; both are skipped.
@@ -142,7 +142,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           repository: Prometheas-Labs/agent-plugins
-          ref: <commit-sha> # the skill version the project uses
+          ref: <full-commit-sha> # the skill version the project uses
           path: .product-development
           persist-credentials: false
       - name: Check feature tags
@@ -150,11 +150,13 @@ jobs:
           SKILL_DIR: .product-development/plugins/product-development/skills/product-development
         run: |
           python3 "$SKILL_DIR/scripts/feature-tags.py" check src apps \
-            --exclude src/test/fixtures --exclude 'apps/*/features'
+            --exclude src/test/fixtures --exclude apps/web/test/fixtures
 ```
 
-The second checkout lands in a dot-directory, so a scan of `.` skips it. Replace the roots and exclusions with the project's own.
+Set `ref` to a full 40-character commit SHA of this repository, from a commit that contains `scripts/feature-tags.py`. A branch or tag can move, a short SHA is ambiguous, and an older commit lacks the script. The second checkout lands in a dot-directory, so a scan of `.` skips it. Replace the roots and exclusions with the project's own.
 
 ## Tagging new code
 
-New code for a change carries the change's feature ID. Code that implements a feature-qualified delta, one that targets another feature ([changes-and-deltas.md](changes-and-deltas.md#deltas)), carries that feature's ID. The handoff states this instruction ([implementation-handoff.md](implementation-handoff.md)), and implementation review checks it with the check above.
+New code for a change links to the change's feature: by an `@feature` tag in a doc comment or, for a file that can't hold a comment, such as an image or strict JSON, by the path convention. Code that implements a feature-qualified delta, one that targets another feature ([changes-and-deltas.md](changes-and-deltas.md#deltas)), links to that feature instead. The handoff states this instruction ([implementation-handoff.md](implementation-handoff.md)).
+
+The check validates only that each referenced feature ID exists. It can't tell whether new code is linked at all, or linked to the right feature. Reviewers verify the intended mapping against the handoff.

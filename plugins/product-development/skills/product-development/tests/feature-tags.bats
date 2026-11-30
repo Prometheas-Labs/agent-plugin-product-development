@@ -27,6 +27,12 @@ check() {
   run python3 "$SCRIPT" check "$@"
 }
 
+# Prints a file with wrapped lines joined, so a sentence matches wherever
+# it breaks.
+joined() {
+  tr -s '\n ' '  ' < "$1"
+}
+
 # Fails unless grep runs and finds no match. A bare `! grep` mid-test never
 # fails a bats test, and a missing file must not pass as "no match".
 refute_grep() {
@@ -694,6 +700,28 @@ EOF
   grep -qE 'feature-tags\.py"? check' "$BATS_TEST_TMPDIR/workflow.yaml"
 }
 
+@test "the reference's check examples don't exclude every features directory" {
+  refute_grep -F 'apps/*/features' "$REF"
+  refute_grep -F 'packages/*/features' "$REF"
+  awk '/^```yaml$/{on=1;next} on&&/^```$/{exit} on' "$REF" > "$BATS_TEST_TMPDIR/workflow.yaml"
+  grep -qE -- '--exclude [^ ]*fixtures' "$BATS_TEST_TMPDIR/workflow.yaml"
+}
+
+@test "the reference pins the skill checkout to a full commit SHA that contains the script" {
+  awk '/^```yaml$/{on=1;next} on&&/^```$/{exit} on' "$REF" > "$BATS_TEST_TMPDIR/workflow.yaml"
+  grep -qF 'ref: <full-commit-sha>' "$BATS_TEST_TMPDIR/workflow.yaml"
+  grep -qF 'full 40-character commit SHA' <<< "$(joined "$REF")"
+  grep -qF 'contains `scripts/feature-tags.py`' <<< "$(joined "$REF")"
+}
+
+@test "the reference says what the check proves and what reviewers verify" {
+  local text
+  text="$(joined "$REF")"
+  grep -qF 'The check validates only that each referenced feature ID exists' <<< "$text"
+  grep -qF 'Reviewers verify the intended mapping against the handoff' <<< "$text"
+  refute_grep -F 'checks it with the check above' "$REF"
+}
+
 @test "the reference keeps generated code listings out of feature directories" {
   grep -qF 'list documents only' "$REF"
 }
@@ -703,6 +731,20 @@ EOF
 }
 
 @test "the handoff reference carries the tagging instruction" {
-  grep -qF "carries the change's feature ID" "$HANDOFF"
+  local text
+  text="$(joined "$HANDOFF")"
+  grep -qF "links to the change's feature" <<< "$text"
   grep -qF 'feature-tags.md' "$HANDOFF"
+}
+
+@test "the handoff allows the path convention and leaves the mapping to reviewers" {
+  local text section
+  text="$(joined "$HANDOFF")"
+  grep -qF 'by the path convention' <<< "$text"
+  grep -qF 'validates only that referenced feature IDs exist' <<< "$text"
+  grep -qF 'reviewers verify the intended mapping against the handoff' <<< "$text"
+  # The template's own section says the same.
+  section="$(awk '/^## Feature tags$/{on=1;next} on&&/^## /{exit} on' "$HANDOFF" | tr -s '\n ' '  ')"
+  grep -qF 'features/{feature}/' <<< "$section"
+  grep -qF 'reviewers verify' <<< "$section"
 }

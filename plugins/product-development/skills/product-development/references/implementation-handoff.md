@@ -17,7 +17,7 @@ The handoff gives the implementation workflow:
 
 It also carries the provenance record's non-goals and boundaries from the PRD, so the implementation workflow knows what to leave alone.
 
-It carries the tagging instruction too: new code for the change carries the change's feature ID in an `@feature` tag, and code for a feature-qualified delta carries the target feature's ID ([feature-tags.md](feature-tags.md#tagging-new-code)).
+It carries the tagging instruction too: new code for the change links to the change's feature, by an `@feature` tag or, for a file that can't hold a comment, such as an asset, by the path convention; code for a feature-qualified delta links to the target feature ([feature-tags.md](feature-tags.md#tagging-new-code)). The feature-tag check validates only that referenced feature IDs exist; reviewers verify the intended mapping against the handoff.
 
 The handoff links the documents rather than copying them. The ratified documents stay pinned to the promotion PR's merge commit: that is what the maintainer ratified, and a later change may already be editing the working copy. Resolve an app-local scenario file the same way, `git show <merge-sha>:<path>`.
 
@@ -110,7 +110,7 @@ Ratified by promotion PR #<n>, merge commit `<merge-sha>`. Read the ratified doc
 
 ## Feature tags
 
-New code for this change carries `@feature {feature}`; code for a delta against another feature carries `@feature {target-feature}`. See the skill's `references/feature-tags.md`.
+New code for this change carries `@feature {feature}`, or sits under `features/{feature}/` when the file can't hold a comment; code for a delta against another feature names `{target-feature}` the same way. The feature-tag check validates only that referenced feature IDs exist; reviewers verify this mapping. See the skill's `references/feature-tags.md`.
 
 ## Ship signal
 
@@ -170,7 +170,7 @@ Reminders are not part of this change.
 
 ## Feature tags
 
-New code for this change carries `@feature shared-calendars`.
+New code for this change carries `@feature shared-calendars`, or sits under `features/shared-calendars/` when the file can't hold a comment. The feature-tag check validates only that referenced feature IDs exist; reviewers verify this mapping.
 
 ## Ship signal
 
