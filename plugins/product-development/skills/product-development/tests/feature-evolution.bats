@@ -295,9 +295,12 @@ joined() {
 }
 
 @test "log entries are one list item each under OKF date headings" {
-  local file logs
-  logs=$(find "$SCRIPT_DIR/tests/fixtures" -name log.md -print)
-  for file in "$SCRIPT_DIR"/templates/documents/{feature,lineage}-log.md.tmpl $logs; do
+  local file logs=()
+  # NUL-separated, so a fixture path with spaces stays one path.
+  while IFS= read -r -d '' file; do logs+=("$file"); done \
+    < <(find "$SCRIPT_DIR/tests/fixtures" -name log.md -print0)
+  [ "${#logs[@]}" -gt 0 ] || { echo "no fixture log.md found" >&2; return 1; }
+  for file in "$SCRIPT_DIR"/templates/documents/{feature,lineage}-log.md.tmpl "${logs[@]}"; do
     # OKF v0.3 section 9: a flat list of entries grouped under date headings.
     # No entry has a heading of its own; its details nest inside the item.
     refute_grep -q '^###' "$file" || { echo "$file has an entry heading" >&2; return 1; }
