@@ -103,6 +103,8 @@ The specification is tied to automated tests. When behavior changes, the specifi
 |----------|----------|----------|-----------|
 | Constitution | Immutable + supersede (semver) | `docs/product/` | Governance changes are rare and consequential |
 | Vision | Immutable + supersede (semver) | `docs/product/` | Strategic direction changes are deliberate |
+| Vision companion documents | Current state, maintainer-approved | `docs/product/vision-{topic}.md` | Change more often than the core; must agree with it |
+| Research notes | Dated, superseded by a newer note | `docs/product/research/` | Evidence is a record of what was known when |
 | Idea | Draft | `docs/product/ideas/` | No requirements authority; moves to `shaping/` when shaping starts |
 | Shaping document | Draft | `docs/product/shaping/{feature}--{change}/` | Tentative design; moves with its change on promotion, or is absorbed into the PRD |
 | PRD, TRD, deltas | Change record | `shaping/{feature}--{change}/`, then `features/{feature}/changes/{change}/`, then `changes/archive/` | One change, written before it ships |
