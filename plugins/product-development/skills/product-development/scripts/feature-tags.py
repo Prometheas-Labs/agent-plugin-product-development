@@ -36,7 +36,8 @@ included. The path convention applies to every file the scan reaches.
 Exit status:
     0  every tag and path names an existing feature
     1  a tag or path names a missing feature, a tag has no valid feature ID,
-       or a Python file could not be parsed
+       a source file could not be read, or a Python file could not be
+       parsed; binary files are skipped without a problem
     2  usage problem
 
 The script needs Python 3.9 or later and nothing outside the standard library.
@@ -366,11 +367,10 @@ def comment_kind(path: str, head: str) -> str | None:
 
 
 def read_text(path: str) -> str | None:
-    try:
-        with open(path, "rb") as handle:
-            data = handle.read()
-    except OSError:
-        return None
+    """The file's text, or None when it is binary. Raises OSError when the
+    file cannot be read."""
+    with open(path, "rb") as handle:
+        data = handle.read()
     if b"\0" in data[:8192]:
         return None
     return data.decode("utf-8", "replace")
@@ -417,7 +417,13 @@ class Check:
         if real in self.scanned:
             return
         self.scanned.add(real)
-        text = read_text(path)
+        try:
+            text = read_text(path)
+        except OSError as exc:
+            self.problems.append(
+                f"{rel}: cannot read ({exc.strerror or exc.__class__.__name__}); "
+                "fix its permissions, or exclude its directory if it is not source")
+            return
         if text is None:
             return
         kind = comment_kind(path, text[:200])

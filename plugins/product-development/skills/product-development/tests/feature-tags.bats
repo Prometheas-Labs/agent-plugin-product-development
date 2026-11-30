@@ -811,6 +811,28 @@ EOF
   [ "$status" -eq 0 ]
 }
 
+@test "a source file that cannot be read is a problem" {
+  [ "$(id -u)" -ne 0 ] || skip "root reads files whatever their mode"
+  put src/locked.sh <<'EOF'
+# @feature workspace-invitations
+EOF
+  chmod 000 src/locked.sh
+  check src
+  chmod 644 src/locked.sh
+  echo "$output"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"src/locked.sh: cannot read"* ]]
+  [[ "$output" == *"1 feature-tag problem"* ]]
+}
+
+@test "a binary file is skipped without a problem" {
+  printf '# @feature weekly-digest\n\0\001\002' > src/blob.sh
+  check src
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"0 tags"* ]]
+}
+
 @test "a missing source root is a usage error" {
   check missing
   echo "$output"

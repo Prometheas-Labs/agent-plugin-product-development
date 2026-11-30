@@ -113,7 +113,7 @@ src/assets/features/weekly-digest/schedule.json: path names features/weekly-dige
 2 feature-tag problems (14 tags and 6 paths checked)
 ```
 
-Exit 0 means every tag and path names an existing feature. Exit 1 lists the problems, including a Python file that could not be parsed. Exit 2 is a usage problem, such as a source root that doesn't exist.
+Exit 0 means every tag and path names an existing feature. Exit 1 lists the problems, including a source file that could not be read and a Python file that could not be parsed. Binary files are skipped, not reported. Exit 2 is a usage problem, such as a source root that doesn't exist.
 
 The check fails only when a referenced feature ID disappears: when a feature is renamed, merged into another or dropped, it fails until the code is updated. A split that keeps the old ID passes, so reviewers confirm that code moved to the new feature carries the new ID. Update the tags and paths in the same pull request that changes the feature bundle, so the check passes when it merges.
 
