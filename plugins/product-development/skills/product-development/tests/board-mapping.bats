@@ -544,6 +544,11 @@ Promotion PR #230 (calendar-links/embed): commit 2a4c6e8: Closes #301" ] \
   GH_FAIL='api --paginate */pulls/230/commits'
   run promotion_pr_closers
   [ "$status" -ne 0 ]
+  # #301 is not the issue tracking calendar-links/embed: a closer can name any issue.
+  local text
+  text=$(joined "$GITHUB")
+  grep -q 'That issue may not be the one tracking the change' <<< "$text"
+  refute_grep -q 'A promotion PR with a closing reference would close the change' "$GITHUB"
 }
 
 @test "promotion PRs are checked for closing references before they merge" {

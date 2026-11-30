@@ -278,7 +278,7 @@ Run a drift check when the maintainer asks, before a planning or review session,
    promotion_pr_closers
    ```
 
-   Each line names the promotion PR, the change, and what would close an issue; each `closes on merge` line gives the issue's URL. A promotion PR with a closing reference would close the change's issue at ratification; report it as in [Event moves](#event-moves). If `promotion_pr_closers` exits non-zero, a read failed: report which, and treat the PRs as not cleared.
+   Each line names the promotion PR, the change, and the closing reference; each `closes on merge` line gives the URL of the issue that would close. That issue may not be the one tracking the change: a closing reference can name any issue. A promotion PR must close none, so report every line as in [Event moves](#event-moves), naming the issue it would close. If `promotion_pr_closers` exits non-zero, a read failed: report which, and treat the PRs as not cleared.
 
 3. Compare. Drift is any of: an item whose Spec state differs from the repository's state; a change with no item; an item that matches no change; a change with two items; a pull request on the board as a change's item.
 
