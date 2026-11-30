@@ -437,6 +437,15 @@ expect_refused() {
     "measurement after shipping"
 }
 
+@test "a product-wide release question answered by measurement must target a delivery-plan step" {
+  local row='| <a name="oq-3"></a>OQ-3 | Do invitees answer sooner once invitations expire? | release | shared-calendars/invite-expiry | measurement after shipping | — | — |'
+  awk -v row="$row" '{ print } /name="oq-2"/ { print row }' "$B/open-questions.md" > "$WORK/register.md"
+  mv "$WORK/register.md" "$B/open-questions.md"
+  run "$OQ" blocking "$B" shared-calendars/invite-expiry --level release
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"open-questions.md:"*"OQ-3"*"later delivery-plan step"* ]]
+}
+
 @test "this change outside a change directory is refused" {
   local row='| <a name="oq-3"></a>OQ-3 | Which regions need their own sender? | release | this change | research | — | — |'
   awk -v row="$row" '{ print } /name="oq-2"/ { print row }' "$B/open-questions.md" > "$WORK/register.md"

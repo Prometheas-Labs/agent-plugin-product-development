@@ -99,6 +99,12 @@ def own_change(rel):
     return None
 
 
+def is_plan_step(target):
+    """A delivery-plan step: a path and anchor outside any change's documents."""
+    path, _, fragment = target.partition("#")
+    return bool(path and fragment) and own_change(path) is None
+
+
 def is_archived(rel):
     parts = PurePosixPath(rel).parts
     return len(parts) >= 4 and parts[0] == "features" and parts[2] == "changes" and parts[3] == "archive"
@@ -287,8 +293,8 @@ def parse_row(rel, number, cells, errors):
         if level in ("design", "implementation"):
             errors.append(f"{where}: {qid} is answered by measurement after shipping, so it can't block ratification or the handoff; classify it as none yet or as release-level for a later delivery-plan step")
             ok = False
-        elif level == "release" and own_change(rel) in targets:
-            errors.append(f"{where}: {qid} is answered by measurement after shipping, so it can't block its own change's ship decision; classify it as none yet or as release-level for a later delivery-plan step")
+        elif level == "release" and not all(is_plan_step(t) for t in targets):
+            errors.append(f"{where}: {qid} is answered by measurement after shipping, so it can't block the ship decision it measures; as a release question it must name only a later delivery-plan step, by path and anchor outside any change's documents, such as roadmap.md#step; or classify it as none yet")
             ok = False
     if not ok:
         return None

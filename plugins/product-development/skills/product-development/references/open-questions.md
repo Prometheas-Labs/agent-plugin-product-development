@@ -30,7 +30,7 @@ How the question gets answered:
 - `maintainer decision`: the maintainer chooses.
 - `measurement after shipping`: data gathered once the change is live.
 
-A question answered by measurement after shipping can't block that same ship decision. It is classified as `none yet`, or as `release` for a later step in the delivery plan.
+A question answered by measurement after shipping can't block that same ship decision. It is classified as `none yet`, or as `release` for a later step in the delivery plan. As a `release` question it names only delivery-plan steps, by path and anchor outside any change's documents, never a change, so a product-wide one can't hold the ship it measures.
 
 ### What it applies to
 
@@ -96,7 +96,7 @@ scripts/open-questions.py check docs/product
 scripts/open-questions.py blocking docs/product shared-calendars/invite-expiry --level design
 ```
 
-Every command first validates the tables and refuses to continue on any of these: a table with other columns, an ID without its matching anchor, a duplicate ID in one document, an unknown blocking level or resolution method, a deferral whose target is not a link to an open question row that links back, an approval without a real date and a link or issue or PR number for where it was given, `this change` outside a change directory, a question answered by measurement after shipping that blocks ratification, the handoff or its own change's ship decision, and a link to a question anchor that does not resolve.
+Every command first validates the tables and refuses to continue on any of these: a table with other columns, an ID without its matching anchor, a duplicate ID in one document, an unknown blocking level or resolution method, a deferral whose target is not a link to an open question row that links back, an approval without a real date and a link or issue or PR number for where it was given, `this change` outside a change directory, a question answered by measurement after shipping that blocks ratification or the handoff, or that is release-level and names anything but a delivery-plan step, and a link to a question anchor that does not resolve.
 
 The index sits between two marker comments in `docs/product/open-questions.md`. Regeneration replaces everything between them, so running it twice changes nothing. The index copies each question's text, with its relative links rewritten to resolve from the register; the generator refuses to run if a link in the index would not resolve. A register without the markers gains an `## Index` section at its end. Regenerate the index in the same PR that adds, defers, answers or moves a question.
 
