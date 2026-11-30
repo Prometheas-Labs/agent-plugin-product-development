@@ -34,6 +34,8 @@ Unit tests cover the reminder time for an event, the declined-response filter an
 |------|-----------|--------|------------|
 | SMS costs grow with calendar size | Medium | Medium | Send SMS only to members without the app |
 
+SMS consent is still open: [PRD OQ-1](PRD.md#oq-1).
+
 ## Changelog
 
 | Date | Change | Rationale |

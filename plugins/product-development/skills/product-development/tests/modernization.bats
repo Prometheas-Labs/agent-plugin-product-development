@@ -235,6 +235,18 @@ EOF
   grep -q "only through its own promotion PR" <<< "$text"
 }
 
+@test "step 4 moves live open questions, rebases inbound links and regenerates the index" {
+  local text
+  text=$(step 4)
+  grep -q "Rebase every inbound link to a moved question" <<< "$text"
+  grep -qF '../PRD.md#oq-1' <<< "$text"
+  grep -qF 'open-questions.py" index docs/product' <<< "$text"
+  grep -q "follows question links inside the change archive" <<< "$text"
+  # A broken link inside an original is an open decision, never an edit.
+  grep -q "don't edit the original" <<< "$text"
+  grep -q "as an open decision" <<< "$text"
+}
+
 @test "step 5 converts changelogs, decision ledgers and market details" {
   local text
   text=$(step 5)
@@ -516,6 +528,12 @@ EOF
   grep -qx "## Project notes" "$docs/README.md"
 }
 
+@test "fixture start: a live open question in the PRD, linked from the story and the TRD" {
+  grep -qF '| <a name="oq-1"></a>OQ-1 | Does a member have to agree to SMS reminders' "$OLD/PRD.md"
+  grep -qF '[OQ-1](../PRD.md#oq-1)' "$OLD/stories/US-001-get-reminded.md"
+  grep -qF '[PRD OQ-1](PRD.md#oq-1)' "$OLD/TRD.md"
+}
+
 # --- The fixture: the converted result ---
 
 @test "converted: the original PRD and TRD sit in the archive, byte-identical and without front matter" {
@@ -553,7 +571,7 @@ EOF
 @test "fixture start: the story and the scenario file assert the documents' lead time and carry an unshipped criterion" {
   local story="$OLD/stories/US-001-get-reminded.md" scenario="$OLD/scenarios/event-reminders.feature"
   grep -qx -- "- \[x\] The reminder arrives 30 minutes before the event starts." "$story"
-  grep -qx -- "- \[ \] Without the app installed, I get the reminder by SMS." "$story"
+  grep -q -- "^- \[ \] Without the app installed, I get the reminder by SMS." "$story"
   grep -qx "    When it is 13:30" "$scenario"
   grep -q "Scenario: A member without the app is reminded by SMS" "$scenario"
 }
@@ -584,7 +602,7 @@ EOF
   [ "$(diff <(body "$FEATURE/$story") <(body "$SHAPING/$story") | grep '^[<>]')" = "$(printf '%s\n' \
     '< **PRD Requirement:** FR-1, FR-2, FR-3' \
     '> **PRD Requirement:** FR-1, FR-2, FR-3, FR-5' \
-    '> - [ ] Without the app installed, I get the reminder by SMS.')" ]
+    '> - [ ] Without the app installed, I get the reminder by SMS. Consent is open: [OQ-1](../sms-reminders.md#oq-1).')" ]
   # The change's scenario file is the shipped file plus the SMS scenario.
   [ "$(without_sms_scenarios "$SHAPING/$scenario")" = "$(cat "$FEATURE/$scenario")" ]
   grep -q "Scenario: A member without the app is reminded by SMS" "$SHAPING/$scenario"
@@ -617,6 +635,28 @@ EOF
   # Nothing is ratified: the feature holds no change but the archive.
   [ "$(ls "$FEATURE/changes")" = "archive" ]
   [ "$(ls "$FEATURE/changes/archive")" = "2026-04-20-initial" ]
+}
+
+@test "converted: the open question moved to the shaping document, inbound links rebased, and the open-questions check passes" {
+  local doc="$SHAPING/sms-reminders.md"
+  grep -qF '| <a name="oq-1"></a>OQ-1 | Does a member have to agree to SMS reminders before the first one is sent?' "$doc"
+  grep -qF '| design | this change | research | — | — |' "$doc"
+  # The inbound link from the story points at the question's new home.
+  grep -qF '[OQ-1](../sms-reminders.md#oq-1)' "$SHAPING/stories/US-001-get-reminded.md"
+  refute_grep -rqF '../PRD.md#oq-1' "$BUNDLE_EXPECTED/shaping" "$FEATURE/stories" "$FEATURE/scenarios"
+  # The TRD's link to the PRD's question still resolves inside the archive.
+  grep -qF '[PRD OQ-1](PRD.md#oq-1)' "$ARCHIVE/TRD.md"
+  # The register's index lists the moved question.
+  grep -qF 'shaping/event-reminders--sms-reminders/sms-reminders.md#oq-1' "$BUNDLE_EXPECTED/open-questions.md"
+  indexed_bundle
+  run python3 "$SCRIPT_DIR/scripts/open-questions.py" check "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 0 ]
+  # With the story's link left pointing at the PRD's old path, the check fails.
+  sed -i.bak 's|(../sms-reminders.md#oq-1)|(../PRD.md#oq-1)|' "$BUNDLE/shaping/event-reminders--sms-reminders/stories/US-001-get-reminded.md"
+  run python3 "$SCRIPT_DIR/scripts/open-questions.py" check "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 1 ]
 }
 
 @test "converted: the market detail ends up in a research note" {

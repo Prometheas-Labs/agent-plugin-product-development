@@ -50,7 +50,9 @@ Matches the vision's promise that no member of a shared calendar is left out.
 
 ## Open Questions
 
-None.
+| ID | Question | Owner |
+|----|----------|-------|
+| <a name="oq-1"></a>OQ-1 | Does a member have to agree to SMS reminders before the first one is sent? | Product |
 
 ## Changelog
 

@@ -29,6 +29,7 @@ Dated history of the event-reminders feature and the reasons behind each change,
   - Archive: [2026-04-20-initial](changes/archive/2026-04-20-initial/), the original PRD and TRD, byte for byte and without front matter
   - Feature spec: FR-1, FR-2 and FR-3 in `reminders.md`, derived from the shipped code and the original documents; `stories/US-001-get-reminded.md` and `scenarios/event-reminders.feature` at the feature root, with the FR-2 ruling applied and without the SMS criterion and scenario
   - Carried forward: FR-4, SMS reminders, never shipped, with the SMS criterion of `US-001` and the SMS scenario. It starts the change `shaping/event-reminders--sms-reminders/`; its approval under 0.1.0 does not carry over.
+  - Open questions: the PRD's OQ-1, on SMS consent, moved to the shaping document as its OQ-1; the link from `US-001` was rebased
   - Research: the March 2026 survey and the comparison with competing apps went to `research/2026-03-16-reminder-survey.md`
   - Retired: `docs/plans/2026-04-22-event-reminders.md`, once its lead-time finding was in the FR-2 decision and its SMS note in the shaping document. The maintainer approved the retirement in modernization PR #160.
   - Links: modernization PR #160

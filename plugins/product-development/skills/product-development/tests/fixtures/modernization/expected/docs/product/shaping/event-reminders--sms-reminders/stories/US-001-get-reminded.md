@@ -20,4 +20,4 @@ so that I don't miss shared events.
 - [x] I get a push notification before each event on my calendar.
 - [x] The reminder arrives 10 minutes before the event starts.
 - [x] I get no reminder for an event I declined.
-- [ ] Without the app installed, I get the reminder by SMS.
+- [ ] Without the app installed, I get the reminder by SMS. Consent is open: [OQ-1](../sms-reminders.md#oq-1).

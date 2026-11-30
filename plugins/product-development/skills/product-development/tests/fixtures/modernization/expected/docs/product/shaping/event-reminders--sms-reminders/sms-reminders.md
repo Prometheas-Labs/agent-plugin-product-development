@@ -22,6 +22,12 @@ From the original PRD and TRD, archived in [2026-04-20-initial](../../features/e
 - **US-001**, split: its criterion "Without the app installed, I get the reminder by SMS." never shipped. The feature root keeps the shipped story; this change holds `stories/US-001-get-reminded.md` with the criterion added back, tracing to FR-5.
 - **Scenario** "A member without the app is reminded by SMS", split the same way: this change holds `scenarios/event-reminders.feature` with the scenario added back.
 
+## Open Questions
+
+| ID | Question | Blocking level | Blocks | Resolution | Deferred to | Approval |
+|----|----------|----------------|--------|------------|-------------|----------|
+| <a name="oq-1"></a>OQ-1 | Does a member have to agree to SMS reminders before the first one is sent? Moved from [OQ-1 of the archived PRD](../../features/event-reminders/changes/archive/2026-04-20-initial/PRD.md#oq-1). | design | this change | research | — | — |
+
 ## Provenance
 
 | Record | What it holds |
