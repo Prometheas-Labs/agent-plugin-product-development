@@ -1,6 +1,6 @@
 ---
 name: product-development
-description: "Use when the user asks to create a feature, write a PRD or TRD, add user stories, write scenarios, create acceptance criteria, capture an idea, shape a change, run a spike, promote a change, ratify a change, review a promotion PR, triage open questions, draft or send the implementation handoff, draft downstream comments, make a tech decision, research compliance or standards, run the pre-ship Release Check, execute a delivery-plan step (for example a rollout), record a ship signal, canonize a shipped change, hand a ratified change to implementation, map change states to a project board, modernize specs written with version 0.1.0 of this skill, initialize product docs, set up product documentation, create, approve, amend, or validate a Product Constitution, run the Constitution Grill, create or maintain Product Vision, run a Vision Grill, or work anywhere in the product development lifecycle from project setup through canonization."
+description: "Use when the user asks to create a feature, write a PRD or TRD, add user stories, write scenarios, create acceptance criteria, capture an idea, shape a change, run a spike, promote a change, ratify a change, review a promotion PR, triage open questions, draft or send the implementation handoff, draft downstream comments, make a tech decision, research compliance or standards, run the pre-ship Release Check, execute a delivery-plan step (for example a rollout), record a ship signal, canonize a shipped change, hand a ratified change to implementation, map change states to a project board, modernize specs written with version 0.1.0 of this skill, retrofit a codebase that has no specs, initialize product docs, set up product documentation, create, approve, amend, or validate a Product Constitution, run the Constitution Grill, create or maintain Product Vision, run a Vision Grill, or work anywhere in the product development lifecycle from project setup through canonization."
 ---
 
 # Product Development Lifecycle
@@ -244,6 +244,14 @@ Release questions can also name a delivery-plan step, by path and anchor. Before
 
 **Gate:** Opening the modernization PR waits for the maintainer's approval. The maintainer rules on every mismatch and approves every retirement before it merges. Work carried forward is not ratified: it needs its own promotion PR.
 
+## Retrofit
+
+**Trigger:** The project has features in code but no product docs for them, or specs only in other formats, such as Spec Kit, OpenSpec, or design and plan files from other agent workflows.
+
+**Process:** Follow `references/retrofit.md`: interview the maintainer in a braindump run like the Vision Grill, run the eight feature lenses, each in its own subagent, reconcile their reports into one feature inventory, and route each approved feature to modernization, `shaping/` or `ideas/`. When at least two of the guide's large-codebase thresholds hold, explain why and recommend that the user invoke `wayfinder`; the agent never invokes it, each GitHub write it makes still waits for the maintainer's approval (GitHub Writes), and the retrofit works without it.
+
+**Gate:** The maintainer approves the feature inventory before anything is seeded. The approval sets the scope of the retrofit only and ratifies nothing: no feature reaches `features/` without a promotion PR. Opening the retrofit PR waits for the maintainer's approval, and the inventory is deleted once its features are seeded.
+
 ## Gates and Review Passes
 
 ### Gate behavior
@@ -343,6 +351,7 @@ For each writing workflow, dispatch a sub-agent with only the inputs it needs:
 | Promotion review | The promotion PR's diff, `references/promotion-review.md`, `CONTEXT.md` | Findings with severity labels and citations |
 | Tech decision or compliance research | The decision or research charter, `references/tech-decisions.md` or `references/compliance-research.md` | Findings with primary sources |
 | Idea discovery | Summary of the work, `docs/product/ideas/`, report format from `references/idea-discovery-and-spikes.md` | Report of relevant ideas, nothing else |
+| Feature lens | Braindump summary, the scope to read, the shared preamble, its lens template and the report format from `references/retrofit.md` | Candidate features with evidence, nothing else |
 | User Stories | Approved PRD, TRD, constitution, vision, `references/user-stories.md` | Story files written to disk |
 | BDD Scenarios | User stories, TRD, constitution, vision, `references/bdd-scenarios.md` | `.feature` files written to disk |
 
@@ -389,7 +398,8 @@ Not every feature starts at the beginning. Match the entry point to the current 
 | About to execute a step in the delivery plan | Release Check |
 | Ship signal fired for a ratified change | Ship Signal and Canonization |
 | Shipped change waiting for canonization | Ship Signal and Canonization |
-| Code exists with no spec | Discovery and Design (code alone never admits a spec) |
+| One behavior exists in code with no spec | Discovery and Design (code alone never admits a spec) |
+| A codebase whose features have no product docs, or specs only in other formats (Spec Kit, OpenSpec, design and plan files) | Retrofit (`references/retrofit.md`) |
 | Specs written with version 0.1.0 of this skill (a PRD and TRD per feature folder, changelog tables, committed plans) | Modernization (`references/modernization.md`) |
 
 Clear requirements may skip brainstorming only after Foundation Gate passes. If this is the first PRD and `docs/product/constitution.md` or `docs/product/vision.md` is missing, unapproved, or unversioned, run the Foundation workflow before Requirements.
@@ -440,6 +450,7 @@ Detailed guidance for each workflow lives in reference files to keep context tar
 - **`references/implementation-handoff.md`** — The handoff: its contents, when it is drafted and sent, and an example for a feature's first change
 - **`references/canonization.md`** — Recording the ship signal, the five canonization steps, the canonization PR, and a worked example with a change in meaning, a deferral and a rebased delta
 - **`references/modernization.md`** — Converting a feature folder written with 0.1.0 into a feature bundle: the seven steps, archived originals, mismatch rulings, retirements, and a worked example
+- **`references/retrofit.md`** — Taking a codebase without specs to features in the right stages: the maintainer braindump, the eight feature lenses with their prompt templates, the feature inventory, routing, the `wayfinder` rule for large codebases, and a worked example
 - **`references/downstream-comments.md`** — Drafting comments for downstream owners; posting waits for the maintainer's approval
 - **`references/tech-decisions.md`** — Technology choices for a change's TRD, with an ADR when consequential
 - **`references/compliance-research.md`** — Source-cited research on laws, regulations and standards, without overclaims

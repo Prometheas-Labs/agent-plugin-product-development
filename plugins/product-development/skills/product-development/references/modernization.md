@@ -2,7 +2,7 @@
 
 Load this reference when a project has specs written with version 0.1.0 of this skill. In 0.1.0, each feature was a folder, `docs/product/features/{feature}/`, holding one PRD and one TRD edited in place, each with a status field and a changelog table, beside its stories and scenarios. Implementation plans and design documents were committed under `docs/plans/`. Modernization converts that folder into a feature bundle ([feature-bundles.md](feature-bundles.md)), separating shipped behavior, approved unbuilt work and drafts. Terms follow the skill's glossary, [CONTEXT.md](../CONTEXT.md); "feature folder" here means the 0.1.0 layout, never a feature bundle.
 
-A codebase with no specs at all is a retrofit, not a modernization: see #47 (the retrofit guide).
+A codebase with no specs at all is a retrofit, not a modernization: see [retrofit.md](retrofit.md).
 
 ## How it runs
 
