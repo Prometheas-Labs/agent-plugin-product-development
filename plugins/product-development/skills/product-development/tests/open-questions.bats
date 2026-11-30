@@ -185,6 +185,13 @@ assert_index_links_resolve() {
   grep -q "A step in the delivery plan is checked before the step is executed" <<< "$(joined "$REF")"
 }
 
+@test "IDs are allocated from history that follows the document across moves" {
+  local text
+  text=$(joined "$REF")
+  grep -qF '`git log --follow -p -- <document>`' <<< "$text"
+  grep -q "moved but the move is not yet committed, also check the history of its prior path" <<< "$text"
+}
+
 @test "docs/development.md lists this suite" {
   grep -qF "nix develop -c bats plugins/product-development/skills/product-development/tests/open-questions.bats" "$REPO_ROOT/docs/development.md"
 }

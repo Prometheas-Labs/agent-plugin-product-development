@@ -44,7 +44,7 @@ A product-wide release question blocks only the targets it names. A question abo
 
 ## Identity
 
-Each question has an ID that is unique within its document, for example `OQ-3`, and its table row starts with an HTML anchor, `<a name="oq-3"></a>`, because a table row creates no link target on its own. Elsewhere it is referred to as `<document path>#oq-3`, as a link. A new question takes the next never-issued number in its document. Answered questions leave the table, so check the document's Git history for the highest number ever issued (`git log -p -- <document>`), not just the rows that remain; numbers are not reused, so an old link never points at a different question.
+Each question has an ID that is unique within its document, for example `OQ-3`, and its table row starts with an HTML anchor, `<a name="oq-3"></a>`, because a table row creates no link target on its own. Elsewhere it is referred to as `<document path>#oq-3`, as a link. A new question takes the next never-issued number in its document. Answered questions leave the table, so check the document's Git history for the highest number ever issued (`git log --follow -p -- <document>`, which follows it across committed moves), not just the rows that remain. If the document was moved but the move is not yet committed, also check the history of its prior path. Numbers are not reused, so an old link never points at a different question.
 
 When a document moves, links to its questions are updated like any other link in the bundle. The index generator refuses to run while any link to a question anchor does not resolve, which catches the ones that weren't.
 
