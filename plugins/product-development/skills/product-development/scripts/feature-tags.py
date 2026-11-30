@@ -75,8 +75,10 @@ SHEBANG = re.compile(r"^#!\S*(?:/|\benv\s+)(?:sh|bash|zsh|ksh|dash)\b")
 # A Rust raw string opens with r, br or cr, any number of #, and a quote.
 RUST_RAW = re.compile(r'[bc]?r(#*)"')
 # Group 1 is the indentation and any `- ` entry markers; group 2 the key.
+# Anchors (`&name`) and tags (`!tag`) may precede the `|` or `>` indicator.
 BLOCK_SCALAR = re.compile(
-    r"""^(\s*(?:-\s+)*)((?:"[^"]*"|'[^']*'|[^\s#'"][^#]*?)\s*:\s+)?[|>][-+1-9]{0,2}\s*(?:\#.*)?$"""
+    r"""^(\s*(?:-\s+)*)((?:"[^"]*"|'[^']*'|[^\s#'"][^#]*?)\s*:\s+)?(?:[!&]\S*\s+)*"""
+    r"""[|>][-+1-9]{0,2}\s*(?:\#.*)?$"""
 )
 # What may precede a YAML quote that opens a quoted scalar: the line start,
 # or a `:`, `-`, `?`, `[`, `{` or `,` indicator, then any tags or anchors.
@@ -248,11 +250,13 @@ def hash_comments(src: Source, yaml_file: bool):
 
     A `#` opens a comment at the start of a line or after whitespace, and in
     shell also after `;`, `&`, `|`, `(` or `)`, unless it is inside quotes.
-    Quoted strings may span lines. Lines inside a YAML block scalar or a
-    shell heredoc are string content and are skipped.
+    Quoted strings may span lines; in a YAML flow collection a quote may
+    also follow `:` directly. Lines inside a YAML block scalar or a shell
+    heredoc are string content and are skipped.
     """
     shell = not yaml_file
     quote = None  # the open quote, carried across lines: ', " or $'
+    flow = 0  # YAML flow collection depth, carried across lines
     block_indent = None  # YAML block scalar: content is indented past this
     pending: list[tuple[str, bool]] = []  # heredocs whose bodies follow this line
     heredocs: list[tuple[str, bool]] = []  # heredoc bodies being read
@@ -296,15 +300,25 @@ def hash_comments(src: Source, yaml_file: bool):
                     quote = "$'" if i > 0 and line[i - 1] == "$" else "'"
                 elif c == '"':
                     quote = '"'
-                elif (line.startswith("<<", i) and not line.startswith("<<<", i)
+                elif line.startswith("<<<", i):
+                    i += 3  # a here-string, not a heredoc
+                    continue
+                elif (line.startswith("<<", i)
                       and line.count("((", 0, i) <= line.count("))", 0, i)):
                     heredoc, i = heredoc_delimiter(line, i)
                     if heredoc:
                         pending.append(heredoc)
                     continue
-            elif c in "'\"" and (i == 0 or line[i - 1] in " \t[{,") \
+            elif c in "'\"" and (i == 0 or line[i - 1] in " \t[{,"
+                                 or (flow and line[i - 1] == ":")) \
                     and YAML_QUOTE_CONTEXT.search(line, 0, i):
                 quote = c
+            elif c in "[{" and (i == 0 or line[i - 1] in " \t"
+                                or (flow and line[i - 1] in "[{,:")) \
+                    and YAML_QUOTE_CONTEXT.search(line, 0, i):
+                flow += 1
+            elif c in "]}" and flow:
+                flow -= 1
             i += 1
         if quote is not None:
             continue

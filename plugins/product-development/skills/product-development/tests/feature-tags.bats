@@ -411,6 +411,50 @@ SCRIPT
   [[ "$output" == *"2 tags"* ]]
 }
 
+@test "a shell here-string is not a heredoc" {
+  put src/greet.sh <<'EOF'
+read -r name <<< "guest"
+read -r role <<<"$ROLE"
+# @feature weekly-digest
+EOF
+  check src
+  echo "$output"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"src/greet.sh:3: @feature weekly-digest"* ]]
+}
+
+@test "@feature inside a quoted value in a YAML flow collection is not a tag" {
+  put src/flow.yaml <<'EOF'
+env: {"MESSAGE":"example # @feature weekly-digest"}
+list: ["a","b # @feature weekly-digest"]
+multi: {KEY:"first
+  # @feature weekly-digest
+  end", OTHER: 'x'}
+url: http://example.com/{id} # @feature shared-calendars
+EOF
+  check src
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"1 tag"* ]]
+}
+
+@test "a YAML block scalar after an anchor or tag hides its content" {
+  put src/anchored.yaml <<'EOF'
+script: &bootstrap |
+  # @feature weekly-digest
+other: !!str >-
+  # @feature weekly-digest
+steps:
+  - &step |
+    # @feature weekly-digest
+# @feature shared-calendars
+EOF
+  check src
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"1 tag"* ]]
+}
+
 @test "@feature in a Markdown file is not a tag" {
   put src/README.md <<'EOF'
 Tag code with `@feature weekly-digest`.
