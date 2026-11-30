@@ -43,6 +43,11 @@ refute_grep() {
 
 # --- Comment forms -----------------------------------------------------------
 
+@test "SKILL.md lists the feature-tags reference and script in its inventories" {
+  grep -qF -- '- **`references/feature-tags.md`** —' "$SKILL_DIR/SKILL.md"
+  grep -qF -- '- **`scripts/feature-tags.py`** —' "$SKILL_DIR/SKILL.md"
+}
+
 @test "a /** */ block comment tag naming an existing feature passes" {
   put src/reminders.ts <<'EOF'
 /**

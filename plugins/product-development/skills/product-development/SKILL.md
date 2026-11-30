@@ -17,7 +17,7 @@ The skill's glossary is [CONTEXT.md](CONTEXT.md). Use its terms exactly, in conv
 Foundation workflow
   ├─ Product Constitution approval
   ├─ Product Vision workflow (Vision Grill)
-  ├─ additional product-anchor workflows (planned extension point)
+  ├─ further foundation document types (planned extension point)
   └─ Foundation Gate: approved, versioned constitution + approved, versioned vision before first PRD
   ↓
 Discovery and Design                  ← idea discovery first; design saved in shaping/
@@ -98,16 +98,16 @@ When the project tracks changes on a board, such as GitHub Projects, consult `re
 
 **Trigger:** Either of two entry points:
 
-- The user asks to create, update or approve product-anchor docs, such as the constitution or the vision.
+- The user asks to create, update or approve foundation documents: the constitution or the vision.
 - The agent is about to draft a PRD and the Foundation Gate has not passed: `docs/product/constitution.md` or `docs/product/vision.md` is missing, unapproved or unversioned.
 
 A missing foundation document does not trigger this workflow during ideas, discovery, design or other shaping work. Raise it when PRD drafting is next.
 
-**Process:** Establish product-anchor docs in this hierarchy:
+**Process:** Establish the foundation documents in this order:
 
 1. Product Constitution workflow: create, ratify, or amend approved, versioned `docs/product/constitution.md`. Consult `references/product-constitution.md` for `grill-with-docs` dependency behavior, Constitution Grill workflow, versioning, amendment behavior, and constitution alignment checks.
 2. Product Vision workflow: run the Vision Grill after Constitution approval. The vision is a six-part core; material that changes more often goes in companion documents linked from it, the delivery plan (`roadmap.md`), research notes (`research/`) and the open-questions register. Consult `references/product-vision.md` for `grill-with-docs` dependency behavior, the core and its companions, the Decided label, splitting an existing vision, context/ADR coordination, and vision versioning.
-3. Additional product-anchor workflows: planned extension point for product-anchor documents when approved.
+3. Further foundation document types: a planned extension point. The foundation documents are the constitution and the vision; another document type joins them only when the maintainer approves it, with its own workflow.
 4. Foundation Gate: complete only when approved, versioned `docs/product/constitution.md` and approved, versioned `docs/product/vision.md` exist.
 
 **Output:** Approved, versioned `docs/product/constitution.md`; approved, versioned `docs/product/vision.md`; optional `CONTEXT-MAP.md`, `docs/product/CONTEXT.md`, and ADRs when approved and used.
@@ -452,6 +452,7 @@ Detailed guidance for each workflow lives in reference files to keep context tar
 - **`references/promotion-review.md`** — The promotion-review checklist the `spec-reviewer` agent uses
 - **`references/open-question-triage.md`** — Working through open questions one at a time by blocking level, with recorded deferrals
 - **`references/implementation-handoff.md`** — The handoff: its contents, when it is drafted and sent, and an example for a feature's first change
+- **`references/feature-tags.md`** — Feature tags: `@feature` comments in code, the feature path convention for files that can't carry comments, the check and its CI setup
 - **`references/canonization.md`** — Recording the ship signal, the five canonization steps, the canonization PR, and a worked example with a change in meaning, a deferral and a rebased delta
 - **`references/modernization.md`** — Converting a feature folder written with 0.1.0 into a feature bundle: the seven steps, archived originals, mismatch rulings, retirements, and a worked example
 - **`references/retrofit.md`** — Taking a codebase without specs to features in the right stages: the maintainer braindump, the eight feature lenses with their prompt templates, the feature inventory, routing, the `wayfinder` rule for large codebases, and a worked example
@@ -470,6 +471,7 @@ The scripts ship with the installed skill; `scripts/init.sh` does not copy them 
 
 - **`scripts/init.sh`** — Project initialization script. Scaffolds `docs/product/` from templates with placeholder substitution. Supports interactive prompts, CLI arguments, and `--dry-run`.
 - **`scripts/open-questions.py`** — Generates the open-questions index in `docs/product/open-questions.md`, checks it in CI, and lists the open questions that hold a change at a check point. `--pending` names each feature folder still in the 0.1.0 layout while it awaits modernization, as the profile check does: the rows of tables still in the 0.1.0 format are skipped, and valid rows there still count. See `references/open-questions.md`.
+- **`scripts/feature-tags.py`** — Checks that every `@feature` tag and feature path segment in code names a feature in `docs/product/features/`. See `references/feature-tags.md`.
 - **`scripts/okf-profile.py`** — OKF profile tooling. `index` regenerates every `index.md` in `docs/product/`, keeping the root front matter; `index --check` reports stale indexes; `check` runs the profile checks, skipping the originals that modernization archives without front matter; `--pending` makes `index` and `check` skip each feature folder still in the 0.1.0 layout while it awaits modernization, and check everything else. Needs PyYAML.
 
 ## Templates

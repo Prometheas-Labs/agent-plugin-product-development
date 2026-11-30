@@ -618,7 +618,9 @@ EOF
 
 @test "a missing foundation document triggers the Foundation workflow only at PRD drafting" {
   grep -q "A missing foundation document does not trigger this workflow during ideas, discovery, design or other shaping work" "$SCRIPT_DIR/SKILL.md"
-  grep -q "The user asks to create, update or approve product-anchor docs" "$SCRIPT_DIR/SKILL.md"
+  grep -q "The user asks to create, update or approve foundation documents: the constitution or the vision" "$SCRIPT_DIR/SKILL.md"
+  refute_grep -qi "product-anchor\|anchor doc" "$SCRIPT_DIR/SKILL.md"
+  grep -q "Further foundation document types" "$SCRIPT_DIR/SKILL.md"
 }
 
 @test "promotion moves each change into its own directory and stops on a collision" {
