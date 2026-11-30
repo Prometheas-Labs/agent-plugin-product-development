@@ -1,13 +1,14 @@
 # delivery-engineering
 
-Engineering delivery workflows: turning an **approved implementation plan** into
+Engineering delivery workflows: turning a **handed-off change** into
 **merged, shipped, and coordinated** work.
 
 ## Scope
 
 This plugin owns the **execution half** of the software delivery lifecycle. It
-begins where a plan is settled and ends when the work is merged, verified, and
-its coordination state is recorded. It hosts a family of skills:
+begins at the handoff, a ratified change from `product-development` or another
+scoped work item, plans the work in the pull-request body, and ends when the
+work is merged, verified, and its coordination state is recorded. It hosts a family of skills:
 
 - **`review-gated-implementation-loop`** — plan and execute a large or high-risk
   change with an independent reviewer gating each step. *(available)*
