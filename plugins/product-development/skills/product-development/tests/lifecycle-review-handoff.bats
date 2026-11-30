@@ -520,6 +520,8 @@ drop_row() {
   text=$(joined "$REFS/promotion-review.md")
   refute_grep -qF 'Each `Section:` names exactly one heading.' <<< "$text"
   grep -q "A plain title that matches no heading starts a new section" <<< "$text"
+  grep -qF 'A heading path, such as `Guests > Requirements`, must match exactly one heading' <<< "$text"
+  grep -q "Only a plain heading title may match none" <<< "$text"
   refute_grep -q "every app-local scenario file the change adds or changes is listed with its base text" <<< "$text"
   grep -q "an app-local scenario file the change adds has no base text" <<< "$text"
 }
