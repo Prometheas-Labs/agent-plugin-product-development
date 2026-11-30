@@ -63,6 +63,7 @@ A Shipped change cannot be dropped. Its behavior is live, so withdrawing it is a
 ## Naming
 
 - `{change}` is lowercase kebab-case and names what the change does: `invite-expiry`, `decline-with-note`. A feature's first version is a change like any other; name it for what it delivers.
+- `archive` is reserved: `features/{feature}/changes/archive/` holds the change archive, so a change named `archive` would be promoted into it. No change takes that name; promotion refuses it ([ratification.md](ratification.md#1-prepare-the-promotion-pr)).
 - A change name is unique within its feature, including the change archive. Two features may each have a change of the same name, so a change is identified by its feature and name, written `{feature}/{change}`, such as `calendar-links/link-expiry`. Checks, reports and logs that span more than one feature name changes this way.
 - While shaped, a change lives in `shaping/{feature}--{change}/`, one directory per change. `{feature}` is the feature it creates or amends. A shaping directory never holds more than one change.
 - A change to an existing feature names it in its shaping document's front matter, `x-amends: {feature}`. A change that creates a feature has no `x-amends`.

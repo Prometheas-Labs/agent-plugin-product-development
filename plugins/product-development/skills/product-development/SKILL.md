@@ -181,7 +181,7 @@ An early idea that nobody is shaping yet goes to `docs/product/ideas/` instead, 
 
 The promotion PR also lists each app-local scenario file under `apps/{surface}/docs/features/{feature}/scenarios/` that it adds or changes, so the maintainer ratifies surface-specific scenarios with the rest of the change.
 
-Check for collisions before moving anything: if `features/{feature}/changes/{change}/` already exists, the change name is already used in the change archive, or a new feature's bundle already exists, stop and ask the maintainer. Never overwrite a ratified document during promotion.
+Check for collisions before moving anything: if the change is named `archive` (reserved for the change archive), `features/{feature}/changes/{change}/` already exists, the change name is already used in the change archive, or a new feature's bundle already exists, stop and ask the maintainer. Never overwrite a ratified document during promotion.
 
 **Output:** The ratified change in `docs/product/features/{feature}/changes/{change}/`.
 

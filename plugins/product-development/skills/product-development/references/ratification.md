@@ -8,7 +8,7 @@ Ratification is the maintainer's approval of a change, recorded by merging its p
 
 Run these before the PR is opened, and put each result in its body. Run the scripts from the project root; `<skill-dir>` is the directory that holds this skill's `SKILL.md`, wherever the plugin is installed ([okf-profile.md](okf-profile.md#indexes)).
 
-1. **Collision check.** If `features/{feature}/changes/{change}/` already exists, the change name is used in the change archive, or a new feature's bundle already exists, stop and ask the maintainer.
+1. **Collision check.** If the change is named `archive` (reserved for the change archive), `features/{feature}/changes/{change}/` already exists, the change name is used in the change archive, or a new feature's bundle already exists, stop and ask the maintainer.
 2. **Overlap check.** Compare the change's deltas with every other change in flight that touches the same features ([changes-and-deltas.md](changes-and-deltas.md#overlap-check)). Put its report table in the PR body, or one line saying no overlap was found.
 3. **Design-level check.** No open `design` or `none yet` question may name the change unless its deferral is approved ([open-questions.md](open-questions.md)):
 

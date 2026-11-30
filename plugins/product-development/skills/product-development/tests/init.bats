@@ -625,7 +625,7 @@ EOF
   local promotion
   promotion=$(sed -n '/^### Promotion/,/^### Handoff$/p' "$SCRIPT_DIR/SKILL.md")
   grep -q 'moves the change.s approved documents from `docs/product/shaping/{feature}--{change}/` into `docs/product/features/{feature}/changes/{change}/`' <<< "$promotion"
-  grep -q 'if `features/{feature}/changes/{change}/` already exists' <<< "$promotion"
+  grep -qF 'if the change is named `archive` (reserved for the change archive), `features/{feature}/changes/{change}/` already exists' <<< "$promotion"
   grep -q "stop and ask the maintainer. Never overwrite a ratified document during promotion" <<< "$promotion"
   refute_grep -q "provisional" <<< "$promotion"
 }

@@ -672,6 +672,15 @@ SPLIT="$SCRIPT_DIR/tests/fixtures/feature-split"
   grep -qx -- "  - Removed: \`features/<new feature-id>/\`, the receiving bundle the change's promotion PR created, last present in commit <sha>" "$tmpl"
 }
 
+@test "archive is a reserved change name, refused at promotion" {
+  local naming
+  naming=$(sed -n '/^## Naming/,/^## Change directory/p' "$SCRIPT_DIR/references/changes-and-deltas.md" | tr -s '\n ' '  ')
+  grep -q "\`archive\` is reserved" <<< "$naming"
+  grep -qF 'features/{feature}/changes/archive/' <<< "$naming"
+  grep -q "the change is named \`archive\`" "$SCRIPT_DIR/references/ratification.md"
+  sed -n '/^### Promotion/,/^### Handoff/p' "$SCRIPT_DIR/SKILL.md" | grep -q "the change is named \`archive\`"
+}
+
 @test "dropping a ratified change restores the app-local scenario files its promotion PR revised, guarded like a deferral" {
   local deltas bundles tmpl="$SCRIPT_DIR/templates/documents/lineage-log.md.tmpl"
   deltas=$(joined "$SCRIPT_DIR/references/changes-and-deltas.md")
