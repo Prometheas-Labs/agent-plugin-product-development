@@ -62,6 +62,29 @@ changelog_rows() {
     sed -E 's/^\| *//; s/ *\|$//; s/ *\| */|/g'
 }
 
+# Prints the entries of a delta, as the delta helper parses them, one per
+# line: SECTION|UNIT|KIND.
+delta_entries() {
+  python3 - "$SCRIPT_DIR/tests/helpers" "$1" <<'EOF'
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import deltas
+for e in deltas.parse_delta(Path(sys.argv[2])):
+    print(f"{e['section']}|{e['unit']}|{e['kind']}")
+EOF
+}
+
+# Prints a file without its front matter block and the blank line after it.
+body() {
+  sed '1,/^---$/d' "$1" | sed '1{/^$/d;}'
+}
+
+# Prints a scenario file without the scenarios that mention SMS.
+without_sms_scenarios() {
+  awk -v RS= -v ORS='\n\n' '!/SMS/' "$1"
+}
+
 # Copies the converted bundle and generates its indexes; sets BUNDLE.
 indexed_bundle() {
   BUNDLE="$WORK/product"
@@ -167,6 +190,23 @@ EOF
   grep -q "from the code and the original documents" <<< "$text"
   grep -q "shipped behavior only" <<< "$text"
   grep -q "stable ID" <<< "$text"
+}
+
+@test "step 2 applies the rulings to stories and scenarios and splits what shipped in part" {
+  local text
+  text=$(step 2)
+  grep -q "Each mismatch ruling applies to stories and scenarios" <<< "$text"
+  grep -q "A story or scenario file that shipped only in part is split" <<< "$text"
+  grep -q "deferred acceptance criteria" <<< "$text"
+  grep -qF 'apps/{surface}/docs/features/{feature}/scenarios/' <<< "$text"
+  grep -qF '`## App-local scenario files`' <<< "$text"
+  # "Moves unchanged" holds only for a file that shipped in full and agrees with the code.
+  grep -q "shipped in full and agrees with the code moves unchanged" <<< "$text"
+  text=$(step 3)
+  grep -q "every story and scenario that asserts it" <<< "$text"
+  text=$(step 4)
+  grep -q "List every story and scenario file the change carries in its delta" <<< "$text"
+  grep -qF '`MODIFIED`, with the feature-root file as base text' <<< "$text"
 }
 
 @test "step 3 has the maintainer rule on each mismatch, logged, with an ADR when consequential" {
@@ -483,14 +523,53 @@ EOF
   refute_grep -rqiwE "now|no longer|formerly|will" "$FEATURE/event-reminders-spec.md" "$FEATURE/reminders.md"
 }
 
-@test "converted: shipped stories and scenarios move to the feature root" {
+@test "fixture start: the story and the scenario file assert the documents' lead time and carry an unshipped criterion" {
+  local story="$OLD/stories/US-001-get-reminded.md" scenario="$OLD/scenarios/event-reminders.feature"
+  grep -qx -- "- \[x\] The reminder arrives 30 minutes before the event starts." "$story"
+  grep -qx -- "- \[ \] Without the app installed, I get the reminder by SMS." "$story"
+  grep -qx "    When it is 13:30" "$scenario"
+  grep -q "Scenario: A member without the app is reminded by SMS" "$scenario"
+}
+
+@test "converted: stories and scenarios reach the feature root with the ruling applied and only what shipped" {
   local story="stories/US-001-get-reminded.md" scenario="scenarios/event-reminders.feature"
-  cmp "$OLD/$scenario" "$FEATURE/$scenario"
   grep -qx "type: story" "$FEATURE/$story"
   grep -qx "status: stable" "$FEATURE/$story"
-  # The story keeps its text; the 0.1.0 status field gives way to the path.
   refute_grep -q "^\*\*Status:\*\*" "$FEATURE/$story"
-  [ "$(grep -v '^\*\*Status:\*\*' "$OLD/$story")" = "$(sed '1,/^---$/d' "$FEATURE/$story" | sed '1{/^$/d;}')" ]
+  # The FR-2 ruling, the code is right, reaches the story and the scenario.
+  grep -qx -- "- \[x\] The reminder arrives 10 minutes before the event starts." "$FEATURE/$story"
+  grep -qx "    When it is 13:50" "$FEATURE/$scenario"
+  refute_grep -q "30 minutes\|13:30" "$FEATURE/$story" "$FEATURE/$scenario"
+  # The unshipped SMS criterion and scenario are split off.
+  refute_grep -qi "sms" "$FEATURE/$story" "$FEATURE/$scenario"
+  refute_grep -q "^- \[ \]" "$FEATURE/$story"
+  # Apart from the ruling and the split, each keeps its text.
+  [ "$(grep -v '^\*\*Status:\*\*' "$OLD/$story" | grep -v 'SMS' | sed 's/30 minutes/10 minutes/; s/, FR-4$//')" = "$(body "$FEATURE/$story")" ]
+  [ "$(without_sms_scenarios "$OLD/$scenario" | sed 's/30 minutes/10 minutes/; s/13:30/13:50/')" = "$(cat "$FEATURE/$scenario")" ]
+}
+
+@test "converted: the change carries the split story and scenario file, listed in its delta as whole-file units" {
+  local story="stories/US-001-get-reminded.md" scenario="scenarios/event-reminders.feature"
+  grep -qx "type: story" "$SHAPING/$story"
+  grep -qx "status: draft" "$SHAPING/$story"
+  # The change's story is the shipped story plus the deferred criterion,
+  # which now traces to FR-5.
+  [ "$(diff <(body "$FEATURE/$story") <(body "$SHAPING/$story") | grep '^[<>]')" = "$(printf '%s\n' \
+    '< **PRD Requirement:** FR-1, FR-2, FR-3' \
+    '> **PRD Requirement:** FR-1, FR-2, FR-3, FR-5' \
+    '> - [ ] Without the app installed, I get the reminder by SMS.')" ]
+  # The change's scenario file is the shipped file plus the SMS scenario.
+  [ "$(without_sms_scenarios "$SHAPING/$scenario")" = "$(cat "$FEATURE/$scenario")" ]
+  grep -q "Scenario: A member without the app is reminded by SMS" "$SHAPING/$scenario"
+  # Both are MODIFIED whole-file units; the base check compares their base
+  # text with the feature root.
+  local entries
+  entries=$(delta_entries "$SHAPING/deltas/reminders.delta.md")
+  grep -qxF "MODIFIED|$story|file" <<< "$entries"
+  grep -qxF "MODIFIED|$scenario|file" <<< "$entries"
+  run python3 "$DELTAS" base-check "$FEATURE" "$SHAPING"
+  echo "$output"
+  [ "$status" -eq 0 ]
 }
 
 @test "converted: the requirement that never shipped is a change in shaping/" {
@@ -574,7 +653,7 @@ EOF
   run python3 "$PROFILE" check --feature event-reminders "$BUNDLE"
   echo "$output"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"profile checks passed: 6 documents"* ]]
+  [[ "$output" == *"profile checks passed: 7 documents"* ]]
   local row file type status
   for row in \
       "features/event-reminders/event-reminders-spec.md|feature-spec-overview|stable" \
@@ -582,6 +661,7 @@ EOF
       "features/event-reminders/stories/US-001-get-reminded.md|story|stable" \
       "shaping/event-reminders--sms-reminders/sms-reminders.md|shaping|draft" \
       "shaping/event-reminders--sms-reminders/deltas/reminders.delta.md|delta|draft" \
+      "shaping/event-reminders--sms-reminders/stories/US-001-get-reminded.md|story|draft" \
       "research/2026-03-16-reminder-survey.md|research-note|stable"; do
     IFS='|' read -r file type status <<< "$row"
     grep -qx "type: $type" "$BUNDLE/$file" || { echo "$file: type $type" >&2; return 1; }

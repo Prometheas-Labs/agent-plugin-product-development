@@ -34,22 +34,28 @@ Write the spec overview and facet specs from the code and the original documents
 
 Each spec unit gets a stable ID. Keep the original document's ID for each requirement you carry into the spec, so `FR-1` in the archived PRD is `FR-1` in the facet spec. A unit with no original ID takes the next free number for its prefix, checked against the archived originals too: an ID they use is never reused ([feature-bundles.md](feature-bundles.md#spec-units)).
 
-Stories and scenarios for shipped behavior move to the feature root. A story gains front matter (`type: story`, `status: stable`) and loses its 0.1.0 `**Status:**` line; its text stays. A platform-level scenario file moves unchanged. A file that mixes shipped and unshipped scenarios is split: the shipped scenarios go to the feature root, and the rest go with the change in step 4. Stories and scenarios for unshipped behavior go with that change too. Surface-specific scenarios stay with their app.
+Stories and scenarios move to the feature root with what shipped, and no more. A story gains front matter (`type: story`, `status: stable`) and loses its 0.1.0 `**Status:**` line. Each mismatch ruling applies to stories and scenarios as it does to the spec unit (step 3), so no story or scenario at the feature root asserts behavior that never shipped, such as a lead time the code doesn't use. A story or scenario file that shipped in full and agrees with the code moves unchanged, apart from a story's front matter and status line.
+
+A story or scenario file that shipped only in part is split, as canonization splits one ([changes-and-deltas.md](changes-and-deltas.md#deferred-stories-and-scenarios)): the feature root gets the shipped scenarios, or the story with its shipped acceptance criteria, and the change in step 4 gets the file at the same path with the deferred scenarios or deferred acceptance criteria added back. A file in which nothing shipped goes to that change whole.
+
+Surface-specific scenarios keep their app path, `apps/{surface}/docs/features/{feature}/scenarios/`. The rulings apply to them too, and deferred scenarios leave the file, which keeps only what shipped. The change accounts for each such file in its delta's `## App-local scenario files` section, with the file as the modernization PR leaves it as base text ([changes-and-deltas.md](changes-and-deltas.md#app-local-scenario-files)), and its shaping document quotes the deferred scenarios, so its promotion PR writes them back.
 
 Behavior in the code that no original document describes is not part of this conversion: code alone never admits a spec, so it enters through `shaping/` or `ideas/` (`SKILL.md`, Stages).
 
 ### 3. Rule on each mismatch
 
-Wherever the spec and the code disagree, the maintainer decides which is right. Present each mismatch with what the original document says, what the code does, and the evidence for each.
+Wherever the spec and the code disagree, the maintainer decides which is right. Present each mismatch with what the original document says, what the code does, and the evidence for each. A ruling covers every statement of the behavior: the spec unit, and every story and scenario that asserts it.
 
-- **The code is right:** the feature spec states what the code does.
-- **The document is right:** the code never shipped the intended behavior. The feature spec still states what shipped, and the intended behavior is unbuilt work: step 4 carries it as a modification of that spec unit.
+- **The code is right:** the feature spec, stories and scenarios state what the code does.
+- **The document is right:** the code never shipped the intended behavior. The feature spec, stories and scenarios still state what shipped, and the intended behavior is unbuilt work: step 4 carries it as a modification of that spec unit and of each story and scenario file that asserts it.
 
 Each ruling becomes a feature-log entry, a Decision entry with the mismatch, the ruling, its reason and who ruled. A consequential one also becomes an ADR: a decision that is hard to reverse, surprising and the result of a real trade-off ([tech-decisions.md](tech-decisions.md)). ADRs live outside `docs/product/`, and the log entry links the ADR.
 
 ### 4. Carry the unbuilt work forward
 
 Requirements that never shipped become one change in `shaping/`, with deltas against the new spec: `shaping/{feature}--{change}/`, named for what the change delivers. Its shaping document carries `x-amends: {feature}`, quotes each carried-forward requirement as written, links the archived originals and holds the provenance record ([changes-and-deltas.md](changes-and-deltas.md#provenance)). A carried-forward requirement keeps its original ID in the archive as provenance; the change's delta adds it with the next free ID, as canonization does for a deferred addition ([canonization.md](canonization.md#1-coverage-check)). A ruling that the document was right becomes a `MODIFIED` entry, with the shipped unit as its base text.
+
+List every story and scenario file the change carries in its delta, as the delta contract requires ([changes-and-deltas.md](changes-and-deltas.md#format)): `MODIFIED`, with the feature-root file as base text, for a file split in step 2 or revised by a ruling that the document was right; `ADDED` for a file that is not at the feature root. Each sits in the change's `stories/` or `scenarios/` at its feature-root path, so canonization moves it there once it ships.
 
 Approval under 0.1.0 doesn't carry over: the change reaches `features/{feature}/changes/` only through its own promotion PR, after its PRD, TRD, stories and scenarios are drafted and approved like any other change. A 0.1.0 PRD still marked as a draft, never approved, is handled the same way.
 
@@ -128,11 +134,11 @@ Its Problem section also cites a March 2026 survey and says competing shared-cal
 
 **1. Archive.** The PRD and TRD move unchanged to `features/event-reminders/changes/archive/2026-04-20-initial/`.
 
-**2. Derive.** `event-reminders-spec.md` and the facet spec `reminders.md` state FR-1, FR-2 and FR-3, with their original IDs. `US-001` moves to `stories/` with front matter, and `scenarios/event-reminders.feature` moves unchanged. Nothing about SMS reaches the feature spec.
+**2. Derive.** `event-reminders-spec.md` and the facet spec `reminders.md` state FR-1, FR-2 and FR-3, with their original IDs. `US-001` and `scenarios/event-reminders.feature` both assert the 30-minute lead time, and both hold an SMS item that never shipped: an unchecked acceptance criterion and a scenario. They reach the feature root with the FR-2 ruling applied and the SMS items split off to the change in step 4. Nothing about SMS reaches the feature spec.
 
-**3. Rule.** FR-2 is a mismatch. The plan records a usability test in which five of six testers had forgotten a reminder that arrived 30 minutes ahead. The maintainer rules the code right, and FR-2 reads "The reminder arrives 10 minutes before the event starts." The ruling is a Decision entry; it is not consequential, so no ADR.
+**3. Rule.** FR-2 is a mismatch. The plan records a usability test in which five of six testers had forgotten a reminder that arrived 30 minutes ahead. The maintainer rules the code right, and FR-2 reads "The reminder arrives 10 minutes before the event starts." The ruling applies to `US-001`'s criterion and the lead-time scenario, which state 10 minutes and 13:50. The ruling is a Decision entry; it is not consequential, so no ADR.
 
-**4. Carry forward.** FR-4 starts `shaping/event-reminders--sms-reminders/`: a shaping document that quotes FR-4 and the PRD's privacy note, and a draft delta that adds the requirement as FR-5, since FR-4 stays with the archive. It is not ratified; it needs its own promotion PR.
+**4. Carry forward.** FR-4 starts `shaping/event-reminders--sms-reminders/`: a shaping document that quotes FR-4 and the PRD's privacy note, a draft delta that adds the requirement as FR-5, since FR-4 stays with the archive, and the split `US-001` and scenario file, each with its SMS item added back and listed in the delta as a `MODIFIED` whole-file unit. It is not ratified; it needs its own promotion PR.
 
 **5. Convert.** The four changelog rows become four Recorded in 0.1.0 entries under 2026-04-20 and 2026-05-11. The survey and the competitor detail go to `research/2026-03-16-reminder-survey.md`.
 
@@ -145,13 +151,13 @@ Its Problem section also cites a March 2026 survey and says competing shared-cal
 
 - **Decision:** FR-2 reminder lead time
   - Mismatch: The original PRD says the reminder arrives 30 minutes before the event starts; the shipped code sends it 10 minutes before.
-  - Ruling: The code is right. FR-2 states the 10-minute lead time.
+  - Ruling: The code is right. FR-2, `US-001` and the lead-time scenario state the 10-minute lead time.
   - Reason: In a usability test on 2026-04-28, five of six testers had forgotten a reminder that arrived 30 minutes ahead by the time the event started.
   - Ruled by: the maintainer, in modernization PR #160
 - **Modernized:** event-reminders
   - Archive: [2026-04-20-initial](changes/archive/2026-04-20-initial/), the original PRD and TRD, byte for byte and without front matter
-  - Feature spec: FR-1, FR-2 and FR-3 in `reminders.md`, derived from the shipped code and the original documents; `stories/US-001-get-reminded.md` and `scenarios/event-reminders.feature` at the feature root
-  - Carried forward: FR-4, SMS reminders, never shipped. It starts the change `shaping/event-reminders--sms-reminders/`; its approval under 0.1.0 does not carry over.
+  - Feature spec: FR-1, FR-2 and FR-3 in `reminders.md`, derived from the shipped code and the original documents; `stories/US-001-get-reminded.md` and `scenarios/event-reminders.feature` at the feature root, with the FR-2 ruling applied and without the SMS criterion and scenario
+  - Carried forward: FR-4, SMS reminders, never shipped, with the SMS criterion of `US-001` and the SMS scenario. It starts the change `shaping/event-reminders--sms-reminders/`; its approval under 0.1.0 does not carry over.
   - Research: the March 2026 survey and the comparison with competing apps went to `research/2026-03-16-reminder-survey.md`
   - Retired: `docs/plans/2026-04-22-event-reminders.md`, once its lead-time finding was in the FR-2 decision and its SMS note in the shaping document. The maintainer approved the retirement in modernization PR #160.
   - Links: modernization PR #160

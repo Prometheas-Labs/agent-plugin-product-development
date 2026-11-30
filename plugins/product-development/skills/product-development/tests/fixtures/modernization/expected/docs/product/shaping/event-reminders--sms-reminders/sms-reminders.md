@@ -19,12 +19,14 @@ From the original PRD and TRD, archived in [2026-04-20-initial](../../features/e
 - **FR-4**, as written: "A member without the app installed gets the reminder by SMS." FR-4 stays with the archived PRD as provenance and is never reused, so the draft delta adds the requirement as FR-5, the next free ID.
 - **Privacy note** from the PRD: event details stay out of SMS text.
 - **Design** from the TRD: an SMS facade beside the push facade, sending only to members without the app, to keep SMS costs down.
+- **US-001**, split: its criterion "Without the app installed, I get the reminder by SMS." never shipped. The feature root keeps the shipped story; this change holds `stories/US-001-get-reminded.md` with the criterion added back, tracing to FR-5.
+- **Scenario** "A member without the app is reminded by SMS", split the same way: this change holds `scenarios/event-reminders.feature` with the scenario added back.
 
 ## Provenance
 
 | Record | What it holds |
 |--------|---------------|
-| Current artifacts | `reminders.md`, which the draft delta adds FR-5 to |
+| Current artifacts | `reminders.md`, which the draft delta adds FR-5 to; `stories/US-001-get-reminded.md` and `scenarios/event-reminders.feature`, which it revises |
 | Affected consumers | none |
 | Compatibility constraints | none |
 | Decisions | 2026-12-02, the maintainer: carry FR-4 forward unbuilt when event-reminders was modernized |
