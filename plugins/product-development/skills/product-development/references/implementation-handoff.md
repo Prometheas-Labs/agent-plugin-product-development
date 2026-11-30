@@ -17,6 +17,8 @@ The handoff gives the implementation workflow:
 
 It also carries the provenance record's non-goals and boundaries from the PRD, so the implementation workflow knows what to leave alone.
 
+It carries the tagging instruction too: new code for the change carries the change's feature ID in an `@feature` tag, and code for a feature-qualified delta carries the target feature's ID ([feature-tags.md](feature-tags.md#tagging-new-code)).
+
 The handoff links the documents rather than copying them. The ratified documents stay pinned to the promotion PR's merge commit: that is what the maintainer ratified, and a later change may already be editing the working copy. Resolve an app-local scenario file the same way, `git show <merge-sha>:<path>`.
 
 An answer approved after the merge is linked separately, with the question it answers. Link the question at a commit where its row exists: the merge commit if the row was there at ratification, otherwise the commit that added it. Link the answer at the commit that recorded it. Such an answer leaves the ratified design as it was: an implementation-level question is one the design holds either way. Its answer is recorded in a PR of its own, which the maintainer approves ([open-question-triage.md](open-question-triage.md)), in the one home the register's home rule ([open-questions.md](open-questions.md#homes)) gives it: the PRD, TRD or delta of the change that settles it, or an ADR or a Decision entry in the feature log when no change record holds it. A change of meaning is a revision of the ratified change: it is drafted in `shaping/` and ratified again ([changes-and-deltas.md](changes-and-deltas.md#changing-a-ratified-change)), and the handoff waits for it.
@@ -106,6 +108,10 @@ Ratified by promotion PR #<n>, merge commit `<merge-sha>`. Read the ratified doc
 
 <The PRD's non-goals and boundaries, as listed in its provenance record.>
 
+## Feature tags
+
+New code for this change carries `@feature {feature}`; code for a delta against another feature carries `@feature {target-feature}`. See the skill's `references/feature-tags.md`.
+
 ## Ship signal
 
 <The project's ship signal.> Before firing it, run `scripts/open-questions.py blocking docs/product {feature}/{change} --level release`; it must exit 0. If merging the implementation PR is the ship signal, run it before that merge.
@@ -161,6 +167,10 @@ This is the feature's first change, so there is no shipped spec yet.
 ## Boundaries
 
 Reminders are not part of this change.
+
+## Feature tags
+
+New code for this change carries `@feature shared-calendars`.
 
 ## Ship signal
 

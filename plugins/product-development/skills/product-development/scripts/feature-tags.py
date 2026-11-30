@@ -1,0 +1,382 @@
+#!/usr/bin/env python3
+"""Check that code links only to features that exist.
+
+Usage:
+    feature-tags.py check SOURCE_ROOT... [--exclude DIR]... [--product BUNDLE]
+
+Run it from the project root. It scans each SOURCE_ROOT for `@feature
+<feature-id>` tags in documentation comments and for files under a
+`features/<feature-id>/` directory, and reports every tag or path whose
+feature has no directory under BUNDLE/features/. BUNDLE defaults to
+docs/product.
+
+Inside the roots it skips BUNDLE, every directory whose name starts with a
+dot, and each directory named by --exclude. An exclusion is a directory path
+relative to the working directory; shell wildcards (`*`, `?`, `[...]`) match
+within one path segment, so `packages/*/features` skips the `features`
+directory of every package.
+
+Recognized tag forms, by file:
+    /** ... */          .js .jsx .mjs .cjs .ts .tsx .mts .cts .java .kt .kts
+                        .swift .scala .groovy .c .h .cc .cpp .cxx .hpp .hh
+                        .m .mm .cs .go .php .dart .rs
+    /// and //!         .rs .swift
+    docstrings          .py .pyi (module, class and function docstrings)
+    # on its own line   .sh .bash .zsh .ksh, files with a sh, bash, zsh, ksh
+                        or dash shebang, and .yml .yaml
+
+A tag anywhere else is ignored: in a string literal, a YAML block scalar, a
+shell heredoc, an ordinary comment, or a file of any other kind, Markdown
+included. The path convention applies to every file the scan reaches.
+
+Exit status:
+    0  every tag and path names an existing feature
+    1  a tag or path names a missing feature, a tag has no valid feature ID,
+       or a Python file could not be parsed
+    2  usage problem
+
+The script needs Python 3.9 or later and nothing outside the standard library.
+"""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import bisect
+import fnmatch
+import os
+import re
+import sys
+from pathlib import Path
+
+FEATURE_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+TAG = re.compile(r"(?<![\w@.-])@feature(?![\w-])[ \t]*([^\s]*)")
+
+BLOCK_DOC = {
+    "js", "jsx", "mjs", "cjs", "ts", "tsx", "mts", "cts", "java", "kt", "kts",
+    "swift", "scala", "groovy", "c", "h", "cc", "cpp", "cxx", "hpp", "hh",
+    "m", "mm", "cs", "go", "php", "dart", "rs",
+}
+LINE_DOC = {"rs", "swift"}
+# Languages whose backtick literals are strings that may span lines.
+BACKTICK = {"js", "jsx", "mjs", "cjs", "ts", "tsx", "mts", "cts", "go"}
+# Languages with """ multi-line strings.
+TRIPLE_QUOTE = {"java", "kt", "kts", "swift", "scala", "groovy", "dart"}
+PYTHON = {"py", "pyi"}
+SHELL = {"sh", "bash", "zsh", "ksh"}
+YAML = {"yml", "yaml"}
+RUST_CHAR = re.compile(r"'(?:\\(?:u\{[0-9a-fA-F]{1,6}\}|x[0-9a-fA-F]{2}|.)|[^'\\\n])'")
+SHEBANG = re.compile(r"^#!\S*(?:/|\benv\s+)(?:sh|bash|zsh|ksh|dash)\b")
+
+HEREDOC = re.compile(r"(?<!<)<<(?!<)(-?)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
+BLOCK_SCALAR = re.compile(
+    r"""^(\s*(?:-\s+)*)(?:(?:"[^"]*"|'[^']*'|[^\s#'"][^#]*?)\s*:\s+)?[|>][-+1-9]{0,2}\s*(?:\#.*)?$"""
+)
+
+
+def plural(count: int, word: str) -> str:
+    return f"{count} {word}" if count == 1 else f"{count} {word}s"
+
+
+def posix(path: str) -> str:
+    return path.replace(os.sep, "/")
+
+
+def display(path: str) -> str:
+    return posix(os.path.relpath(path))
+
+
+class Source:
+    """A file's text with offsets mapped to line numbers."""
+
+    def __init__(self, text: str):
+        self.text = text
+        self.starts = [0] + [m.end() for m in re.finditer("\n", text)]
+
+    def line(self, offset: int) -> int:
+        return bisect.bisect_right(self.starts, offset)
+
+
+def c_doc_comments(src: Source, ext: str):
+    """Yields (offset, content) for each doc comment in C-family source.
+
+    Strings are skipped so that comment markers inside them don't count. A
+    single- or double-quoted string ends at a newline even when unclosed,
+    which keeps a stray quote, such as a Rust lifetime, from hiding the rest
+    of the file.
+    """
+    text = src.text
+    n = len(text)
+    line_doc = ext in LINE_DOC
+    backtick = ext in BACKTICK
+    triple = ext in TRIPLE_QUOTE
+    rust = ext == "rs"
+    i = 0
+    while i < n:
+        c = text[i]
+        if c == "/" and text.startswith("//", i):
+            end = text.find("\n", i)
+            end = n if end < 0 else end
+            if line_doc and (
+                (text.startswith("///", i) and not text.startswith("////", i))
+                or text.startswith("//!", i)
+            ):
+                yield i + 3, text[i + 3:end]
+            i = end
+        elif c == "/" and text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            end = n if end < 0 else end
+            if text.startswith("/**", i) and not text.startswith("/**/", i):
+                yield i + 3, text[i + 3:end]
+            i = end + 2
+        elif triple and text.startswith('"""', i):
+            end = text.find('"""', i + 3)
+            i = n if end < 0 else end + 3
+        elif rust and c == "'":
+            # A Rust char literal, or else a lifetime such as 'a.
+            char = RUST_CHAR.match(text, i)
+            i = char.end() if char else i + 1
+        elif c in "\"'" or (backtick and c == "`"):
+            i += 1
+            while i < n and text[i] != c and (c == "`" or text[i] != "\n"):
+                i += 2 if text[i] == "\\" else 1
+            i += 1
+        else:
+            i += 1
+
+
+def python_docstrings(src: Source, path: str, problems: list[str]):
+    """Yields (offset, content) for each module, class and function docstring."""
+    try:
+        tree = ast.parse(src.text, filename=path)
+    except (SyntaxError, ValueError) as exc:
+        line = getattr(exc, "lineno", None) or 1
+        problems.append(
+            f"{display(path)}:{line}: cannot parse Python ({exc.__class__.__name__}); "
+            "fix it, or exclude its directory if it is not source"
+        )
+        return
+    kinds = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+    for node in ast.walk(tree):
+        if not isinstance(node, kinds) or not node.body:
+            continue
+        first = node.body[0]
+        if not (isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant)
+                and isinstance(first.value.value, str)):
+            continue
+        offset = src.starts[first.value.lineno - 1]
+        segment = src.text[offset:]
+        # Locate the literal from its line; col_offset counts UTF-8 bytes.
+        line_bytes = segment.split("\n", 1)[0].encode("utf-8")
+        start = offset + len(line_bytes[:first.value.col_offset].decode("utf-8", "replace"))
+        literal = ast.get_source_segment(src.text, first.value) or ""
+        quote_at = min((literal.find(q) for q in ('"', "'") if q in literal), default=0)
+        quote = literal[quote_at:quote_at + 3]
+        if quote not in ('"""', "'''"):
+            quote = literal[quote_at:quote_at + 1]
+        body_start = quote_at + len(quote)
+        yield start + body_start, literal[body_start:len(literal) - len(quote)]
+
+
+def hash_comments(src: Source, yaml_file: bool):
+    """Yields (offset, content) for each `#` comment on its own line.
+
+    Lines inside a YAML block scalar or a shell heredoc are string content
+    and are skipped.
+    """
+    lines = src.text.split("\n")
+    block_indent = None  # YAML block scalar: content is indented past this
+    heredoc = None  # shell heredoc: (delimiter, strip_tabs)
+    for number, line in enumerate(lines):
+        offset = src.starts[number]
+        if heredoc is not None:
+            delimiter, strip_tabs = heredoc
+            if (line.lstrip("\t") if strip_tabs else line) == delimiter:
+                heredoc = None
+            continue
+        if block_indent is not None:
+            if not line.strip() or len(line) - len(line.lstrip(" ")) > block_indent:
+                continue
+            block_indent = None
+        stripped = line.lstrip()
+        if stripped.startswith("#"):
+            if number == 0 and stripped.startswith("#!"):
+                continue
+            hash_at = len(line) - len(stripped)
+            yield offset + hash_at + 1, line[hash_at + 1:]
+            continue
+        if yaml_file:
+            match = BLOCK_SCALAR.match(line)
+            if match:
+                block_indent = len(match.group(1))
+        else:
+            match = HEREDOC.search(line)
+            if match:
+                heredoc = (match.group(3), match.group(1) == "-")
+
+
+def comment_kind(path: str, head: str) -> str | None:
+    ext = os.path.splitext(path)[1][1:].lower()
+    if ext in BLOCK_DOC:
+        return "c"
+    if ext in PYTHON:
+        return "python"
+    if ext in SHELL:
+        return "shell"
+    if ext in YAML:
+        return "yaml"
+    if not ext and SHEBANG.match(head):
+        return "shell"
+    return None
+
+
+def read_text(path: str) -> str | None:
+    try:
+        with open(path, "rb") as handle:
+            data = handle.read()
+    except OSError:
+        return None
+    if b"\0" in data[:8192]:
+        return None
+    return data.decode("utf-8", "replace")
+
+
+class Check:
+    def __init__(self, product: str):
+        self.product = product
+        self.features_dir = os.path.join(product, "features")
+        self.problems: list[str] = []
+        self.tags = 0
+        self.paths = 0
+
+    def missing(self, feature_id: str) -> str | None:
+        if os.path.isdir(os.path.join(self.features_dir, feature_id)):
+            return None
+        return f"{display(self.features_dir)}/{feature_id}/ does not exist"
+
+    def scan_file(self, path: str) -> None:
+        rel = display(path)
+        parts = rel.split("/")
+        mapped = False
+        for i in range(len(parts) - 2):
+            if parts[i] == "features":
+                mapped = True
+                feature_id = parts[i + 1]
+                problem = self.missing(feature_id)
+                if problem:
+                    self.problems.append(f"{rel}: path names features/{feature_id}/, but {problem}")
+        self.paths += mapped
+
+        text = read_text(path)
+        if text is None:
+            return
+        kind = comment_kind(path, text[:200])
+        if kind is None:
+            return
+        src = Source(text)
+        if kind == "c":
+            ext = os.path.splitext(path)[1][1:].lower()
+            comments = c_doc_comments(src, ext)
+        elif kind == "python":
+            comments = python_docstrings(src, path, self.problems)
+        else:
+            comments = hash_comments(src, kind == "yaml")
+        for offset, content in comments:
+            for match in TAG.finditer(content):
+                self.tags += 1
+                line = src.line(offset + match.start())
+                feature_id = match.group(1)
+                where = f"{rel}:{line}: @feature"
+                if not feature_id:
+                    self.problems.append(f"{where} with no feature ID")
+                elif not FEATURE_ID.fullmatch(feature_id):
+                    self.problems.append(
+                        f"{where} {feature_id}: not a feature ID (lowercase kebab-case)")
+                else:
+                    problem = self.missing(feature_id)
+                    if problem:
+                        self.problems.append(f"{where} {feature_id}: {problem}")
+
+
+def exclusion_matches(pattern: list[str], rel: str) -> bool:
+    parts = rel.split("/")
+    return len(parts) == len(pattern) and all(
+        fnmatch.fnmatchcase(part, glob) for part, glob in zip(parts, pattern))
+
+
+def normalize(path: str) -> str:
+    return posix(os.path.normpath(os.path.relpath(path) if os.path.isabs(path) else path))
+
+
+def run_check(roots: list[str], exclusions: list[str], product: str) -> int:
+    for root in roots:
+        if not os.path.isdir(root):
+            print(f"feature-tags.py: source root {root} is not a directory", file=sys.stderr)
+            return 2
+    if not os.path.isdir(product):
+        print(f"feature-tags.py: {product} is not a directory; pass the bundle with --product",
+              file=sys.stderr)
+        return 2
+
+    patterns = {exclusion: normalize(exclusion).split("/") for exclusion in exclusions}
+    used: set[str] = set()
+    product_real = os.path.realpath(product)
+
+    def skipped(directory: str) -> bool:
+        if os.path.realpath(directory) == product_real:
+            return True
+        rel = normalize(directory)
+        for exclusion, pattern in patterns.items():
+            if exclusion_matches(pattern, rel):
+                used.add(exclusion)
+                return True
+        return False
+
+    check = Check(product)
+    seen: set[str] = set()
+    for root in roots:
+        if skipped(root):
+            continue
+        for directory, dirnames, filenames in os.walk(root):
+            dirnames[:] = sorted(
+                name for name in dirnames
+                if not name.startswith(".") and not skipped(os.path.join(directory, name)))
+            for name in sorted(filenames):
+                path = os.path.join(directory, name)
+                real = os.path.realpath(path)
+                if real in seen or not os.path.isfile(path):
+                    continue
+                seen.add(real)
+                check.scan_file(path)
+
+    for exclusion in exclusions:
+        if exclusion not in used:
+            print(f"feature-tags.py: warning: --exclude {exclusion} matched no directory",
+                  file=sys.stderr)
+
+    counts = f"{plural(check.tags, 'tag')} and {plural(check.paths, 'path')}"
+    if check.problems:
+        for problem in check.problems:
+            print(problem)
+        print(f"{plural(len(check.problems), 'feature-tag problem')} ({counts} checked)")
+        return 1
+    print(f"feature tags passed: {counts} name existing features")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Check @feature tags and features/<feature-id>/ paths against docs/product/features/.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    check_cmd = commands.add_parser("check", help="report tags and paths that name a missing feature")
+    check_cmd.add_argument("roots", nargs="+", metavar="SOURCE_ROOT")
+    check_cmd.add_argument("--exclude", action="append", default=[], metavar="DIR",
+                           help="skip this directory; wildcards match within one path segment")
+    check_cmd.add_argument("--product", default="docs/product", metavar="BUNDLE",
+                           help="the product bundle (default: docs/product)")
+    args = parser.parse_args(argv)
+    return run_check(args.roots, args.exclude, args.product)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

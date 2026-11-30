@@ -1,0 +1,496 @@
+#!/usr/bin/env bats
+
+# Tests for scripts/feature-tags.py: `@feature` tags in documentation
+# comments, the `features/<feature-id>/` path convention, the source roots
+# and exclusions it scans, and the references that document it.
+
+SKILL_DIR="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)"
+SCRIPT="$SKILL_DIR/scripts/feature-tags.py"
+REF="$SKILL_DIR/references/feature-tags.md"
+HANDOFF="$SKILL_DIR/references/implementation-handoff.md"
+
+setup() {
+  PROJECT="$BATS_TEST_TMPDIR/project"
+  mkdir -p "$PROJECT/docs/product/features/workspace-invitations" \
+           "$PROJECT/docs/product/features/shared-calendars" \
+           "$PROJECT/src"
+  cd "$PROJECT"
+}
+
+# Writes stdin to a file under the project, creating its directories.
+put() {
+  mkdir -p "$(dirname "$1")"
+  cat > "$1"
+}
+
+check() {
+  run python3 "$SCRIPT" check "$@"
+}
+
+# Fails unless grep runs and finds no match. A bare `! grep` mid-test never
+# fails a bats test, and a missing file must not pass as "no match".
+refute_grep() {
+  local rc=0
+  grep "$@" >/dev/null || rc=$?
+  [ "$rc" -eq 1 ] || { echo "refute_grep $* exited $rc" >&2; return 1; }
+}
+
+# --- Comment forms -----------------------------------------------------------
+
+@test "a /** */ block comment tag naming an existing feature passes" {
+  put src/reminders.ts <<'EOF'
+/**
+ * Sends invitation reminders.
+ * @feature workspace-invitations
+ */
+export function sendReminders() {}
+EOF
+  check src
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"1 tag"* ]]
+}
+
+@test "a /** */ block comment tag naming an unknown feature fails" {
+  put src/Reminders.java <<'EOF'
+public class Reminders {
+  /** Sends reminders. @feature workspace-invites */
+  void send() {}
+}
+EOF
+  check src
+  echo "$output"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"src/Reminders.java:2: @feature workspace-invites"* ]]
+  [[ "$output" == *"docs/product/features/workspace-invites/"* ]]
+}
+
+@test "a Python module or function docstring tag is recognized" {
+  put src/reminders.py <<'EOF'
+"""Invitation reminders.
+
+@feature workspace-invitations
+"""
+
+
+def send():
+    """Send one reminder.
+
+    @feature shared-calendars
+    """
+EOF
+  check src
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"2 tags"* ]]
+
+  put src/digest.py <<'EOF'
+class Digest:
+    """Weekly digest.
+
+    @feature weekly-digest
+    """
+EOF
+  check src
+  echo "$output"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"src/digest.py:4: @feature weekly-digest"* ]]
+}
+
+@test "a Rust /// doc comment tag is recognized" {
+  put src/lib.rs <<'EOF'
+/// Sends invitation reminders.
+/// @feature workspace-invitations
+pub fn send_reminders() {}
+EOF
+  check src
+  [ "$status" -eq 0 ]
+
+  put src/digest.rs <<'EOF'
+/// @feature weekly-digest
+pub fn digest() {}
+EOF
+  check src
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"src/digest.rs:1: @feature weekly-digest"* ]]
+}
+
+@test "a Rust lifetime or char literal does not hide a doc comment" {
+  put src/longest.rs <<'EOF'
+fn longest<'a>(x: &'a str) -> &'a str { x } /** @feature weekly-digest */
+EOF
+  put src/quote.rs <<'EOF'
+const Q: char = '"'; /// @feature weekly-digest
+EOF
+  check src
+  echo "$output"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"src/longest.rs:1: @feature weekly-digest"* ]]
+  [[ "$output" == *"src/quote.rs:1: @feature weekly-digest"* ]]
+}
+
+@test "a //! inner doc comment tag is recognized" {
+  put src/calendar.rs <<'EOF'
+//! Calendar sharing.
+//! @feature shared-calendars
+EOF
+  check src
+  [ "$status" -eq 0 ]
+
+  put src/digest.rs <<'EOF'
+//! @feature weekly-digest
+EOF
+  check src
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"src/digest.rs:1: @feature weekly-digest"* ]]
+}
+
+@test "a Swift /// doc comment tag is recognized" {
+  put src/Reminders.swift <<'EOF'
+/// Sends invitation reminders.
+/// - @feature workspace-invitations
+func sendReminders() {}
+EOF
+  check src
+  [ "$status" -eq 0 ]
+
+  put src/Digest.swift <<'EOF'
+/// @feature weekly-digest
+func digest() {}
+EOF
+  check src
+  [ "$status" -eq 1 ]
+}
+
+@test "a # comment tag in a shell script is recognized, by extension or shebang" {
+  put src/send-reminders.sh <<'EOF'
+#!/usr/bin/env bash
+# Sends invitation reminders.
+# @feature workspace-invitations
+echo sending
+EOF
+  check src
+  [ "$status" -eq 0 ]
+
+  put src/bin/digest <<'EOF'
+#!/bin/sh
+# @feature weekly-digest
+EOF
+  check src
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"src/bin/digest:2: @feature weekly-digest"* ]]
+}
+
+@test "a # comment tag in YAML is recognized" {
+  put src/jobs/reminders.yaml <<'EOF'
+# Reminder schedule.
+# @feature workspace-invitations
+schedule: "0 9 * * *"
+EOF
+  check src
+  [ "$status" -eq 0 ]
+
+  put src/jobs/digest.yml <<'EOF'
+  # @feature weekly-digest
+schedule: weekly
+EOF
+  check src
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"src/jobs/digest.yml:1: @feature weekly-digest"* ]]
+}
+
+@test "a file can carry more than one tag" {
+  put src/sync.ts <<'EOF'
+/**
+ * Syncs invitations into calendars.
+ * @feature workspace-invitations
+ * @feature shared-calendars
+ */
+export function sync() {}
+EOF
+  check src
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"2 tags"* ]]
+}
+
+@test "a tag without a valid feature ID is reported" {
+  put src/broken.ts <<'EOF'
+/** @feature Workspace_Invitations */
+export const a = 1;
+/** @feature */
+export const b = 2;
+EOF
+  check src
+  echo "$output"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"src/broken.ts:1:"*"Workspace_Invitations"* ]]
+  [[ "$output" == *"src/broken.ts:3:"* ]]
+}
+
+# --- What is not a tag ---------------------------------------------------------
+
+@test "@feature inside a string literal is not a tag" {
+  put src/strings.ts <<'EOF'
+const a = "@feature weekly-digest";
+const b = '/** @feature weekly-digest */';
+const c = `
+ * @feature weekly-digest
+`;
+export { a, b, c };
+EOF
+  put src/strings.py <<'EOF'
+"""Strings."""
+
+MESSAGE = "@feature weekly-digest"
+TEMPLATE = """
+@feature weekly-digest
+"""
+EOF
+  put src/strings.rs <<'EOF'
+const A: &str = "/// @feature weekly-digest";
+EOF
+  check src
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"0 tags"* ]]
+}
+
+@test "@feature in a YAML block scalar or a shell heredoc is not a tag" {
+  put src/ci.yaml <<'EOF'
+steps:
+  - run: |
+      # @feature weekly-digest
+      echo done
+EOF
+  put src/notes.sh <<'EOF'
+cat <<'NOTE'
+# @feature weekly-digest
+NOTE
+EOF
+  check src
+  echo "$output"
+  [ "$status" -eq 0 ]
+}
+
+@test "@feature in a Markdown file is not a tag" {
+  put src/README.md <<'EOF'
+Tag code with `@feature weekly-digest`.
+
+```ts
+/** @feature weekly-digest */
+```
+EOF
+  check src
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"0 tags"* ]]
+}
+
+@test "@feature in an ordinary comment or in prose is not a tag" {
+  put src/plain.ts <<'EOF'
+// mentions @feature weekly-digest in passing
+/* @feature weekly-digest */
+export const x = 1; // @feature weekly-digest
+EOF
+  put src/notes.txt <<'EOF'
+@feature weekly-digest
+EOF
+  check src
+  echo "$output"
+  [ "$status" -eq 0 ]
+}
+
+# --- Path convention -------------------------------------------------------------
+
+@test "a file under features/<feature-id>/ naming an existing feature passes" {
+  put src/features/shared-calendars/colors.json <<'EOF'
+{"palette": ["teal"]}
+EOF
+  put src/assets/features/workspace-invitations/icons/invite.svg <<'EOF'
+<svg/>
+EOF
+  check src
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"2 paths"* ]]
+}
+
+@test "a file under features/<feature-id>/ naming an unknown feature fails" {
+  put src/features/weekly-digest/schedule.json <<'EOF'
+{"day": "monday"}
+EOF
+  check src
+  echo "$output"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"src/features/weekly-digest/schedule.json: path names features/weekly-digest/"* ]]
+}
+
+@test "a file directly inside a features/ directory is unmapped" {
+  put src/features/index.json <<'EOF'
+{}
+EOF
+  check src
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"0 paths"* ]]
+}
+
+# --- Roots and exclusions -----------------------------------------------------------
+
+@test "docs/product/ is skipped even inside a scanned root" {
+  put docs/product/features/shared-calendars/examples/sync.ts <<'EOF'
+/** @feature weekly-digest */
+EOF
+  put docs/product/features/shared-calendars/features/weekly-digest/x.json <<'EOF'
+{}
+EOF
+  put src/app.ts <<'EOF'
+/** @feature shared-calendars */
+EOF
+  check .
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"1 tag"* ]]
+}
+
+@test "dot-directories are skipped" {
+  put .cache/features/weekly-digest/x.json <<'EOF'
+{}
+EOF
+  put src/.generated/digest.ts <<'EOF'
+/** @feature weekly-digest */
+EOF
+  check .
+  echo "$output"
+  [ "$status" -eq 0 ]
+}
+
+@test "an excluded directory is skipped" {
+  put src/test/fixtures/stale.ts <<'EOF'
+/** @feature weekly-digest */
+EOF
+  put src/acceptance/features/step_definitions/steps.ts <<'EOF'
+export {};
+EOF
+  check src
+  [ "$status" -eq 1 ]
+
+  check src --exclude src/test/fixtures --exclude src/acceptance/features
+  echo "$output"
+  [ "$status" -eq 0 ]
+}
+
+@test "an exclusion may use wildcards within a path segment" {
+  put packages/web/features/step_definitions/steps.ts <<'EOF'
+export {};
+EOF
+  put packages/api/features/step_definitions/steps.ts <<'EOF'
+export {};
+EOF
+  check packages --exclude 'packages/*/features'
+  echo "$output"
+  [ "$status" -eq 0 ]
+
+  check packages --exclude 'packages/*'
+  [ "$status" -eq 0 ]
+
+  check packages --exclude '*/features'
+  [ "$status" -eq 1 ]
+}
+
+@test "several source roots are scanned, and only those" {
+  put lib/a.ts <<'EOF'
+/** @feature shared-calendars */
+EOF
+  put scripts/b.sh <<'EOF'
+# @feature weekly-digest
+EOF
+  check src lib
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"1 tag"* ]]
+
+  check src lib scripts
+  [ "$status" -eq 1 ]
+}
+
+@test "--product points the check at another bundle" {
+  mkdir -p product-docs/features/weekly-digest
+  put src/digest.ts <<'EOF'
+/** @feature weekly-digest */
+EOF
+  check src
+  [ "$status" -eq 1 ]
+
+  check src --product product-docs
+  echo "$output"
+  [ "$status" -eq 0 ]
+}
+
+@test "a missing source root is a usage error" {
+  check missing
+  echo "$output"
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"missing"* ]]
+}
+
+@test "no source root is a usage error" {
+  check
+  [ "$status" -eq 2 ]
+}
+
+@test "a renamed feature fails the check until the code is updated" {
+  put src/reminders.ts <<'EOF'
+/** @feature workspace-invitations */
+EOF
+  check src
+  [ "$status" -eq 0 ]
+
+  mv docs/product/features/workspace-invitations docs/product/features/invitations
+  check src
+  [ "$status" -eq 1 ]
+
+  sed -i.bak 's/workspace-invitations/invitations/' src/reminders.ts
+  rm src/reminders.ts.bak
+  check src
+  [ "$status" -eq 0 ]
+}
+
+# --- Documentation ---------------------------------------------------------------
+
+@test "the reference documents the tag, path convention, roots, exclusions, unmapped cases and check" {
+  [ -f "$REF" ]
+  for heading in "## Tags in code" "## Path convention" "## Source roots and exclusions" \
+                 "## Unmapped files" "## The check" "## Running the check in CI"; do
+    grep -qxF "$heading" "$REF" || { echo "missing heading: $heading" >&2; return 1; }
+  done
+  grep -qF '@feature <feature-id>' "$REF"
+  grep -qF 'features/<feature-id>/' "$REF"
+  grep -qE 'scripts/feature-tags\.py"? check' "$REF"
+}
+
+@test "the reference follows the skill's reference conventions" {
+  head -3 "$REF" | grep -q "^Load this reference when"
+  grep -qF "[CONTEXT.md](../CONTEXT.md)" "$REF"
+}
+
+@test "the reference carries a GitHub Actions example that runs the check" {
+  awk '/^```yaml$/{on=1;next} on&&/^```$/{exit} on' "$REF" > "$BATS_TEST_TMPDIR/workflow.yaml"
+  grep -qF 'on:' "$BATS_TEST_TMPDIR/workflow.yaml"
+  grep -qF 'actions/checkout@' "$BATS_TEST_TMPDIR/workflow.yaml"
+  grep -qE 'feature-tags\.py"? check' "$BATS_TEST_TMPDIR/workflow.yaml"
+}
+
+@test "the reference keeps generated code listings out of feature directories" {
+  grep -qF 'list documents only' "$REF"
+}
+
+@test "SKILL.md links the feature-tags reference" {
+  grep -qF 'references/feature-tags.md' "$SKILL_DIR/SKILL.md"
+}
+
+@test "the handoff reference carries the tagging instruction" {
+  grep -qF "carries the change's feature ID" "$HANDOFF"
+  grep -qF 'feature-tags.md' "$HANDOFF"
+}
