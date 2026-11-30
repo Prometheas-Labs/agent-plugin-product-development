@@ -1,0 +1,15 @@
+# US-001: Get reminded before an event
+
+**Status:** Done
+**PRD Requirement:** FR-1, FR-3
+
+## Story
+
+As a calendar member,
+I want a reminder shortly before each event on my calendar,
+so that I don't miss shared events.
+
+## Acceptance Criteria
+
+- [x] I get a push notification before each event on my calendar.
+- [x] I get no reminder for an event I declined.
