@@ -146,6 +146,33 @@ section() {
   refute_grep -E '^[a-z_]+: .*: ' <<< "$front"
 }
 
+@test "the vision template links the approved snapshot apart from what it supersedes" {
+  grep -q '^Supersedes: ' "$TMPL"
+  grep '^Snapshot: ' "$TMPL" | grep -qF 'visions/vision-v'
+  versioning="$(section "Versioning and approval")"
+  grep -q '^Snapshot: ' <<< "$versioning"
+}
+
+@test "the vision template marks its companion links as examples kept only when their targets exist" {
+  companions="$(awk '/^## Companion documents/ { on = 1; next } on' "$TMPL")"
+  grep -qiF 'example' <<< "$companions"
+  grep -qF 'only when its target exists' <<< "$companions"
+}
+
+@test "creating a snapshot rebases its relative links" {
+  versioning="$(section "Versioning and approval")"
+  grep -qiF 'rebase' <<< "$versioning"
+  grep -qF '../research/' <<< "$versioning"
+  grep -qF 'scripts/open-questions.py check' <<< "$versioning"
+  grep -qiF 'rebase' "$SCRIPT_DIR/references/product-constitution.md"
+}
+
+@test "splitting a vision redirects live question links to the register and regenerates the index" {
+  split="$(section "Splitting an existing vision")"
+  grep -qF 'vision.md#oq-' <<< "$split"
+  grep -qF 'scripts/open-questions.py index' <<< "$split"
+}
+
 @test "the vision template has the six core parts and nothing else" {
   headings="$(grep '^## ' "$TMPL" | sed 's/^## //')"
   expected="$(printf '%s\n' "${CORE_PARTS[@]}" "Companion documents")"
@@ -177,6 +204,13 @@ section() {
 
 @test "the open-questions reference no longer gives the vision as a home for questions" {
   refute_grep -F 'such as a question in the vision' "$SCRIPT_DIR/references/open-questions.md"
+}
+
+@test "the open-questions reference keeps live questions out of immutable research notes" {
+  oq="$SCRIPT_DIR/references/open-questions.md"
+  refute_grep -F 'such as a question in a research note' "$oq"
+  joined "$oq" | grep -qF 'hold no live questions'
+  joined "$oq" | grep -qF "a question about a research note's evidence goes in the register"
 }
 
 @test "the generated README shows where the delivery plan, research notes and companions live" {

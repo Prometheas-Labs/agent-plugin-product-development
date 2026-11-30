@@ -118,6 +118,7 @@ Version rules:
 - Governance changes supersede prior approved versions; they do not silently rewrite history.
 - Immutable approved copies live under `docs/product/constitutions/constitution-vX.Y.Z.md`.
 - `docs/product/constitution.md` is the current pointer containing the latest approved version and a link to the archived immutable copy.
+- The archived copy sits one directory down, so rebase each relative link in it to resolve from `constitutions/`: `vision.md` becomes `../vision.md`, and a link into `constitutions/` loses that prefix. `scripts/open-questions.py check docs/product` refuses a snapshot link that does not resolve.
 
 ## Amendment behavior
 

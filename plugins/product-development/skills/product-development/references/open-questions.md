@@ -37,7 +37,7 @@ A question answered by measurement after shipping can't block that same ship dec
 Each question names what it blocks, in its Blocks cell:
 
 - `this change`, for a question in a change's own documents (its shaping document, PRD or TRD). It means the change the document belongs to, `{feature}/{change}`, so the meaning survives the move from `shaping/` to `features/` at promotion.
-- `this document`, for a document's own questions, such as a question in a research note. The vision has no Open Questions section; questions about the product's direction go in the register. A question scoped to one of a change's documents, by `this document` or by the document's path, also holds that change's checks.
+- `this document`, for a document's own questions, such as a question in the delivery plan or a vision companion. Research notes and foundation snapshots are never edited, so they hold no live questions: a question about a research note's evidence goes in the register, or in the change it concerns. The vision has no Open Questions section; questions about the product's direction go in the register. A question scoped to one of a change's documents, by `this document` or by the document's path, also holds that change's checks.
 - A change by name, `{feature}/{change}`, or a step in the delivery plan by path and anchor, such as `roadmap.md#invitation-extension`. Separate several targets with commas.
 
 A product-wide release question blocks only the targets it names. A question about regional sender rules for expiry notices that names `shared-calendars/invite-expiry` holds that change's ship decision and no other.
@@ -82,17 +82,17 @@ The target gets its own row that links back to the original: its Question cell e
 - When a question is answered, it leaves its table and drops out of the index at the next regeneration. The answer goes in one place, so it has exactly one home: the change record that holds it, which is the PRD, TRD or delta of the change that settles it. An ADR or a Decision entry in the feature log is the home only when no change record holds it. When a deferred question is answered at its target, the target's row goes, and so does every row deferred to it, directly or through other rows, in the same PR, so no row is left deferred to a removed row. A row whose document is in the change archive stays as history. A retained archive row would then link to a removed row, so the same PR rewrites its **Deferred to** cell: the cell keeps the original destination as plain text and links the answer's home, as in `extend-invitations OQ-1; answered in [<label>](<link to the answer's home>)`.
 - Any home can move later. Canonization archives a change's records, and a feature merge can delete a feature bundle, its log and change archive included. Whoever moves a document updates the links into it, the archived row's link included. When a feature merge deletes the answer's home, point the link at the lineage-log entry that records the merge, which names where the content went and the last commit that had it. The same rule holds when the change that settled it is dropped and its PRD deleted: point the link at the lineage-log entry that records the drop.
 
-Questions in the change archive, `features/{feature}/changes/archive/`, are history. The index leaves them out and the checks ignore them, but their links to question anchors must still resolve.
+Questions in the change archive, `features/{feature}/changes/archive/`, are history. So are the foundation snapshots, the approved copies of the vision and the constitution under `docs/product/visions/` and `docs/product/constitutions/`: a snapshot keeps any table it was approved with, and a question there never blocks anything. The index leaves history out and the checks ignore it, but its links to question anchors must still resolve. A live question that a snapshot's table once held lives in the register or the document it now concerns.
 
 ## The index generator
 
-`scripts/open-questions.py` reads every product document in `docs/product/` except the reserved files (`index.md`, `log.md`, `README.md`, `AGENTS.md`). It skips the tables in the change archive but checks the links there.
+`scripts/open-questions.py` reads every product document in `docs/product/` except the reserved files (`index.md`, `log.md`, `README.md`, `AGENTS.md`). It skips the tables in the change archive and the foundation snapshots but checks the links there. `check` also refuses a relative link in a foundation snapshot that does not resolve from the snapshot's directory, which catches a copy made without rebasing its links.
 
 ```bash
 # Rewrite the index in docs/product/open-questions.md.
 scripts/open-questions.py index docs/product
 
-# Exit 1 if the index is stale or a table or question link is invalid. Writes nothing; for CI.
+# Exit 1 if the index is stale, a table or question link is invalid, or a snapshot link does not resolve. Writes nothing; for CI.
 scripts/open-questions.py check docs/product
 
 # List the open questions that hold a target at a check point. Exit 1 if any do.

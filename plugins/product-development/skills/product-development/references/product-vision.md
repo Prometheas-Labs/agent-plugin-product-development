@@ -205,6 +205,8 @@ A vision written to the earlier eleven-part anatomy, or one that has grown into 
 
 "What the product is not" is new. Draft it from the old vision's exclusions and non-goals, and ask the maintainer for anything missing. Add the Decided label to each statement the maintainer confirms as settled.
 
+If the old vision has an Open Questions table, move each live question to the register, `docs/product/open-questions.md`, as a new row with the register's next never-issued ID, or to the document it now concerns. Update every link that pointed at `vision.md#oq-N`, such as a `Deferred from` back-link, to the new row, and run `scripts/open-questions.py index docs/product` in the same PR. The archived copy keeps its table as history: the script leaves snapshot tables out of the index and the checks, so a question there no longer blocks anything.
+
 Present the slimmed vision together with its companions, research notes, delivery plan and register entries, and show where each part of the old vision went, so nothing is dropped without the maintainer seeing it. The maintainer approves the slimmed vision as a new version, and the old one stays archived under `docs/product/visions/`, following the version rules below: a split that keeps the strategic meaning is a minor version, and one in which the maintainer changes direction is a major version. Moving a constraint into the constitution is a constitution amendment, approved separately through the Product Constitution workflow.
 
 ## Versioning and approval
@@ -225,6 +227,7 @@ Version: 1.0.0
 Status: Approved
 Approved: YYYY-MM-DD
 Supersedes: None
+Snapshot: [visions/vision-v1.0.0.md](visions/vision-v1.0.0.md)
 ```
 
 OKF `status` follows the path, not the approval: the current `docs/product/vision.md` is `stable`, and every immutable copy in `docs/product/visions/` is `deprecated`, the copy of the current version included. Write each copy with `status: deprecated`; the body's `Status: Approved` line still records its approval.
@@ -238,8 +241,9 @@ Version rules:
 - Approved strategic meaning is immutable.
 - Pivots supersede prior approved versions; they do not silently rewrite history.
 - Immutable approved copies live under `docs/product/visions/vision-vX.Y.Z.md`.
-- `docs/product/vision.md` is the current pointer containing the latest approved version and a link to the archived immutable copy.
+- `docs/product/vision.md` is the current pointer containing the latest approved version. Its `Snapshot:` line links this version's archived immutable copy; its `Supersedes:` line links the previous version's copy, or says `None`.
 - When superseding, archive the old approved version, update supersession metadata, and then update `docs/product/vision.md` to the new approved version.
+- A snapshot sits one directory down from `vision.md`, so rebase each relative link in the copy when you create it: `research/…` becomes `../research/…`, `roadmap.md` becomes `../roadmap.md`, and a link into `visions/` loses that prefix. `scripts/open-questions.py check docs/product` refuses a snapshot link that does not resolve.
 
 The source guide describes the product vision as a living document. In this skill, the immutable-plus-supersede strategy overrides that language for approved strategic meaning. The vision can evolve, but approved strategic meaning changes through versioned supersession.
 
