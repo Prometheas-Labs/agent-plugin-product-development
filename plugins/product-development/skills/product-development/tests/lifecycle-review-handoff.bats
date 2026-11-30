@@ -330,6 +330,7 @@ drop_row() {
   grep -q 'On a project upgrading from 0.1.0, run only `index` here' <<< "$text"
   grep -qF '](modernization.md#how-it-runs)' <<< "$text"
   grep -q 'one `--pending` for each feature folder not yet converted' <<< "$text"
+  grep -q 'regenerate the indexes and then run the check' <<< "$text"
 }
 
 @test "the lifecycle map and workflow selection place the handoff before implementation" {
