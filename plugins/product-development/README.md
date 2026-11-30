@@ -18,7 +18,7 @@ This plugin guides agents through product artifacts in a deliberate sequence,
 with human review gates between each workflow:
 
 ```text
-Project Setup  ->  Foundation workflow  ->  Discovery and Design  ->  Requirements  ->  User Stories  ->  BDD Scenarios  ->  Promotion  ->  Implementation Planning  ->  Canonization
+Project Setup  ->  Foundation workflow  ->  Discovery and Design  ->  Requirements  ->  User Stories  ->  BDD Scenarios  ->  Promotion  ->  Handoff  ->  Implementation Planning  ->  Canonization
                                                                    |                 |                 |                  |              |
                                                             Design Approval  PRD/TRD Approval   Story Approval    Scenario Approval Ratification
                                                            + Foundation Gate
@@ -50,6 +50,11 @@ A team that tracks changes on a board, such as GitHub Projects, gets one item
 per change with a "Spec state" field. The repository stays the authority: the
 agent reports where the board has drifted and corrects it only with the
 maintainer's approval.
+
+When a change is ratified, the skill drafts its handoff to the implementation
+workflow and sends it once no implementation-level open question remains. It
+drafts GitHub writes, such as the implementation issue and comments for
+downstream owners, and makes none without the maintainer's approval.
 
 ## Start A Product Workflow
 
@@ -97,6 +102,7 @@ At each gate, you can:
 | BDD Scenarios | Platform scenarios | `docs/product/shaping/{feature}--{change}/scenarios/*.feature` |
 | BDD Scenarios | Surface scenarios | `apps/{surface}/docs/features/{feature}/scenarios/*.feature` |
 | Promotion | Ratified change | `docs/product/features/{feature}/changes/{change}/` |
+| Handoff | Handoff for the implementation workflow | Not committed; filed as the implementation issue with the maintainer's approval |
 | Implementation Planning | Implementation plan | `docs/plans/YYYY-MM-DD-<topic>.md` |
 | Ship Signal and Canonization | Feature spec, feature log, archived change | `docs/product/features/{feature}/` |
 | Any workflow that adds, moves or retitles a document | Generated OKF directory listings (`scripts/okf-profile.py index`) | `docs/product/**/index.md` |

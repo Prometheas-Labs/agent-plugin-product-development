@@ -1,6 +1,6 @@
 ---
 name: product-development
-description: "Use when the user asks to create a feature, write a PRD or TRD, add user stories, write scenarios, create acceptance criteria, capture an idea, shape a change, run a spike, promote a change, plan implementation, run the pre-ship Release Check, execute a delivery-plan step (for example a rollout), record a ship signal, canonize a shipped change, map change states to a project board, initialize product docs, set up product documentation, create, approve, amend, or validate a Product Constitution, run the Constitution Grill, create or maintain Product Vision, run a Vision Grill, or work anywhere in the product development lifecycle from project setup through implementation planning."
+description: "Use when the user asks to create a feature, write a PRD or TRD, add user stories, write scenarios, create acceptance criteria, capture an idea, shape a change, run a spike, promote a change, ratify a change, review a promotion PR, triage open questions, draft or send the implementation handoff, draft downstream comments, make a tech decision, research compliance or standards, plan implementation, run the pre-ship Release Check, execute a delivery-plan step (for example a rollout), record a ship signal, canonize a shipped change, map change states to a project board, initialize product docs, set up product documentation, create, approve, amend, or validate a Product Constitution, run the Constitution Grill, create or maintain Product Vision, run a Vision Grill, or work anywhere in the product development lifecycle from project setup through implementation planning."
 ---
 
 # Product Development Lifecycle
@@ -32,7 +32,9 @@ BDD Scenarios                         ← drafted in shaping/
   ↓  [human approves scenarios]       → optional review pass
 Promotion                             ← overlap check; promotion PR moves the change to features/{feature}/changes/{change}/
   ↓  [maintainer merges = ratification]
-Implementation Planning               ← idea discovery first; plans from the ratified change
+Handoff                               ← drafted at ratification; sent once no implementation-level question is open
+  ↓
+Implementation Planning               ← idea discovery first; plans from the sent handoff
   ↓
 Release Check                         ← release-level open-questions check, before the ship signal
   ↓  [project's ship signal fires]    → Shipped entry in the feature log
@@ -174,7 +176,7 @@ An early idea that nobody is shaping yet goes to `docs/product/ideas/` instead, 
 
 **Trigger:** Scenarios are reviewed and cover the acceptance criteria.
 
-**Process:** Run the overlap check (`references/changes-and-deltas.md`) and put its report in the promotion PR. Open a promotion PR that moves the change's approved documents from `docs/product/shaping/{feature}--{change}/` into `docs/product/features/{feature}/changes/{change}/`, sets their OKF `status` to `stable`, and adds a Ratified entry to the feature log. For a new feature, the PR also creates the feature bundle: a metadata-only feature overview that claims no behavior, `log.md` and `changes/`. The first canonization writes the complete overview and the facet specs (`references/feature-bundles.md`). The maintainer reviews it and orders or combines any overlapping changes. Run the overlap check again just before the PR merges. At both points, also run the design-level open-questions check (`references/open-questions.md`): no open `design` or `none yet` question may name the change unless the maintainer approved its deferral. Merging the promotion PR ratifies the change; the merge is the approval record. Code alone never admits a spec, so a change whose code has already shipped still goes through promotion.
+**Process:** Follow `references/ratification.md` for the ratification checks and the promotion PR body, and review the PR against the checklist in `references/promotion-review.md`, which the `spec-reviewer` agent uses. Run the overlap check (`references/changes-and-deltas.md`) and put its report in the promotion PR. With the maintainer's approval, open a promotion PR that moves the change's approved documents from `docs/product/shaping/{feature}--{change}/` into `docs/product/features/{feature}/changes/{change}/`, sets their OKF `status` to `stable`, and adds a Ratified entry to the feature log. For a new feature, the PR also creates the feature bundle: a metadata-only feature overview that claims no behavior, `log.md` and `changes/`. The first canonization writes the complete overview and the facet specs (`references/feature-bundles.md`). The maintainer reviews it and orders or combines any overlapping changes. Run the overlap check again just before the PR merges. At both points, also run the design-level open-questions check (`references/open-questions.md`): no open `design` or `none yet` question may name the change unless the maintainer approved its deferral. Merging the promotion PR ratifies the change; the merge is the approval record. Code alone never admits a spec, so a change whose code has already shipped still goes through promotion.
 
 The promotion PR also lists each app-local scenario file under `apps/{surface}/docs/features/{feature}/scenarios/` that it adds or changes, so the maintainer ratifies surface-specific scenarios with the rest of the change.
 
@@ -184,11 +186,21 @@ Check for collisions before moving anything: if `features/{feature}/changes/{cha
 
 **Gate:** Do not plan implementation until the promotion PR has merged.
 
-### Implementation Planning
+### Handoff
 
 **Trigger:** The change's promotion PR has merged.
 
-**Process:** Run idea discovery first. Load the approved constitution and approved vision, the ratified change in `docs/product/features/{feature}/changes/{change}/` with its platform scenarios from `docs/product/features/{feature}/changes/{change}/scenarios/`, the feature spec and shipped scenarios at the feature root, and the ratified app-local scenarios under `apps/{surface}/docs/features/{feature}/scenarios/` that the merged promotion PR listed. Read each app-local scenario as it stood at that PR's merge commit, resolved from the PR (`git show <merge-sha>:<path>`), because a later change may already be editing the working copy. Then invoke the `writing-plans` skill. It creates a detailed, task-by-task implementation plan with TDD steps, file paths, and verification criteria. Before the handoff is sent to implementation, run the implementation-level open-questions check (`references/open-questions.md`): no open `design`, `implementation` or `none yet` question may name the change unless its deferral is approved. Stop before planning if the plan would violate `MUST NOT` language, weaken a constitutional principle, conflict with the approved vision, or exceed clear authority.
+**Process:** Draft the handoff from the promotion PR's merge commit: the ratified change (its PRD, TRD and deltas), its stories and scenarios, the affected feature spec, the foundation documents, the project's ship signal and any open release-level questions. For a feature's first change, the change's deltas describe the spec to be. Send it once no implementation-level question remains open: `scripts/open-questions.py blocking docs/product {feature}/{change} --level implementation` exits 0. If it lists questions, triage them with the maintainer (`references/open-question-triage.md`) and run it again. Filing the handoff as the implementation issue waits for the maintainer's approval. Consult `references/implementation-handoff.md` for its contents, the send condition and an example. The skill drafts the handoff and stops there; the implementation workflow, such as the `delivery-engineering` plugin, takes it from there.
+
+**Output:** The handoff, sent to the implementation workflow.
+
+**Gate:** Do not start implementation until the handoff has been sent.
+
+### Implementation Planning
+
+**Trigger:** The handoff has been sent.
+
+**Process:** Run idea discovery first. Load the approved constitution and approved vision, the ratified change in `docs/product/features/{feature}/changes/{change}/` with its platform scenarios from `docs/product/features/{feature}/changes/{change}/scenarios/`, the feature spec and shipped scenarios at the feature root, and the ratified app-local scenarios under `apps/{surface}/docs/features/{feature}/scenarios/` that the merged promotion PR listed. Read each app-local scenario as it stood at that PR's merge commit, resolved from the PR (`git show <merge-sha>:<path>`), because a later change may already be editing the working copy. Then invoke the `writing-plans` skill. It creates a detailed, task-by-task implementation plan with TDD steps, file paths, and verification criteria. Plan only from a sent handoff: it passed the implementation-level open-questions check (`references/open-questions.md`) when it was sent. Stop before planning if the plan would violate `MUST NOT` language, weaken a constitutional principle, conflict with the approved vision, or exceed clear authority.
 
 **Output:** Implementation plan at `docs/plans/YYYY-MM-DD-<topic>.md`.
 
@@ -227,11 +239,25 @@ At each gate:
 Review passes are optional automated checks that run at gates before human review. They are configured per-project or per-user (see Configuration). Examples:
 
 - **Constitution alignment check** — verify PRD satisfies all governance principles
+- **Promotion review** — review the promotion PR against `references/promotion-review.md`, with the `spec-reviewer` agent where the harness has one
 - **Traceability audit** — verify every FR-* is covered by a story, every story by a scenario
 - **Code review agent** — run a review skill (e.g., `coderabbit:review`) against the artifacts
 - **Custom review prompt** — project-specific review instructions from `AGENTS.md`
 
 If no review passes are configured for a gate, the gate is human-only.
+
+## Supporting Workflows
+
+These workflows run inside the lifecycle when their trigger arises. None of them moves a change to another stage.
+
+- **Open-question triage** (`references/open-question-triage.md`): a check lists open questions that hold a change, or the maintainer asks to triage. Works one question at a time and classifies each by blocking level.
+- **Downstream comments** (`references/downstream-comments.md`): a decision affects work someone else owns later. The skill drafts the comments; posting waits for the maintainer's approval.
+- **Tech decisions** (`references/tech-decisions.md`): a TRD needs a technology choice. The decision lands in the change's TRD, with an ADR when it is consequential.
+- **Compliance research** (`references/compliance-research.md`): a requirement or decision depends on a law, regulation, standard or platform policy. Claims that land in a spec, TRD or ADR cite primary sources there.
+
+## GitHub Writes
+
+The skill drafts; the maintainer approves. Every write to GitHub waits for the maintainer's approval: opening a promotion PR, filing the implementation issue, posting downstream comments, moving board cards, and any other issue, PR or comment. Show the exact content first. An approval covers the writes it names and no others. The rule holds whichever workflow does the write, this skill or a GitHub helper workflow. The maintainer merges promotion PRs; an agent never does.
 
 ## Configuration
 
@@ -293,6 +319,8 @@ For each writing workflow, dispatch a sub-agent with only the inputs it needs:
 | Requirements PRD | Shaping document, constitution, vision, `references/requirements.md`, the feature spec of the feature it amends, if any | PRD written to disk |
 | Requirements TRD | Approved PRD, constitution, vision, `references/requirements.md`, the feature spec of the feature it amends, if any | TRD written to disk |
 | Deltas | Approved PRD and TRD, the feature spec, `references/changes-and-deltas.md` | Delta files written to disk |
+| Promotion review | The promotion PR's diff, `references/promotion-review.md`, `CONTEXT.md` | Findings with severity labels and citations |
+| Tech decision or compliance research | The decision or research charter, `references/tech-decisions.md` or `references/compliance-research.md` | Findings with primary sources |
 | Idea discovery | Summary of the work, `docs/product/ideas/`, report format from `references/idea-discovery-and-spikes.md` | Report of relevant ideas, nothing else |
 | User Stories | Approved PRD, TRD, constitution, vision, `references/user-stories.md` | Story files written to disk |
 | BDD Scenarios | User stories, TRD, constitution, vision, `references/bdd-scenarios.md` | `.feature` files written to disk |
@@ -331,7 +359,11 @@ Not every feature starts at the beginning. Match the entry point to the current 
 | Stories exist, needs testable criteria | BDD Scenarios |
 | Discovery suggests the work may evolve an existing feature | Discovery and Design: classify the work first |
 | Approved change in `shaping/`, not yet ratified | Promotion |
-| Ratified change in `features/{feature}/changes/`, needs implementation | Implementation Planning |
+| Ratified change in `features/{feature}/changes/`, handoff not sent | Handoff |
+| Handoff sent, needs implementation | Implementation Planning |
+| A check lists open questions that hold a change | Open-question triage |
+| A TRD needs a technology choice | Tech decisions |
+| A requirement depends on a law, regulation or standard | Compliance research |
 | About to fire the ship signal for a ratified change | Release Check |
 | About to execute a step in the delivery plan | Release Check |
 | Ship signal fired for a ratified change | Ship Signal and Canonization |
@@ -379,6 +411,13 @@ Detailed guidance for each workflow lives in reference files to keep context tar
 - **`references/okf-profile.md`** — The OKF v0.3 profile of `docs/product/`: front matter, closed types and open tags, status by path, generated indexes, profile checks and the upstream validator
 - **`references/requirements.md`** — PRD and TRD structure, conventions, constitution and vision checks
 - **`references/open-questions.md`** — Open questions: blocking levels and their check points, resolution methods, IDs and anchors, deferral, homes and the generated index
+- **`references/ratification.md`** — Ratification checks: preparing the promotion PR, the checks again before the merge, and what follows it
+- **`references/promotion-review.md`** — The promotion-review checklist the `spec-reviewer` agent uses
+- **`references/open-question-triage.md`** — Working through open questions one at a time by blocking level, with recorded deferrals
+- **`references/implementation-handoff.md`** — The handoff: its contents, when it is drafted and sent, and an example for a feature's first change
+- **`references/downstream-comments.md`** — Drafting comments for downstream owners; posting waits for the maintainer's approval
+- **`references/tech-decisions.md`** — Technology choices for a change's TRD, with an ADR when consequential
+- **`references/compliance-research.md`** — Source-cited research on laws, regulations and standards, without overclaims
 - **`references/user-stories.md`** — Story format, acceptance criteria, sizing
 - **`references/bdd-scenarios.md`** — Gherkin conventions, boundary rule, file placement
 - **`docs/METHODOLOGY.md`** — Specification evolution strategies, the change model, feature log conventions
