@@ -145,6 +145,7 @@ nix develop -c bats plugins/product-development/skills/product-development/tests
 nix develop -c bats plugins/product-development/skills/product-development/tests/vision-anatomy.bats
 nix develop -c bats plugins/product-development/skills/product-development/tests/lifecycle-review-handoff.bats
 nix develop -c bats plugins/product-development/skills/product-development/tests/canonization.bats
+nix develop -c bats plugins/product-development/skills/product-development/tests/feature-tags.bats
 nix develop -c bats plugins/delivery-engineering/tests/plugin-package.bats
 nix develop -c bats plugins/okf-bundle/tests/plugin-package.bats
 nix develop -c bats plugins/branch-guard/tests
