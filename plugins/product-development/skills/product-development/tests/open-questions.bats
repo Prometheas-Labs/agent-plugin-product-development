@@ -393,11 +393,11 @@ assert_index_links_resolve() {
 
 @test "a question whose text links to a missing heading is refused from the index" {
   mkdir -p "$B/features/shared-calendars"
-  printf '%s\n' '# Feature log' '' '## 2027-01-02 Decision: notes stay private' > "$B/features/shared-calendars/log.md"
-  expect_refused '| <a name="oq-1"></a>OQ-1 | Does [the decision](../../features/shared-calendars/log.md#2027-01-01-decision-notes-stay-private) cover edits? | design | this change | research | — | — |' \
-    "log.md#2027-01-01-decision-notes-stay-private does not resolve"
+  printf '%s\n' '# Feature log' '' '## 2027-01-02' '' '- **Decision:** notes stay private' > "$B/features/shared-calendars/log.md"
+  expect_refused '| <a name="oq-1"></a>OQ-1 | Does [the decision](../../features/shared-calendars/log.md#2027-01-01) cover edits? | design | this change | research | — | — |' \
+    "log.md#2027-01-01 does not resolve"
 
-  sed -i.bak 's@#2027-01-01-decision@#2027-01-02-decision@' "$B/shaping/shared-calendars--decline-with-note/PRD.md"
+  sed -i.bak 's@log.md#2027-01-01@log.md#2027-01-02@' "$B/shaping/shared-calendars--decline-with-note/PRD.md"
   rm "$B/shaping/shared-calendars--decline-with-note/PRD.md.bak"
   run "$OQ" index "$B"
   [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }

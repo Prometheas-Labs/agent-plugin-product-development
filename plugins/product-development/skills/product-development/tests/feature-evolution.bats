@@ -105,15 +105,15 @@ joined() {
   # changes/<change>/ is gone once the change is canonized, so no entry links it.
   refute_grep -qE '\]\(changes/[^/)]+/\)' "$tmpl" "$SCRIPT_DIR/references/feature-bundles.md" \
     "$FIXTURE"/*/shared-calendars/log.md
-  entry=$(sed -n '/^## <YYYY-MM-DD> Ratified/,/^## /p' "$tmpl")
-  grep -q '^- Links: Promotion PR #<n>$' <<< "$entry"
+  entry=$(sed -n '/^- \*\*Ratified:\*\*/,/^##/p' "$tmpl")
+  grep -q '^  - Links: Promotion PR #<n>$' <<< "$entry"
   # The promotion PR writes the Ratified entry, so it can't hold its own merge commit.
   refute_grep -q 'merge commit' "$tmpl" "$SCRIPT_DIR/docs/METHODOLOGY.md"
   refute_grep -rq 'Promotion PR.*merge commit' "$SCRIPT_DIR/tests/fixtures"
   grep -q "A Ratified entry links the promotion PR only" <<< "$(joined "$SCRIPT_DIR/references/feature-bundles.md")"
-  entry=$(sed -n '/^## <YYYY-MM-DD> Shipped/,/^## /p' "$tmpl")
-  grep -q '^- Evidence: ' <<< "$entry"
-  entry=$(sed -n '/^## <YYYY-MM-DD> Canonized/,$p' "$tmpl")
+  entry=$(sed -n '/^- \*\*Shipped:\*\*/,/^##/p' "$tmpl")
+  grep -q '^  - Evidence: ' <<< "$entry"
+  entry=$(sed -n '/^- \*\*Canonized:\*\*/,$p' "$tmpl")
   grep -q '](changes/archive/<YYYY-MM-DD>-<change>/)' <<< "$entry"
   grep -qE '^\| Ratified \| .*a link to the promotion PR \|$' "$SCRIPT_DIR/references/feature-bundles.md"
 }
@@ -134,7 +134,7 @@ joined() {
 
 @test "a Shipped change cannot be dropped; withdrawing shipped behavior is a new change" {
   local tmpl="$SCRIPT_DIR/templates/documents/lineage-log.md.tmpl" text
-  grep -qx -- "- State when dropped: <Shaping | In review | Ratified>" "$tmpl"
+  grep -qx -- "  - State when dropped: <Shaping | In review | Ratified>" "$tmpl"
   grep -q "A Shipped change cannot be dropped" "$tmpl"
   text=$(joined "$SCRIPT_DIR/references/feature-bundles.md")
   grep -q "A Shipped change cannot be dropped: withdrawing shipped behavior is a new change that removes it, shaped, ratified and canonized like any other" <<< "$text"
@@ -294,6 +294,38 @@ joined() {
   done
 }
 
+@test "log entries are one list item each under OKF date headings" {
+  local file logs=()
+  # NUL-separated, so a fixture path with spaces stays one path.
+  while IFS= read -r -d '' file; do logs+=("$file"); done \
+    < <(find "$SCRIPT_DIR/tests/fixtures" -name log.md -print0)
+  [ "${#logs[@]}" -gt 0 ] || { echo "no fixture log.md found" >&2; return 1; }
+  for file in "$SCRIPT_DIR"/templates/documents/{feature,lineage}-log.md.tmpl "${logs[@]}"; do
+    # OKF v0.3 section 9: a flat list of entries grouped under date headings.
+    # No entry has a heading of its own; its details nest inside the item.
+    refute_grep -q '^###' "$file" || { echo "$file has an entry heading" >&2; return 1; }
+    grep -qE '^- \*\*[A-Z][^*]*:\*\* ' "$file" || { echo "$file has no list entry" >&2; return 1; }
+    # Below a date heading, every line is an entry, a nested detail, a comment or blank.
+    refute_grep -vE '^(- \*\*[A-Z<][^*]*:\*\* .*|  - .*|    .*|(  )?<!-- .* -->|## .*)?$' \
+      <<< "$(sed -n '/^## /,$p' "$file")" || { echo "$file has a line outside the entry list" >&2; return 1; }
+  done
+  for file in "$SCRIPT_DIR"/templates/documents/{feature,lineage}-log.md.tmpl; do
+    # OKF v0.3 requires a log.md date heading to be the date alone, so
+    # every level-two heading is exactly the date placeholder.
+    grep -qx '## <YYYY-MM-DD>' "$file"
+    refute_grep -vx '## <YYYY-MM-DD>' <<< "$(grep '^## ' "$file")"
+  done
+  refute_grep -q '^### \(Canonized\|Feature merge\|Dropped change\)' "$SCRIPT_DIR/references/feature-bundles.md"
+  grep -q 'under date headings in the `## YYYY-MM-DD` form, which OKF v0.3 requires of every `log.md`' \
+    <<< "$(joined "$SCRIPT_DIR/references/feature-bundles.md")"
+  grep -q 'Each entry is one list item' <<< "$(joined "$SCRIPT_DIR/references/feature-bundles.md")"
+  # Instructions that write log entries link the log format.
+  sed -n '/^## Feature Log Conventions$/,/^## /p' "$SCRIPT_DIR/docs/METHODOLOGY.md" \
+    | grep -q '(../references/feature-bundles.md#feature-log)'
+  grep -q '^The promotion PR moves .*adds a Ratified entry to the feature log.*(feature-bundles.md#feature-log)' \
+    "$SCRIPT_DIR/references/changes-and-deltas.md"
+}
+
 @test "feature spec templates contain no planning-tense prompts" {
   for tmpl in feature-spec-overview feature-spec-facet; do
     local file="$SCRIPT_DIR/templates/documents/$tmpl.md.tmpl"
@@ -393,9 +425,11 @@ stage_fixture() {
 @test "fixture: feature logs run in date order and only append" {
   local log dates
   for log in "$FIXTURE"/*/shared-calendars/log.md; do
-    dates=$(sed -n 's/^## \([0-9-]\{10\}\) .*/\1/p' "$log")
+    dates=$(sed -n 's/^## \([0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}\)$/\1/p' "$log")
     [ -n "$dates" ]
-    [ "$dates" = "$(sort <<< "$dates")" ] || { echo "$log: entries out of date order" >&2; return 1; }
+    # One date heading per day, oldest first.
+    [ "$dates" = "$(sort -u <<< "$dates")" ] || { echo "$log: date headings out of order or repeated" >&2; return 1; }
+    refute_grep -qE '^## [0-9]{4}-[0-9]{2}-[0-9]{2} ' "$log"
   done
   # Canonization appends its entries: the expected log starts with the start log.
   local start="$FIXTURE/start/shared-calendars/log.md"
@@ -593,8 +627,8 @@ SPLIT="$SCRIPT_DIR/tests/fixtures/feature-split"
   grep -q '^type: feature-spec-overview$' "$overview"
   refute_grep -q '^## Facets\|sharing.md' "$overview"
   [ "$(ls "$SPLIT/start/calendar-links")" = "$(printf '%s\n' calendar-links-spec.md log.md)" ]
-  grep -qx "## 2027-03-01 Ratified: shared-calendars/split-calendar-links" "$SPLIT/start/calendar-links/log.md"
-  grep -qx "## 2027-03-01 Ratified: split-calendar-links" "$SPLIT/start/shared-calendars/log.md"
+  grep -qx -- "- \*\*Ratified:\*\* shared-calendars/split-calendar-links" "$SPLIT/start/calendar-links/log.md"
+  grep -qx -- "- \*\*Ratified:\*\* split-calendar-links" "$SPLIT/start/shared-calendars/log.md"
   grep -q "the split moves FR-03 and FR-04 to a new feature, calendar-links" "$SPLIT/start/shared-calendars/log.md"
 }
 
@@ -635,7 +669,7 @@ SPLIT="$SCRIPT_DIR/tests/fixtures/feature-split"
   text=$(joined "$SCRIPT_DIR/references/feature-bundles.md")
   grep -q "Dropping the owning change also deletes a receiving bundle its promotion PR created, when that bundle holds no other change and no shipped content" <<< "$text"
   grep -q "The Dropped change entry names the deleted bundle under Removed" <<< "$text"
-  grep -q -- "- Removed: \`features/<new feature-id>/\`, the receiving bundle the change's promotion PR created, last present in commit <sha>" "$tmpl"
+  grep -qx -- "  - Removed: \`features/<new feature-id>/\`, the receiving bundle the change's promotion PR created, last present in commit <sha>" "$tmpl"
 }
 
 @test "a split's promotion PR initializes the receiving bundle and both logs record the split" {
@@ -1022,6 +1056,49 @@ overview_linking() {
   [ -f "$feature/scenarios/extra.feature" ]
   [ ! -e "$feature/extra.md" ]
   rm -rf "$work"
+}
+
+@test "helper: a reserved index.md or log.md is never a file unit" {
+  local work feature name
+  for name in stories/index.md scenarios/index.md stories/log.md; do
+    work="$(mktemp -d)"
+    feature="$work/f"
+    mkdir -p "$feature/changes/c/deltas" "$feature/changes/c/stories" "$feature/changes/c/scenarios"
+    printf '%s\n' '# A' '' '## Requirements' '' '### FR-01 One' '' 'One.' > "$feature/a.md"
+    printf '%s\n' '* listing' > "$feature/changes/c/$name"
+    printf '%s\n' '# Delta: extra.md' '' '## ADDED' '' "### $name" > "$feature/changes/c/deltas/extra.delta.md"
+    run python3 "$DELTAS" canonize "$feature" c --date 2026-12-01
+    echo "$output"
+    [ "$status" -ne 0 ] || { echo "$name accepted as a unit" >&2; rm -rf "$work"; return 1; }
+    [[ "$output" == *"entry '$name' is a reserved OKF file, not a file unit"* ]] || { rm -rf "$work"; return 1; }
+    [ ! -e "$feature/$name" ]
+    rm -rf "$work"
+  done
+}
+
+@test "helper: a delta never targets a reserved index.md or log.md" {
+  local work feature name
+  for name in log index; do
+    work="$(mktemp -d)"
+    feature="$work/f"
+    mkdir -p "$feature/changes/c/deltas"
+    printf '%s\n' '# A' '' '## Requirements' '' '### FR-01 One' '' 'One.' > "$feature/a.md"
+    printf '%s\n' '# F log' '' '## 2026-11-01' '' '- Ratified.' > "$feature/$name.md"
+    cp "$feature/$name.md" "$work/before"
+    # A whole-document rewrite whose base text matches the file.
+    { printf '%s\n' "# Delta: $name.md" '' '## DOCUMENT' '' 'Base text:' '' '~~~markdown'
+      cat "$feature/$name.md"
+      printf '%s\n' '~~~' '' 'New text:' '' '~~~markdown' '---' 'type: feature-spec-facet' \
+        'title: Overwrite' 'description: Overwrite.' 'status: stable' '---' '' '# Overwrite' '~~~'
+    } > "$feature/changes/c/deltas/$name.delta.md"
+    run python3 "$DELTAS" canonize "$feature" c --date 2026-12-01
+    echo "$output"
+    [ "$status" -ne 0 ] || { echo "$name.delta.md accepted" >&2; rm -rf "$work"; return 1; }
+    [[ "$output" == *"$name.delta.md: targets $name.md, a reserved OKF file, not a facet spec"* ]] \
+      || { rm -rf "$work"; return 1; }
+    cmp -s "$work/before" "$feature/$name.md" || { echo "$name.md changed" >&2; rm -rf "$work"; return 1; }
+    rm -rf "$work"
+  done
 }
 
 @test "helper: editing one unit keeps blank lines inside another" {

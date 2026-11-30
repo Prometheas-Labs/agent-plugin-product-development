@@ -98,6 +98,7 @@ At each gate, you can:
 | Promotion | Ratified change | `docs/product/features/{feature}/changes/{change}/` |
 | Implementation Planning | Implementation plan | `docs/plans/YYYY-MM-DD-<topic>.md` |
 | Ship Signal and Canonization | Feature spec, feature log, archived change | `docs/product/features/{feature}/` |
+| Any workflow that adds, moves or retitles a document | Generated OKF directory listings (`scripts/okf-profile.py index`) | `docs/product/**/index.md` |
 
 Platform-level artifacts describe what the product does regardless of which app
 surface delivers it. Surface-specific artifacts capture behavior tied to a

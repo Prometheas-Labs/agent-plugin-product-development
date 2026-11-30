@@ -85,7 +85,7 @@ features/{feature}/changes/{change}/   once ratified, until canonized
   (the same files)
 ```
 
-The promotion PR moves the PRD, TRD, deltas, stories and scenarios from the shaping directory to `features/{feature}/changes/{change}/`, sets their `status` to `stable`, adds a Ratified entry to the feature log, and deletes the shaping directory. The shaping document either moves with the change or is absorbed into the PRD; the PRD keeps the provenance record either way. For a new feature, the promotion PR also creates the feature bundle: a metadata-only feature overview that claims no behavior (see [feature-bundles.md](feature-bundles.md#feature-bundle-layout)), `log.md` and `changes/`. A split into a new feature initializes the receiving bundle the same way (see [feature-bundles.md](feature-bundles.md#no-stub-bundles)).
+The promotion PR moves the PRD, TRD, deltas, stories and scenarios from the shaping directory to `features/{feature}/changes/{change}/`, sets their `status` to `stable`, adds a Ratified entry to the feature log in the [log format](feature-bundles.md#feature-log), and deletes the shaping directory. The shaping document either moves with the change or is absorbed into the PRD; the PRD keeps the provenance record either way. For a new feature, the promotion PR also creates the feature bundle: a metadata-only feature overview that claims no behavior (see [feature-bundles.md](feature-bundles.md#feature-bundle-layout)), `log.md` and `changes/`. A split into a new feature initializes the receiving bundle the same way (see [feature-bundles.md](feature-bundles.md#no-stub-bundles)).
 
 ## Deltas
 
@@ -95,6 +95,7 @@ A delta lists the spec units a change adds, modifies or removes in one feature s
 - `deltas/{feature}-spec.delta.md` targets the feature overview. A change that alters the overview outside its units, such as completing a metadata-only overview or adding a Facets row for a new facet, rewrites the whole document with a `DOCUMENT` entry holding `Base text:` and `New text:`.
 - A delta that writes a new facet spec targets a document that does not exist yet. It opens with a `DOCUMENT` entry whose `Text:` holds the facet's front matter (`type`, `title`, `description`, `status`, `tags`), title and summary; canonization writes the facet from that entry and the delta's added units. Units for a missing document without a `DOCUMENT` entry are refused.
 - `deltas/{feature-id}/{facet}.delta.md` targets `features/{feature-id}/{facet}.md`, a document in another feature. Every delta that touches a feature other than the change's own uses this feature-qualified target, as a merge or split does. Without the qualifier, `deltas/sharing.delta.md` could not tell the change's own `sharing.md` from another feature's. A qualified delta's heading is `# Delta: {feature-id}/{facet}.md`, and its whole-file unit paths are relative to that feature's root. A story or scenario file it adds sits in the change under `{feature-id}/stories/` or `{feature-id}/scenarios/`.
+- No delta targets a reserved `index.md` or `log.md`: canonization refuses `index.delta.md` and `log.delta.md`, qualified or not.
 
 Checks and reports name a unit in another feature with its feature, such as `calendar-links/FR-01`, and a change in another feature the same way, such as `calendar-links/link-expiry`.
 

@@ -88,9 +88,16 @@ Keep these as prompts. Do not paste long guide explanations into normal constitu
 
 ## Versioning and approval
 
-Use explicit metadata at the top of every approved `docs/product/constitution.md`:
+Every approved `docs/product/constitution.md` opens with OKF front matter (see [okf-profile.md](okf-profile.md#front-matter)), then the title and explicit approval metadata:
 
 ```md
+---
+type: constitution
+title: Product constitution
+description: "<One sentence: the product's non-negotiable principles and standards.>"
+status: stable
+---
+
 # Product Constitution
 
 Version: 1.0.0
@@ -98,6 +105,8 @@ Status: Approved
 Approved: YYYY-MM-DD
 Supersedes: None
 ```
+
+OKF `status` follows the path, not the approval: the current `docs/product/constitution.md` is `stable`, and every immutable copy in `docs/product/constitutions/` is `deprecated`, the copy of the current version included. Write each copy with `status: deprecated`; the body's `Status: Approved` line still records its approval.
 
 Version rules:
 
@@ -112,9 +121,16 @@ Version rules:
 
 ## Amendment behavior
 
-Constitution amendments require explicit user approval and a short top HTML Sync Impact Report:
+Constitution amendments require explicit user approval and a short HTML Sync Impact Report at the top of the body, below the front matter:
 
 ```md
+---
+type: constitution
+title: Product constitution
+description: "<One sentence: the product's non-negotiable principles and standards.>"
+status: stable
+---
+
 <!--
 Sync Impact Report:
 - Version change: 1.0.0 -> 1.1.0
@@ -124,6 +140,8 @@ Sync Impact Report:
 - Project artifacts reviewed: docs/product/vision.md, active PRDs, ADRs
 - Deferred items: None
 -->
+
+# Product Constitution
 ```
 
 Product constitution amendments must check project artifacts that consume the approved constitution:
