@@ -33,7 +33,7 @@ An item moves when the repository or the forge records the event, never before:
 | The promotion PR merges | Ratified |
 | The feature log's Shipped entry for the change lands on the default branch | Shipped |
 | The canonization PR merges, archiving the change to `changes/archive/` | Canonized |
-| The PR that deletes the change and adds its lineage-log entry merges | Dropped |
+| The PR that deletes the change and adds its Dropped change entry to the lineage log merges | Dropped |
 
 The ship signal alone does not move an item. When the signal fires, record the Shipped entry first (the Ship Signal and Canonization workflow in `SKILL.md`); the item moves once that entry is on the default branch. Until then, the repository says Ratified.
 
@@ -43,7 +43,7 @@ A Shipped change cannot be dropped, so no item moves from Shipped to Dropped.
 
 A promotion PR closed without merging returns the change to Shaping: its documents are still in `shaping/{feature}--{change}/`. The lineage log, `features/log.md`, gets a "Promotion PR closed without merging" entry saying why. A closed PR can't carry its own entry, so the next commit to the default branch that touches `docs/product/` adds it ([feature-bundles.md](feature-bundles.md#lineage-log)).
 
-If the maintainer drops the change instead, the entry's outcome says so, the shaping directory is deleted, and the item moves to Dropped once that deletion lands.
+If the maintainer drops the change instead, the lineage log gets both entries: the "Promotion PR closed without merging" entry, with the outcome Dropped, and a "Dropped change" entry with the drop's reason and the state when dropped ([feature-bundles.md](feature-bundles.md#lineage-log)). The PR that adds the Dropped change entry also deletes the shaping directory. The item moves to Dropped only once the PR that deletes the shaping directory and adds the Dropped change entry merges; until then it stays at Shaping.
 
 ## The repository wins
 

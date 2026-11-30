@@ -167,6 +167,7 @@ Each move follows [Board moves](board-mapping.md#board-moves). The evidence is w
 | The Shipped entry lands | A `Shipped: {change}` entry in `features/{feature}/log.md` on the default branch | Shipped |
 | The canonization PR merges | The change is in `features/{feature}/changes/archive/YYYY-MM-DD-{change}/` | Canonized |
 | The drop lands | The change's directory is gone, and `features/log.md` has its `Dropped change` entry | Dropped |
+| A promotion PR closes, and the change is dropped | The shaping directory is gone, and `features/log.md` has both the `Promotion PR closed without merging` entry, outcome Dropped, and the `Dropped change` entry | Dropped |
 
 A promotion PR must not close the change's issue when it merges ([One item per change](board-mapping.md#one-item-per-change)). GitHub closes an issue on merge for a closing keyword in the PR body, for a closing keyword in a commit message that lands on the default branch, and for an issue linked in the PR's Development sidebar. `closing_refs <n>` reports all three. Run it when the promotion PR opens or reopens, and run `closing_refs` again just before the maintainer merges, since commits and links can change in between. If it prints anything, ask the maintainer to fix it before merging: change the keyword to a plain reference in the body, reword the commit, or remove the issue from the Development sidebar. A squash merge writes a new commit message, edited in the merge dialog; it must hold no closing keyword either.
 

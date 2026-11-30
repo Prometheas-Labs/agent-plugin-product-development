@@ -123,6 +123,16 @@ load_helpers() {
   grep -q '`features/log.md`' <<< "$text"
 }
 
+@test "a promotion PR closed and dropped gets both lineage entries before the item moves" {
+  local text events
+  text=$(joined "$MODEL")
+  grep -q 'the lineage log gets both entries: the "Promotion PR closed without merging" entry, with the outcome Dropped, and a "Dropped change" entry' <<< "$text"
+  grep -q "The item moves to Dropped only once the PR that deletes the shaping directory and adds the Dropped change entry merges" <<< "$text"
+  refute_grep -q 'the item moves to Dropped once that deletion lands' "$MODEL"
+  events=$(sed -n '/^## Event moves/,/^## /p' "$GITHUB")
+  grep -qE '^\| A promotion PR closes, and the change is dropped \|.*Promotion PR closed without merging.*Dropped change.*\| Dropped \|$' <<< "$events"
+}
+
 @test "the model states that the repository wins and every board write needs approval" {
   local text
   text=$(joined "$MODEL")
