@@ -9,16 +9,20 @@ Usage:
     okf-profile.py index BUNDLE           write a fresh index.md in every directory
     okf-profile.py index --check BUNDLE   report missing or stale indexes; write nothing
     okf-profile.py check BUNDLE           run the profile checks, index freshness included
+    okf-profile.py index [--check] --feature FEATURE BUNDLE
     okf-profile.py check --feature FEATURE BUNDLE
-                                          check features/FEATURE/ and everything outside
-                                          features/; skip the other feature directories
+                                          limit the command to features/FEATURE/ and
+                                          everything outside features/; skip the other
+                                          feature directories
 
 BUNDLE is the bundle root, normally docs/product.
 
 --feature is for modernization, which converts one feature folder written
 with skill 0.1.0 at a time: until the last one is converted, the folders not
-yet converted fail the checks. Repeat it to check several features. Files
-directly in features/, such as its index and lineage log, stay in scope.
+yet converted fail the checks, and index generation must not write into them.
+Repeat it to scope several features. Files directly in features/, such as its
+index and lineage log, stay in scope; features/index.md still lists every
+feature directory.
 
 Archived originals are skipped: the PRD and TRD written with skill 0.1.0
 that modernization archived byte for byte. Only a PRD.md or TRD.md with no
@@ -496,11 +500,22 @@ def root_prefix(bundle: Path) -> bytes:
     return f'---\nokf_version: "{OKF_VERSION}"\n---\n'.encode("utf-8")
 
 
-def plan(bundle: Path) -> dict[Path, bytes]:
+def scoped_directories(bundle: Path, features: set[str] | None) -> list[Path]:
+    """The bundle's directories, without the feature directories a scoped
+    command skips."""
+    return [
+        directory
+        for directory in directories(bundle)
+        if not outside_scope(directory.relative_to(bundle).as_posix() + "/", features)
+    ]
+
+
+def plan(bundle: Path, features: set[str] | None = None) -> dict[Path, bytes]:
     """Map each directory's index.md to its expected bytes. Every visible
-    directory has one; an empty directory's index lists nothing."""
+    directory has one; an empty directory's index lists nothing. With
+    features, skip the feature directories not named there."""
     expected: dict[Path, bytes] = {}
-    for directory in directories(bundle):
+    for directory in scoped_directories(bundle, features):
         index = directory / "index.md"
         body = index_body(bundle, directory).encode("utf-8")
         expected[index] = root_prefix(bundle) + b"\n" + body if directory == bundle else body
@@ -510,17 +525,17 @@ def plan(bundle: Path) -> dict[Path, bytes]:
 SYMLINKED_INDEX = "a symbolic link; an index.md must be a regular file, which the generator never writes through"
 
 
-def symlinked_indexes(bundle: Path) -> list[str]:
+def symlinked_indexes(bundle: Path, features: set[str] | None = None) -> list[str]:
     return [
         (directory / "index.md").relative_to(bundle).as_posix()
-        for directory in directories(bundle)
+        for directory in scoped_directories(bundle, features)
         if (directory / "index.md").is_symlink()
     ]
 
 
-def stale_indexes(bundle: Path) -> list[str]:
-    problems = [f"{rel}: {SYMLINKED_INDEX}" for rel in symlinked_indexes(bundle)]
-    for index, content in plan(bundle).items():
+def stale_indexes(bundle: Path, features: set[str] | None = None) -> list[str]:
+    problems = [f"{rel}: {SYMLINKED_INDEX}" for rel in symlinked_indexes(bundle, features)]
+    for index, content in plan(bundle, features).items():
         rel = index.relative_to(bundle).as_posix()
         if index.is_symlink():
             continue
@@ -539,14 +554,15 @@ def write_file(path: Path, content: bytes) -> None:
         handle.write(content)
 
 
-def write_indexes(bundle: Path) -> list[str]:
-    """Write every stale or missing index. Writes nothing while any index.md
+def write_indexes(bundle: Path, features: set[str] | None = None) -> list[str]:
+    """Write every stale or missing index, in the feature directories named
+    in features when given. Writes nothing while any of those index.md files
     is a symbolic link."""
-    unsafe = symlinked_indexes(bundle)
+    unsafe = symlinked_indexes(bundle, features)
     if unsafe:
         raise UnsafeIndex("\n".join(f"{rel}: {SYMLINKED_INDEX}" for rel in unsafe))
     changed = []
-    for index, content in plan(bundle).items():
+    for index, content in plan(bundle, features).items():
         rel = index.relative_to(bundle).as_posix()
         if not index.is_file() or index.read_bytes() != content:
             write_file(index, content)
@@ -663,9 +679,7 @@ def check(bundle: Path, features: set[str] | None = None) -> tuple[list[str], in
     problems = check_root(bundle)
     problems += [f"{rel}: {ESCAPING_LINK}" for rel in escaping_links(bundle) if not outside_scope(rel, features)]
     documents = 0
-    for directory in directories(bundle):
-        if outside_scope(directory.relative_to(bundle).as_posix() + "/", features):
-            continue
+    for directory in scoped_directories(bundle, features):
         for path in children(bundle, directory):
             if path.is_file() and path.suffix == ".md" and path.name not in RESERVED:
                 if is_archived_original(bundle, path):
@@ -675,7 +689,7 @@ def check(bundle: Path, features: set[str] | None = None) -> tuple[list[str], in
             elif path.is_file() and path.suffix.lower() in CODE_SUFFIXES:
                 problems.append(f"{path.relative_to(bundle).as_posix()}: {CODE_FILE}")
     try:
-        problems += [p for p in stale_indexes(bundle) if not outside_scope(p.split(":", 1)[0], features)]
+        problems += stale_indexes(bundle, features)
     except FrontMatterError as exc:
         problems.append(f"index.md: {exc}")
     return problems, documents
@@ -711,15 +725,15 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True, parser_class=Parser)
     index_cmd = commands.add_parser("index", help="write a fresh index.md in every directory")
     index_cmd.add_argument("--check", action="store_true", help="report missing or stale indexes; write nothing")
-    index_cmd.add_argument("bundle", type=Path)
     check_cmd = commands.add_parser("check", help="run the profile checks, index freshness included")
-    check_cmd.add_argument(
-        "--feature",
-        action="append",
-        metavar="FEATURE",
-        help="check only features/FEATURE/ among the feature directories, while others await modernization; repeatable",
-    )
-    check_cmd.add_argument("bundle", type=Path)
+    for cmd in (index_cmd, check_cmd):
+        cmd.add_argument(
+            "--feature",
+            action="append",
+            metavar="FEATURE",
+            help="among the feature directories, cover only features/FEATURE/, while others await modernization; repeatable",
+        )
+        cmd.add_argument("bundle", type=Path)
     args = parser.parse_args(argv)
 
     bundle = args.bundle
@@ -736,26 +750,6 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     bundle = bundle.resolve()
 
-    if args.command == "index":
-        try:
-            if args.check:
-                problems = stale_indexes(bundle)
-                for problem in problems:
-                    print(problem)
-                return 1 if problems else 0
-            for line in write_indexes(bundle):
-                print(line)
-            for rel in escaping_links(bundle):
-                print(f"skipped {rel}: {ESCAPING_LINK}", file=sys.stderr)
-        except UnsafeIndex as exc:
-            print(exc, file=sys.stderr)
-            print("okf-profile.py: wrote nothing; replace each symbolic link with a regular file", file=sys.stderr)
-            return 1
-        except FrontMatterError as exc:
-            print(f"index.md: {exc}", file=sys.stderr)
-            return 1
-        return 0
-
     features = None
     skipped: list[str] = []
     if args.feature:
@@ -771,6 +765,30 @@ def main(argv: list[str] | None = None) -> int:
                 for p in children(bundle, bundle / "features")
                 if p.is_dir() and not p.is_symlink() and p.name not in features
             ]
+
+    if args.command == "index":
+        try:
+            if args.check:
+                problems = stale_indexes(bundle, features)
+                for problem in problems:
+                    print(problem)
+                return 1 if problems else 0
+            for line in write_indexes(bundle, features):
+                print(line)
+            for rel in skipped:
+                print(f"skipped, outside the scope: {rel}")
+            for rel in escaping_links(bundle):
+                if not outside_scope(rel, features):
+                    print(f"skipped {rel}: {ESCAPING_LINK}", file=sys.stderr)
+        except UnsafeIndex as exc:
+            print(exc, file=sys.stderr)
+            print("okf-profile.py: wrote nothing; replace each symbolic link with a regular file", file=sys.stderr)
+            return 1
+        except FrontMatterError as exc:
+            print(f"index.md: {exc}", file=sys.stderr)
+            return 1
+        return 0
+
     problems, documents = check(bundle, features)
     for rel in skipped:
         print(f"skipped, outside the scope: {rel}")

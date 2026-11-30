@@ -14,6 +14,7 @@ SCRIPT_DIR="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
 REF="$SCRIPT_DIR/references/modernization.md"
 PROFILE="$SCRIPT_DIR/scripts/okf-profile.py"
+OPEN_QUESTIONS="$SCRIPT_DIR/scripts/open-questions.py"
 VALIDATOR="$SCRIPT_DIR/tests/vendor/okf/validate.py"
 DELTAS="$SCRIPT_DIR/tests/helpers/deltas.py"
 FIXTURE="$SCRIPT_DIR/tests/fixtures/modernization"
@@ -147,12 +148,29 @@ without_sms_scenarios() {
   awk -v RS= -v ORS='\n\n' '!/SMS/' "$1"
 }
 
-# Copies the converted bundle and generates its indexes; sets BUNDLE.
+# Copies the converted bundle and generates its indexes in the scope of the
+# conversion, as the reference's finishing commands do; sets BUNDLE.
 indexed_bundle() {
   BUNDLE="$WORK/product"
   cp -R "$BUNDLE_EXPECTED" "$BUNDLE"
-  run python3 "$PROFILE" index "$BUNDLE"
+  run python3 "$PROFILE" index --feature event-reminders "$BUNDLE"
   [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+}
+
+# Runs the commands of the reference's finishing block on BUNDLE, for the
+# event-reminders conversion, after regenerating the open-questions index
+# as step 4 does. Fails on the first command that fails.
+finish_conversion() {
+  run python3 "$OPEN_QUESTIONS" index "$BUNDLE"
+  [ "$status" -eq 0 ] || { echo "open-questions index: $output" >&2; return 1; }
+  run python3 "$PROFILE" index --feature event-reminders "$BUNDLE"
+  [ "$status" -eq 0 ] || { echo "profile index: $output" >&2; return 1; }
+  run python3 "$PROFILE" check --feature event-reminders "$BUNDLE"
+  [ "$status" -eq 0 ] || { echo "profile check: $output" >&2; return 1; }
+  run python3 "$VALIDATOR" "$BUNDLE"
+  [ "$status" -eq 0 ] || { echo "validator: $output" >&2; return 1; }
+  run python3 "$OPEN_QUESTIONS" check "$BUNDLE"
+  [ "$status" -eq 0 ] || { echo "open-questions check: $output" >&2; return 1; }
 }
 
 # A minimal bundle with one feature, for the archived-originals rule.
@@ -338,7 +356,7 @@ EOF
   text=$(joined "$REF")
   grep -qF 'okf-profile.py" check --feature {feature} docs/product' <<< "$text"
   grep -q "skips the other feature directories" <<< "$text"
-  grep -q "After the last conversion, run the whole-bundle checks" <<< "$text"
+  grep -q "After the last conversion, run the whole-bundle commands" <<< "$text"
   grep -qF 'okf-profile.py" check docs/product' <<< "$text"
   grep -qF 'okf-validate.py docs/product' <<< "$text"
 }
@@ -374,7 +392,8 @@ EOF
     /^## / { on = ($0 == "## Finishing the modernization PR") }
     on && /^```/ { if (inside) exit; inside = 1; next }
     on && inside' "$REF")
-  grep -qF 'okf-profile.py" index docs/product' <<< "$block"
+  grep -qF 'okf-profile.py" index --feature {feature} docs/product' <<< "$block"
+  refute_grep -qF 'okf-profile.py" index docs/product' <<< "$block"
   grep -qF 'okf-profile.py" check --feature {feature} docs/product' <<< "$block"
   grep -qF 'python3 /tmp/okf-validate.py docs/product' <<< "$block"
   local text
@@ -423,6 +442,9 @@ EOF
   grep -qF 'Modernized entry' <<< "$text"
   # The scoped check for a conversion in progress.
   grep -qF 'check --feature {feature} docs/product' <<< "$text"
+  # Index generation takes the same scope, so it writes nothing in the
+  # folders not yet converted.
+  grep -qF 'index --feature {feature} docs/product' <<< "$text"
 }
 
 @test "docs/development.md runs this suite" {
@@ -570,6 +592,37 @@ EOF
   run python3 "$PROFILE" check --feature missing "$BUNDLE"
   [ "$status" -eq 2 ]
   grep -qF "features/missing" <<< "$output"
+  run python3 "$PROFILE" index --feature missing "$BUNDLE"
+  [ "$status" -eq 2 ]
+  grep -qF "features/missing" <<< "$output"
+}
+
+@test "profile: index --feature writes indexes only in scope, and index --check --feature checks only them" {
+  small_bundle
+  mkdir -p "$BUNDLE/features/legacy/stories" "$BUNDLE/research"
+  printf '# Legacy PRD\n\n**Status:** Implemented\n' > "$BUNDLE/features/legacy/PRD.md"
+  printf '# US-001: Legacy story\n' > "$BUNDLE/features/legacy/stories/US-001-legacy.md"
+  run python3 "$PROFILE" index --feature demo "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 0 ]
+  # The scoped feature, the files directly in features/ and everything
+  # outside features/ get their indexes; the skipped folder gets none.
+  [ -f "$BUNDLE/index.md" ]
+  [ -f "$BUNDLE/features/index.md" ]
+  [ -f "$BUNDLE/features/demo/index.md" ]
+  [ -f "$BUNDLE/research/index.md" ]
+  [ ! -e "$BUNDLE/features/legacy/index.md" ]
+  [ ! -e "$BUNDLE/features/legacy/stories/index.md" ]
+  grep -qF "* [legacy/](legacy/)" "$BUNDLE/features/index.md"
+  run python3 "$PROFILE" index --check --feature demo "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 0 ]
+  run python3 "$PROFILE" index --check "$BUNDLE"
+  [ "$status" -eq 1 ]
+  grep -qx "features/legacy/index.md: missing; run okf-profile.py index" <<< "$output"
+  run python3 "$PROFILE" check --feature demo "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 0 ]
 }
 
 # --- The fixture: the 0.1.0 start state ---
@@ -872,8 +925,9 @@ EOF
 @test "converted: the second feature folder is untouched, and only it fails the whole-bundle check" {
   diff -r "$OTHER_OLD" "$OTHER"
   indexed_bundle
-  run python3 "$PROFILE" check --feature event-reminders "$BUNDLE"
-  [ "$status" -eq 0 ]
+  finish_conversion
+  # The finishing commands wrote nothing in the folder not yet converted.
+  diff -r "$OTHER_OLD" "$BUNDLE/features/calendar-sharing"
   run python3 "$PROFILE" check "$BUNDLE"
   echo "$output"
   [ "$status" -eq 1 ]
