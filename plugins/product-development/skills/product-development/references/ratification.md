@@ -27,7 +27,7 @@ Run these before the PR is opened, and put each result in its body.
 5. **Promotion review.** Review the PR against the checklist in [promotion-review.md](promotion-review.md), with the `spec-reviewer` agent where the harness has one, and include its findings.
 6. **Index.** The PR moves documents that hold questions, so regenerate the open-questions index in it: `scripts/open-questions.py index docs/product`.
 
-Show the maintainer the PR body before you open the PR. Opening it is a write to GitHub and waits for the maintainer's approval (`SKILL.md`, GitHub Writes).
+Before you open the PR, show the maintainer the PR body and wait for their approval. Opening it is a write to GitHub and waits for the maintainer's approval (`SKILL.md`, GitHub Writes).
 
 A promotion PR body carries:
 

@@ -51,9 +51,11 @@ section() {
 # Prints each paragraph or list item in the given files that tells an agent
 # to write to GitHub (post, file an issue, open or create a PR or issue)
 # without a gate on the maintainer's approval, and exits 1 if there is any.
-# "Approved" alone, as in "the approved design", is not a gate; "approval"
-# or "approves" is. A write its own sentence prohibits ("Never post") is not
-# one.
+# Each write is checked on its own, within its clause. A clause ends at a
+# sentence end, a semicolon, or before "but", ", then" or ", and". A write its clause
+# prohibits ("Never post") is not one. Any other write needs a gate in its
+# clause: "approval" or "approves", not negated ("without approval").
+# "Approved" alone, as in "the approved design", is not a gate.
 ungated_writes() {
   python3 - "$@" <<'PY'
 import re, sys
@@ -67,17 +69,25 @@ verb = re.compile(
     re.I)
 gate = re.compile(r"\bapproval\b|\bapproves?\b|\bapproved by\b", re.I)
 negation = re.compile(r"\b(?:never|not|don't|doesn't|no)\b", re.I)
+gate_negation = re.compile(r"\b(?:without|never|not|no)\b(?:\W+\S+){0,3}\W*$", re.I)
+clause_end = re.compile(r";|,?\s+(?=but\b)|,\s+(?=(?:and\s+)?then\b)|,\s+(?=and\b)", re.I)
+
+def gated(clause):
+    return any(not gate_negation.search(clause[:g.start()]) for g in gate.finditer(clause))
+
+def ungated(clause):
+    for m in verb.finditer(clause):
+        if not negation.search(clause[:m.start()]) and not gated(clause):
+            return True
+    return False
+
 bad = []
 for name in sys.argv[1:]:
     for para in re.split(r"\n\s*\n", Path(name).read_text()):
         for unit in re.split(r"\n(?=\s*(?:[-*]|\d+\.) )", para):
-            if gate.search(unit):
-                continue
-            for sentence in re.split(r"(?<=[.!?:;])\s+", unit):
-                m = verb.search(sentence)
-                if m and not negation.search(sentence[:m.start()]):
-                    bad.append(f"{name}: {unit.strip()[:120]}")
-                    break
+            sentences = re.split(r"(?<=[.!?])\s+", unit)
+            if any(ungated(c) for st in sentences for c in clause_end.split(st)):
+                bad.append(f"{name}: {unit.strip()[:120]}")
 print("\n".join(bad))
 sys.exit(1 if bad else 0)
 PY
@@ -372,6 +382,20 @@ drop_row() {
   printf '%s\n' "Post the comment once the maintainer approves it." > "$WORK/gated.md"
   run ungated_writes "$WORK/gated.md"
   [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+}
+
+@test "GitHub writes check: a negated approval does not gate a write" {
+  printf '%s\n' "Open a PR without approval." > "$WORK/doc.md"
+  run ungated_writes "$WORK/doc.md"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Open a PR without approval"* ]]
+}
+
+@test "GitHub writes check: each write needs its own gate, even after a prohibition" {
+  printf '%s\n' "Never open a draft PR, but post the summary." > "$WORK/doc.md"
+  run ungated_writes "$WORK/doc.md"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"post the summary"* ]]
 }
 
 @test "no paragraph in the skill tells an agent to post, file, open or create on GitHub without approval" {
