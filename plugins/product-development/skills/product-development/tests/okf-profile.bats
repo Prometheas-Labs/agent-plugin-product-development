@@ -82,8 +82,8 @@ drop_key() {
   text=$(joined "$REF")
   grep -q "A bundle can pass the upstream validator and still fail the profile" <<< "$text"
   grep -q "blob/$PIN/skills/okf-generate/scripts/validate.py" "$REF"
-  grep -q "scripts/okf-profile.py index" "$REF"
-  grep -q "scripts/okf-profile.py check" "$REF"
+  grep -qF 'python3 "<skill-dir>/scripts/okf-profile.py" index docs/product' "$REF"
+  grep -qF 'python3 "<skill-dir>/scripts/okf-profile.py" check docs/product' "$REF"
   grep -q "Direct agent navigation" "$REF"
   grep -q "Rollback" "$REF"
 }
@@ -92,6 +92,17 @@ drop_key() {
   grep -q 'references/okf-profile.md' "$SCRIPT_DIR/SKILL.md"
   grep -q '(okf-profile.md)' "$SCRIPT_DIR/references/feature-bundles.md"
   grep -q 'okf-profile.bats' "$REPO_ROOT/docs/development.md"
+}
+
+@test "commands resolve the script from the installed skill and the bundle from the project root" {
+  local file
+  for file in "$REF" "$SCRIPT_DIR/SKILL.md"; do
+    grep -qF '"<skill-dir>/scripts/okf-profile.py" index docs/product' "$file" \
+      || { echo "$file: no skill-dir command" >&2; return 1; }
+    # A bare scripts/ path resolves against the project, where the script is not.
+    refute_grep -qE '(python3 |`)scripts/okf-profile\.py (index|check)' "$file"
+  done
+  grep -q '`<skill-dir>` is the directory that holds this skill' <<< "$(joined "$REF")"
 }
 
 # --- Vendored upstream validator ---

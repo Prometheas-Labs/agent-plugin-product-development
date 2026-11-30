@@ -102,11 +102,13 @@ The constitution's `Status: Approved` line is its own approval metadata, written
 
 ## Indexes
 
-Every directory in the bundle has a generated `index.md`; an empty directory's index has one empty heading and lists nothing. Regenerate them with:
+Every directory in the bundle has a generated `index.md`; an empty directory's index has one empty heading and lists nothing. Regenerate them from the project root with:
 
 ```bash
-python3 scripts/okf-profile.py index docs/product
+python3 "<skill-dir>/scripts/okf-profile.py" index docs/product
 ```
+
+`<skill-dir>` is the directory that holds this skill's `SKILL.md`, wherever the plugin is installed. The script path resolves from there; the bundle path, `docs/product`, resolves from the project root.
 
 Run it in every pull request that adds, moves, renames or removes a document, or changes a title or description, and commit the result. Don't edit an index by hand; the freshness check fails on any difference.
 
@@ -124,7 +126,7 @@ When the bundle has no root `index.md`, the generator writes one that declares `
 
 Two checks run on the bundle, and they stay separate:
 
-- **Profile checks**, this skill's rules: `python3 scripts/okf-profile.py check docs/product`. They check that the root declares `okf_version: "0.3"`; that every Markdown file other than the reserved files, `README.md`, `AGENTS.md` and `CONTEXT.md` has a `type`, and that it is on the closed list; that `README.md`, `AGENTS.md` and `CONTEXT.md` carry no `type`; that `title`, `description` and `status` are present; that `status` matches the path; that `tags` is a list and a vision companion carries `companion`; that no symbolic link resolves outside the bundle; and that every index is a fresh, regular file.
+- **Profile checks**, this skill's rules: `python3 "<skill-dir>/scripts/okf-profile.py" check docs/product`, run from the project root. They check that the root declares `okf_version: "0.3"`; that every Markdown file other than the reserved files, `README.md`, `AGENTS.md` and `CONTEXT.md` has a `type`, and that it is on the closed list; that `README.md`, `AGENTS.md` and `CONTEXT.md` carry no `type`; that `title`, `description` and `status` are present; that `status` matches the path; that `tags` is a list and a vision companion carries `companion`; that no symbolic link resolves outside the bundle; and that every index is a fresh, regular file.
 - **OKF conformance**, generic OKF v0.3: the upstream validator, [`skills/okf-generate/scripts/validate.py`](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/skills/okf-generate/scripts/validate.py), pinned to commit `527e81aff55992be21507e97004286789126f88c`. It checks that front matter parses as YAML and that `index.md` and `log.md` follow their reserved formats. It needs PyYAML.
 
 ```bash
