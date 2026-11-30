@@ -481,7 +481,8 @@ EOF
   grep -qF 'blocking --pending {unconverted} docs/product {feature}/{change}' <<< "$note"
   grep -q "one \`--pending\` for every feature folder still in the 0.1.0 layout" <<< "$note"
   grep -q "Every converted folder is still validated" <<< "$note"
-  grep -q "the maintainer triages the questions in the pending folders" <<< "$note"
+  grep -q "the maintainer reads the original question tables in each pending folder" <<< "$note"
+  grep -q "missing from the generated index" <<< "$note"
   grep -q "Before accepting a pass" <<< "$note"
   # It has one home; the others link it.
   refute_grep -rq "^#* While modernization is in progress" "$refs" --exclude=open-questions.md
