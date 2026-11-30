@@ -383,6 +383,82 @@ EOF
   grep -qxF '* [a\]b/](a%5Db/)' "$index"
 }
 
+@test "index and check never read through a symbolic link that leaves the bundle" {
+  mkdir -p "$WORK/outside" "$BUNDLE/shaping/shared-calendars--leak"
+  printf '%s\n' '---' 'type: idea' 'title: Outside secret' 'description: Leaked description.' \
+    'status: draft' '---' > "$WORK/outside/secret.md"
+  printf '%s\n' 'Feature: Leaked scenario' > "$WORK/outside/secret.feature"
+  ln -s "$WORK/outside/secret.md" "$BUNDLE/ideas/leak.md"
+  ln -s ../../../outside/secret.md "$BUNDLE/shaping/shared-calendars--leak/leak.md"
+  ln -s "$WORK/outside/secret.feature" "$BUNDLE/features/shared-calendars/scenarios/leak.feature"
+  ln -s "$WORK/outside" "$BUNDLE/research/elsewhere"
+  run python3 "$PROFILE" index "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 0 ]
+  refute_grep -qE 'Outside secret|Leaked' <<< "$(find "$BUNDLE" -name index.md -type f -exec cat {} +)"
+  refute_grep -q 'leak.md' "$BUNDLE/ideas/index.md"
+  refute_grep -q 'elsewhere' "$BUNDLE/research/index.md"
+  [[ "$output" == *"skipped ideas/leak.md: a symbolic link that resolves outside the bundle"* ]]
+  run python3 "$PROFILE" check "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 1 ]
+  local rel
+  for rel in ideas/leak.md shaping/shared-calendars--leak/leak.md \
+      features/shared-calendars/scenarios/leak.feature research/elsewhere; do
+    [[ "$output" == *"$rel: a symbolic link that resolves outside the bundle"* ]] \
+      || { echo "$rel not reported" >&2; return 1; }
+  done
+  refute_grep -qE 'Outside secret|Leaked' <<< "$output"
+}
+
+@test "index never writes through a symbolic-link index.md" {
+  mkdir -p "$WORK/outside"
+  printf '%s\n' 'outside text' > "$WORK/outside/target.md"
+  cp "$WORK/outside/target.md" "$WORK/target.orig"
+  cp "$BUNDLE/ideas/offline-calendars.md" "$WORK/idea.orig"
+  rm "$BUNDLE/ideas/index.md" "$BUNDLE/research/index.md"
+  ln -s "$WORK/outside/target.md" "$BUNDLE/ideas/index.md"
+  ln -s ../ideas/offline-calendars.md "$BUNDLE/research/index.md"
+  printf '%s\n' '* stale' >> "$BUNDLE/visions/index.md"
+  run python3 "$PROFILE" index "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"ideas/index.md: a symbolic link; an index.md must be a regular file"* ]]
+  [[ "$output" == *"research/index.md: a symbolic link; an index.md must be a regular file"* ]]
+  [[ "$output" == *"wrote nothing"* ]]
+  refute_grep -q Traceback <<< "$output"
+  cmp "$WORK/target.orig" "$WORK/outside/target.md"
+  cmp "$WORK/idea.orig" "$BUNDLE/ideas/offline-calendars.md"
+  # Nothing is written while any index is unsafe.
+  grep -qx '\* stale' "$BUNDLE/visions/index.md"
+  run python3 "$PROFILE" index --check "$BUNDLE"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"ideas/index.md: a symbolic link"* ]]
+  run python3 "$PROFILE" check "$BUNDLE"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"research/index.md: a symbolic link"* ]]
+  refute_grep -q 'outside text' <<< "$output"
+
+  # A dangling symbolic link is refused too, not created through.
+  rm -rf "$BUNDLE" && cp -R "$FIXTURE" "$BUNDLE"
+  rm "$BUNDLE/visions/index.md"
+  ln -s "$WORK/outside/new.md" "$BUNDLE/visions/index.md"
+  run python3 "$PROFILE" index "$BUNDLE"
+  [ "$status" -eq 1 ]
+  [ ! -e "$WORK/outside/new.md" ]
+
+  # The root index too: its front matter is not read through the link.
+  rm -rf "$BUNDLE" && cp -R "$FIXTURE" "$BUNDLE"
+  printf '%s\n' '---' 'okf_version: "0.3"' 'title: Outside root' '---' > "$WORK/outside/root.md"
+  rm "$BUNDLE/index.md" && ln -s "$WORK/outside/root.md" "$BUNDLE/index.md"
+  run python3 "$PROFILE" index "$BUNDLE"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"index.md: a symbolic link"* ]]
+  run python3 "$PROFILE" check "$BUNDLE"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"index.md: a symbolic link"* ]]
+}
+
 @test "index skips dot directories" {
   mkdir "$BUNDLE/.drafts"
   printf '%s\n' '---' 'type: idea' '---' > "$BUNDLE/.drafts/x.md"

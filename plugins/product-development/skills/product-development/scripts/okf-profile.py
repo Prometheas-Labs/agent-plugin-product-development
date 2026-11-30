@@ -26,6 +26,7 @@ is a YAML list of strings. Keys the profile does not use are ignored.
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import sys
 import urllib.parse
@@ -69,6 +70,10 @@ GENERATED_NOTE = (
 
 class FrontMatterError(Exception):
     pass
+
+
+class UnsafeIndex(Exception):
+    """An index.md the generator must not write: it is a symbolic link."""
 
 
 class UniqueKeyLoader(yaml.SafeLoader):
@@ -159,16 +164,44 @@ def visible(path: Path) -> bool:
     return not path.name.startswith(".")
 
 
-def children(directory: Path) -> list[Path]:
+def escapes(bundle: Path, path: Path) -> bool:
+    """True when path resolves outside the bundle. OKF consumers do not
+    follow a symbolic link out of the bundle (OKF v0.3 section 3.2), so the
+    script never reads through one. bundle is already resolved."""
+    try:
+        path.resolve().relative_to(bundle)
+    except (ValueError, OSError, RuntimeError):
+        return True
+    return False
+
+
+def visible_children(directory: Path) -> list[Path]:
     return sorted((p for p in directory.iterdir() if visible(p)), key=lambda p: p.name)
 
 
-def directories(bundle: Path) -> list[Path]:
-    found = [bundle]
-    for child in children(bundle):
+def children(bundle: Path, directory: Path) -> list[Path]:
+    """The visible entries of a directory that stay inside the bundle."""
+    return [p for p in visible_children(directory) if not escapes(bundle, p)]
+
+
+def directories(bundle: Path, directory: Path | None = None) -> list[Path]:
+    """The bundle's visible directories, not following symbolic links."""
+    directory = bundle if directory is None else directory
+    found = [directory]
+    for child in children(bundle, directory):
         if child.is_dir() and not child.is_symlink():
-            found += directories(child)
+            found += directories(bundle, child)
     return found
+
+
+def escaping_links(bundle: Path) -> list[str]:
+    """Visible entries that are symbolic links resolving outside the bundle."""
+    return [
+        path.relative_to(bundle).as_posix()
+        for directory in directories(bundle)
+        for path in visible_children(directory)
+        if escapes(bundle, path)
+    ]
 
 
 def is_concept(path: Path) -> bool:
@@ -219,7 +252,7 @@ def href(name: str) -> str:
     return urllib.parse.quote(name)
 
 
-def lead_document(directory: Path) -> Path | None:
+def lead_document(bundle: Path, directory: Path) -> Path | None:
     """The concept that describes a directory: named for it, or its PRD."""
     name = directory.name
     candidates = [f"{name}.md", f"{name}-spec.md"]
@@ -228,13 +261,13 @@ def lead_document(directory: Path) -> Path | None:
     candidates.append("PRD.md")
     for candidate in candidates:
         path = directory / candidate
-        if path.is_file() and is_concept(path):
+        if path.is_file() and not escapes(bundle, path) and is_concept(path):
             return path
     return None
 
 
 def directory_description(bundle: Path, directory: Path) -> str:
-    lead = lead_document(directory)
+    lead = lead_document(bundle, directory)
     if lead is not None:
         description = front_matter(lead).get("description")
         if isinstance(description, str) and description.strip():
@@ -280,7 +313,7 @@ def entry(text: str, target: str, description: str) -> str:
 
 def index_body(bundle: Path, directory: Path) -> str:
     documents, subdirectories, others = [], [], []
-    for child in children(directory):
+    for child in children(bundle, directory):
         if child.is_dir():
             if not child.is_symlink():
                 subdirectories.append(
@@ -306,7 +339,7 @@ def index_body(bundle: Path, directory: Path) -> str:
 def root_prefix(bundle: Path) -> bytes:
     """The root index's front matter as bytes, kept exactly as written."""
     index = bundle / "index.md"
-    if index.is_file():
+    if index.is_file() and not index.is_symlink():
         prefix = front_matter_bytes(index.read_bytes())
         if prefix:
             return prefix
@@ -324,10 +357,23 @@ def plan(bundle: Path) -> dict[Path, bytes]:
     return expected
 
 
+SYMLINKED_INDEX = "a symbolic link; an index.md must be a regular file, which the generator never writes through"
+
+
+def symlinked_indexes(bundle: Path) -> list[str]:
+    return [
+        (directory / "index.md").relative_to(bundle).as_posix()
+        for directory in directories(bundle)
+        if (directory / "index.md").is_symlink()
+    ]
+
+
 def stale_indexes(bundle: Path) -> list[str]:
-    problems = []
+    problems = [f"{rel}: {SYMLINKED_INDEX}" for rel in symlinked_indexes(bundle)]
     for index, content in plan(bundle).items():
         rel = index.relative_to(bundle).as_posix()
+        if index.is_symlink():
+            continue
         if not index.is_file():
             problems.append(f"{rel}: missing; run okf-profile.py index")
         elif index.read_bytes() != content:
@@ -335,12 +381,25 @@ def stale_indexes(bundle: Path) -> list[str]:
     return problems
 
 
+def write_file(path: Path, content: bytes) -> None:
+    """Write content to path, refusing to follow a symbolic link there."""
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
+    descriptor = os.open(path, flags, 0o644)
+    with os.fdopen(descriptor, "wb") as handle:
+        handle.write(content)
+
+
 def write_indexes(bundle: Path) -> list[str]:
+    """Write every stale or missing index. Writes nothing while any index.md
+    is a symbolic link."""
+    unsafe = symlinked_indexes(bundle)
+    if unsafe:
+        raise UnsafeIndex("\n".join(f"{rel}: {SYMLINKED_INDEX}" for rel in unsafe))
     changed = []
     for index, content in plan(bundle).items():
         rel = index.relative_to(bundle).as_posix()
         if not index.is_file() or index.read_bytes() != content:
-            index.write_bytes(content)
+            write_file(index, content)
             changed.append(f"wrote {rel}")
     return changed
 
@@ -363,6 +422,8 @@ def expected_status(parts: tuple[str, ...]) -> str:
 def check_root(bundle: Path) -> list[str]:
     index = bundle / "index.md"
     want = f'index.md: the bundle root declares okf_version: "{OKF_VERSION}"'
+    if index.is_symlink():
+        return []  # The freshness check reports it; never read through it.
     if not index.is_file():
         return [f"{want}; there is no index.md"]
     try:
@@ -436,11 +497,15 @@ def check_document(bundle: Path, path: Path) -> list[str]:
     return problems
 
 
+ESCAPING_LINK = "a symbolic link that resolves outside the bundle; OKF consumers do not follow it"
+
+
 def check(bundle: Path) -> tuple[list[str], int]:
     problems = check_root(bundle)
+    problems += [f"{rel}: {ESCAPING_LINK}" for rel in escaping_links(bundle)]
     documents = 0
     for directory in directories(bundle):
-        for path in children(directory):
+        for path in children(bundle, directory):
             if path.is_file() and path.suffix == ".md" and path.name not in RESERVED:
                 documents += 1
                 problems += check_document(bundle, path)
@@ -486,6 +551,12 @@ def main(argv: list[str] | None = None) -> int:
                 return 1 if problems else 0
             for line in write_indexes(bundle):
                 print(line)
+            for rel in escaping_links(bundle):
+                print(f"skipped {rel}: {ESCAPING_LINK}", file=sys.stderr)
+        except UnsafeIndex as exc:
+            print(exc, file=sys.stderr)
+            print("okf-profile.py: wrote nothing; replace each symbolic link with a regular file", file=sys.stderr)
+            return 1
         except FrontMatterError as exc:
             print(f"index.md: {exc}", file=sys.stderr)
             return 1
