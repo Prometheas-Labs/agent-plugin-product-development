@@ -275,6 +275,15 @@ EOF
   refute_grep -q "originals retire under step 7" <<< "$text"
 }
 
+@test "setup reconciles the AGENTS.md and README.md that 0.1.0 installed, keeping the project's guidance" {
+  local text
+  text=$(joined "$REF")
+  grep -qF 'Reconcile `docs/product/AGENTS.md` and `docs/product/README.md`' <<< "$text"
+  grep -q "never overwrites them" <<< "$text"
+  grep -q "keeping the project's own guidance" <<< "$text"
+  grep -qF 'templates/AGENTS.md.tmpl' <<< "$text"
+}
+
 @test "engineering references stay outside docs/product/" {
   grep -q "stay outside \`docs/product/\`" <<< "$(joined "$REF")"
 }
@@ -489,6 +498,15 @@ EOF
   grep -q "Competing shared-calendar apps remind only the person who created the event" "$OLD/PRD.md"
 }
 
+@test "fixture start: 0.1.0 installed AGENTS.md and README.md, with its instructions and the project's own guidance" {
+  local docs="$START/docs/product"
+  grep -qF 'Create `docs/product/features/{feature}/PRD.md`.' "$docs/AGENTS.md"
+  grep -q "update in place and append to the changelog" "$docs/AGENTS.md"
+  grep -qF '`features/{feature}/PRD.md` — product requirements' "$docs/README.md"
+  grep -qx "## Project conventions" "$docs/AGENTS.md"
+  grep -qx "## Project notes" "$docs/README.md"
+}
+
 # --- The fixture: the converted result ---
 
 @test "converted: the original PRD and TRD sit in the archive, byte-identical and without front matter" {
@@ -636,6 +654,29 @@ EOF
   grep -q "^  - Retired: .*The maintainer approved the retirement" <<< "$entry"
 }
 
+@test "converted: AGENTS.md and README.md follow the current templates and keep the project's own guidance" {
+  local docs="$BUNDLE_EXPECTED" file
+  # No 0.1.0 instruction is left active.
+  refute_grep -qF 'features/{feature}/PRD.md' "$docs/AGENTS.md" "$docs/README.md"
+  refute_grep -qi "update in place\|append to the changelog" "$docs/AGENTS.md" "$docs/README.md"
+  # The project's own guidance is kept, as written.
+  [ "$(sed -n '/^## Project conventions$/,$p' "$docs/AGENTS.md")" = "$(sed -n '/^## Project conventions$/,$p' "$START/docs/product/AGENTS.md")" ]
+  [ "$(sed -n '/^## Project notes$/,$p' "$docs/README.md")" = "$(sed -n '/^## Project notes$/,$p' "$START/docs/product/README.md")" ]
+  # Apart from it, each is the current template as init.sh renders it for
+  # this repository, and the rest of the scaffold is in place.
+  local repo="$WORK/repo"
+  cp -R "$START" "$repo"
+  rm "$repo/docs/product/AGENTS.md" "$repo/docs/product/README.md"
+  run bash "$SCRIPT_DIR/scripts/init.sh" "$repo" --project-name "Shared Calendar" --surfaces mobile --non-interactive
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+  [ "$(sed '/^## Project conventions$/,$d' "$docs/AGENTS.md")" = "$(cat "$repo/docs/product/AGENTS.md")" ]
+  [ "$(sed '/^## Project notes$/,$d' "$docs/README.md")" = "$(cat "$repo/docs/product/README.md")" ]
+  for file in features/AGENTS.md ideas/AGENTS.md shaping/AGENTS.md; do
+    cmp "$repo/docs/product/$file" "$docs/$file"
+  done
+  grep -qx "type: open-questions" "$docs/open-questions.md"
+}
+
 @test "converted: no plan remains, and its durable content was kept first" {
   [ ! -e "$EXPECTED/docs/plans" ]
   refute_grep -rqi "implementation plan$" "$EXPECTED"
@@ -653,7 +694,7 @@ EOF
   run python3 "$PROFILE" check --feature event-reminders "$BUNDLE"
   echo "$output"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"profile checks passed: 7 documents"* ]]
+  [[ "$output" == *"profile checks passed: 13 documents"* ]]
   local row file type status
   for row in \
       "features/event-reminders/event-reminders-spec.md|feature-spec-overview|stable" \
@@ -662,7 +703,8 @@ EOF
       "shaping/event-reminders--sms-reminders/sms-reminders.md|shaping|draft" \
       "shaping/event-reminders--sms-reminders/deltas/reminders.delta.md|delta|draft" \
       "shaping/event-reminders--sms-reminders/stories/US-001-get-reminded.md|story|draft" \
-      "research/2026-03-16-reminder-survey.md|research-note|stable"; do
+      "research/2026-03-16-reminder-survey.md|research-note|stable" \
+      "open-questions.md|open-questions|stable"; do
     IFS='|' read -r file type status <<< "$row"
     grep -qx "type: $type" "$BUNDLE/$file" || { echo "$file: type $type" >&2; return 1; }
     grep -qx "status: $status" "$BUNDLE/$file" || { echo "$file: status $status" >&2; return 1; }
