@@ -418,8 +418,14 @@ drop_row() {
   [ -n "$steps" ]
   [ "$handoff" -eq $((promotion + 2)) ]
   [ "$steps" -eq $((handoff + 2)) ]
-  grep -q "no implementation-level question" <<< "$(sed -n "${handoff}p" "$tmpl")"
+  grep -qF '`open-questions.py blocking --level implementation` exits 0' <<< "$(sed -n "${handoff}p" "$tmpl")"
   grep -q "maintainer's approval" <<< "$(sed -n "${promotion}p" "$tmpl")"
+}
+
+@test "the generated README states the send condition as the implementation-level check exiting 0" {
+  local tmpl="$SCRIPT_DIR/templates/README.md.tmpl"
+  refute_grep -q "no implementation-level" "$tmpl"
+  [ "$(grep -cF '`open-questions.py blocking --level implementation` exits 0' "$tmpl")" -eq 2 ]
 }
 
 # --- Findings from review: pinning, delta targets, cleanup, gates ---
