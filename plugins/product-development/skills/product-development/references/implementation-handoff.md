@@ -9,8 +9,8 @@ The handoff is drafted at ratification and sent once no implementation-level que
 The handoff gives the implementation workflow:
 
 - **the ratified change:** its PRD, TRD and deltas, in `docs/product/features/{feature}/changes/{change}/`. That is every delta in the change, including the feature-qualified ones under `deltas/{target-feature}/` for each other feature it touches ([changes-and-deltas.md](changes-and-deltas.md#deltas));
-- **its stories and scenarios:** the change's `stories/` and `scenarios/`, the `{target-feature}/stories/` and `{target-feature}/scenarios/` files its feature-qualified deltas list, and the app-local scenario files the promotion PR listed;
-- **the affected feature spec:** every document a delta targets, and the overview of each feature a delta touches. A document that a delta writes with a `DOCUMENT` entry does not exist yet, so the handoff names the delta instead. For a feature's first change, which has no shipped spec yet, the change's deltas describe the spec to be: their `DOCUMENT` entries and added units;
+- **its stories and scenarios:** one link per whole-file entry in the change's deltas, feature-qualified ones included, and the app-local scenario files the promotion PR listed. An added or revised file's payload is in the change: under `stories/` and `scenarios/` for the change's own feature, and under `{target-feature}/stories/` and `{target-feature}/scenarios/` for another feature. A file the change removes has no payload in the change; link it at the root of the feature it leaves, `features/{feature}/` or `features/{target-feature}/`, and mark it removed. Check that each path exists at the promotion PR's merge commit, `git cat-file -e <merge-sha>:<path>`, before you list it;
+- **the affected feature spec:** every document a delta targets, and the overview of each feature a delta touches. A `DOCUMENT` entry that writes a new facet spec targets a document that does not exist yet, so the handoff names the delta instead. A `DOCUMENT` entry that rewrites an existing document, such as the feature overview, links the document as it stands at the merge commit and names the delta that rewrites it. For a feature's first change, which has no shipped spec yet, the change's deltas describe the spec to be: their `DOCUMENT` entries and added units;
 - **answers since ratification:** each answer the maintainer approved after the merge, with the question it answers;
 - **the foundation documents:** the approved constitution and vision, with their versions;
 - **the project's ship signal, and any open release-level questions,** with the release check that must pass before the signal fires.
@@ -81,6 +81,7 @@ Ratified by promotion PR #<n>, merge commit `<merge-sha>`. Read the ratified doc
 - `docs/product/features/{feature}/changes/{change}/scenarios/<scenarios>.feature`
 - `docs/product/features/{feature}/changes/{change}/{target-feature}/stories/<story>.md`
 - `docs/product/features/{feature}/changes/{change}/{target-feature}/scenarios/<scenarios>.feature`
+- Removed: `docs/product/features/{feature}/<stories or scenarios>/<file>` or `docs/product/features/{target-feature}/<stories or scenarios>/<file>`, one per `REMOVED` whole-file entry, or "none"
 - App-local: `apps/{surface}/docs/features/{feature}/scenarios/<scenarios>.feature`, or "none"
 
 ## Affected feature spec
@@ -89,7 +90,8 @@ Ratified by promotion PR #<n>, merge commit `<merge-sha>`. Read the ratified doc
 - `docs/product/features/{feature}/<facet>.md`, for each `deltas/<facet>.delta.md`
 - `docs/product/features/{target-feature}/{target-feature}-spec.md`
 - `docs/product/features/{target-feature}/<facet>.md`, for each `deltas/{target-feature}/<facet>.delta.md`
-- For a document a delta writes with a `DOCUMENT` entry: "not yet written; see `<delta path>`"
+- For a new facet spec a `DOCUMENT` entry writes: "not yet written; see `<delta path>`"
+- For an existing document a `DOCUMENT` entry rewrites: its path, then "rewritten by `<delta path>`"
 
 ## Answers since ratification
 
@@ -137,13 +139,14 @@ Ratified by promotion PR #87, merge commit `4f2a9c1`. Read the ratified document
 
 - `docs/product/features/shared-calendars/changes/event-invitations/stories/US-001-respond-to-invitation.md`
 - `docs/product/features/shared-calendars/changes/event-invitations/scenarios/invitation-responses.feature`
+- Removed: none
 - App-local: none
 
 ## Affected feature spec
 
 This is the feature's first change, so there is no shipped spec yet.
 
-- `docs/product/features/shared-calendars/shared-calendars-spec.md`: metadata-only. The overview delta's `DOCUMENT` entry completes it.
+- `docs/product/features/shared-calendars/shared-calendars-spec.md`: metadata-only; rewritten by `docs/product/features/shared-calendars/changes/event-invitations/deltas/shared-calendars-spec.delta.md`, whose `DOCUMENT` entry completes it.
 - `invitations.md`: not yet written; see `docs/product/features/shared-calendars/changes/event-invitations/deltas/invitations.delta.md`. Its `DOCUMENT` entry and added units, FR-01 and FR-02, write the invitations facet spec.
 
 ## Answers since ratification

@@ -465,6 +465,19 @@ drop_row() {
   grep -qF "answered in <its home and anchor>" <<< "$template"
 }
 
+@test "the handoff tells a rewritten document from an unwritten one and locates removed files at the feature root" {
+  local text template
+  text=$(joined "$REFS/implementation-handoff.md")
+  refute_grep -qF 'A document that a delta writes with a `DOCUMENT` entry does not exist yet' <<< "$text"
+  grep -qF 'A `DOCUMENT` entry that rewrites an existing document, such as the feature overview' <<< "$text"
+  grep -q "A file the change removes has no payload in the change" <<< "$text"
+  grep -qF 'git cat-file -e <merge-sha>:<path>' <<< "$text"
+  template=$(section "$REFS/implementation-handoff.md" "Template")
+  grep -qF -- '- Removed: `docs/product/features/{feature}/' <<< "$template"
+  grep -qF '`docs/product/features/{target-feature}/' <<< "$(grep -F -- '- Removed:' <<< "$template")"
+  grep -qF 'rewritten by `<delta path>`' <<< "$template"
+}
+
 @test "the handoff template enumerates artifacts and specs from every delta target" {
   local template contents
   template=$(section "$REFS/implementation-handoff.md" "Template")
