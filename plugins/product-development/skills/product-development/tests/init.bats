@@ -703,3 +703,46 @@ EOF
   grep -q "Delete the ledger only after every entry has landed" "$SCRIPT_DIR/references/idea-discovery-and-spikes.md"
   refute_grep -q "Dropped, with the maintainer" "$SCRIPT_DIR/references/idea-discovery-and-spikes.md"
 }
+
+# --- Open-questions register ---
+
+@test "scaffolds docs/product/open-questions.md as the open-questions register with index markers" {
+  run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
+  [ "$status" -eq 0 ]
+  local register="$TEST_PROJECT/docs/product/open-questions.md"
+  [ -f "$register" ]
+  [ "$(head -1 "$register")" = "---" ]
+  grep -q "^type: open-questions$" "$register"
+  grep -q "^title: " "$register"
+  grep -q "^description: " "$register"
+  grep -q "^status: " "$register"
+  grep -qF '| ID | Question | Blocking level | Blocks | Resolution | Deferred to | Approval |' "$register"
+  grep -q "open-questions index: begin" "$register"
+  grep -q "open-questions index: end" "$register"
+  refute_grep -q '{{' "$register"
+  [[ "$output" == *"CREATE  $register"* ]]
+}
+
+@test "the scaffolded register passes the open-questions check" {
+  run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
+  [ "$status" -eq 0 ]
+  run "$SCRIPT_DIR/scripts/open-questions.py" check "$TEST_PROJECT/docs/product"
+  [ "$status" -eq 0 ]
+}
+
+@test "never overwrites an existing open-questions.md" {
+  mkdir -p "$TEST_PROJECT/docs/product"
+  echo "existing register" > "$TEST_PROJECT/docs/product/open-questions.md"
+
+  run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
+  [ "$status" -eq 0 ]
+  [ "$(cat "$TEST_PROJECT/docs/product/open-questions.md")" = "existing register" ]
+  [[ "$output" == *"SKIP  $TEST_PROJECT/docs/product/open-questions.md"* ]]
+}
+
+@test "dry run reports the open-questions register without creating it" {
+  run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X" --dry-run
+  [ "$status" -eq 0 ]
+  [ ! -e "$TEST_PROJECT/docs/product/open-questions.md" ]
+  [[ "$output" == *"WOULD CREATE  $TEST_PROJECT/docs/product/open-questions.md"* ]]
+}

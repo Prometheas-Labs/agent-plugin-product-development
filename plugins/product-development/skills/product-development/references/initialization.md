@@ -13,6 +13,7 @@ Set up the `docs/product/` directory structure for a project that will use the p
 | `docs/product/ideas/AGENTS.md` | `ideas/` stage: early sketches with no requirements authority |
 | `docs/product/shaping/AGENTS.md` | `shaping/` stage: changes being worked out, including draft PRDs and TRDs |
 | `docs/product/features/AGENTS.md` | `features/` stage: ratified changes and shipped feature specs |
+| `docs/product/open-questions.md` | Product-wide open questions and the generated index of every open or deferred question (`references/open-questions.md`) |
 
 Each stage directory gets its own `AGENTS.md` that says when agents read the stage and when they stay out. Files that already exist are skipped — the script never overwrites. If any scaffold file is missing, for example after an interrupted run, run the script again: it creates only the missing files. A stage directory that already exists keeps its content and gains an `AGENTS.md` only if it has none.
 

@@ -246,6 +246,8 @@ The overlap check finds concurrent changes that target the same spec units, so t
 | FR-12 | adds "Decline notes" | invite-expiry adds "Invitation expiry" | Ratified |
 ```
 
+The design-level open-questions check runs at the same two points: no open `design` or `none yet` question may name the change unless its deferral is approved ([open-questions.md](open-questions.md)).
+
 **Resolve:** the maintainer either orders the changes, so the later one is rebased at its canonization, or combines them into one change. Two changes adding the same ID always end with one of them renumbered before its promotion PR merges. When no overlap is found, the promotion PR says so in one line.
 
 ## Base check
@@ -307,7 +309,7 @@ The skill's test fixture, `tests/fixtures/two-canonizations/`, runs exactly thes
 
 ## Shipping and canonization
 
-Each project names its **ship signal**, the event that makes a change live: a merge to the default branch, a release, a feature flag reaching everyone. When it fires, a Shipped entry in the feature log records the evidence. The change stays in `changes/{change}/`; it is now Shipped, and canonization is due.
+Each project names its **ship signal**, the event that makes a change live: a merge to the default branch, a release, a feature flag reaching everyone. Before it fires, whoever fires it runs the release-level open-questions check ([open-questions.md](open-questions.md)); when merging the implementation PR is the ship signal, the implementation workflow runs it before that merge. When it fires, a Shipped entry in the feature log records the evidence. The change stays in `changes/{change}/`; it is now Shipped, and canonization is due.
 
 **Canonization** makes the shipped change part of the feature spec. It accounts for each requirement, scenario and `DOCUMENT` entry in the change as shipped, changed or deferred, runs the base check, applies the deltas as reconciled with that accounting, moves the story and scenario files the reconciled deltas list to the feature root, archives the change to `changes/archive/YYYY-MM-DD-{change}/` dated the day of canonization, and writes a Canonized entry in the feature log. Deferred units, including deferred story and scenario files, are left out of the spec and become shaping items; changed units carry the text the maintainer approved. The archive keeps the content of the ratified deltas as approved; canonization changes only their OKF `status`, from `stable` to `deprecated`, as it does for every document in the archived change.
 

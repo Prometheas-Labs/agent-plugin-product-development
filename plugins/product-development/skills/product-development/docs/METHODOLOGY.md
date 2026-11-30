@@ -110,6 +110,7 @@ The specification is tied to automated tests. When behavior changes, the specifi
 | User Stories | Change record, then current state | The change's `stories/`, then the feature root's `stories/` at canonization | Unshipped stories never sit beside shipped ones |
 | Platform Scenarios | Living + self-verifying | The change's `scenarios/`, then the feature root's `scenarios/` at canonization | Executable behavioral contracts |
 | Surface Scenarios | Living + self-verifying | `apps/{surface}/docs/features/{feature}/scenarios/` | Surface-specific executable contracts |
+| Open questions | Removed when answered; index generated | Each document's Open Questions table; product-wide ones in `docs/product/open-questions.md` | The answer moves into the spec, an ADR or the feature log, so it has one home |
 | Feature log, lineage log | Append-only | `features/{feature}/log.md`, `features/log.md` | History and reasons |
 
 ## Feature Log Conventions
