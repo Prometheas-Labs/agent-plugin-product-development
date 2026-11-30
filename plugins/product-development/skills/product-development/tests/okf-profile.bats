@@ -142,6 +142,14 @@ drop_key() {
 
 # --- The fixture and both consumers ---
 
+@test "only the two upstream files skip whitespace checks" {
+  local vendor="plugins/product-development/skills/product-development/tests/vendor/okf" file
+  for file in LICENSE.md validate.py; do
+    [ "$(git -C "$REPO_ROOT" check-attr whitespace -- "$vendor/$file")" = "$vendor/$file: whitespace: unset" ]
+  done
+  [ "$(git -C "$REPO_ROOT" check-attr whitespace -- "$vendor/README.md")" = "$vendor/README.md: whitespace: unspecified" ]
+}
+
 @test "fixture passes the profile checks" {
   run python3 "$PROFILE" check "$FIXTURE"
   echo "$output"

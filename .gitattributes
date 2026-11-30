@@ -1,2 +1,3 @@
 # Vendored upstream files keep their whitespace byte for byte.
-plugins/product-development/skills/product-development/tests/vendor/okf/** -whitespace
+plugins/product-development/skills/product-development/tests/vendor/okf/LICENSE.md -whitespace
+plugins/product-development/skills/product-development/tests/vendor/okf/validate.py -whitespace

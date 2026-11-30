@@ -13,8 +13,8 @@ provides.
 The validator is licensed under the Apache License 2.0; `LICENSE.md` is the upstream licence
 file from the same commit, copied byte for byte. Its SHA-256 is
 `8c6db340475136df3c1201d458fa5755698eace76e510471ecc9d857d6083dac`. The repository's
-`.gitattributes` exempts this directory from whitespace checks, so `git diff --check` accepts the
-upstream files as they are.
+`.gitattributes` exempts those two files, and nothing else, from whitespace checks, so
+`git diff --check` accepts them as they are.
 
 To move the pin, copy both files from the new commit, update the commit and both checksums
 here, in `tests/okf-profile.bats` and in `references/okf-profile.md`.
