@@ -1,21 +1,26 @@
 ---
 type: delta
-title: "Delta: invitations"
-description: Spec units decline-with-note changes in the invitations facet.
+title: Invitations delta for decline-with-note
+description: Spec units the decline-with-note change adds in invitations.md.
 status: draft
 ---
 
-# Delta: invitations
+# Delta: invitations.md
 
 ## ADDED
 
+### FR-13
+
+Section: Requirements
+
+Text:
+
+~~~markdown
 ### FR-13 Decline note
 
-- Section: Requirements
-- Text:
+An invitee who declines may add a note of up to 280 characters, which the organizer sees.
+~~~
 
-  ```markdown
-  ### FR-13 Decline note
+### stories/US-002-decline-with-note.md
 
-  An invitee who declines may add a note of up to 280 characters, which the organizer sees.
-  ```
+### scenarios/decline-with-note.feature

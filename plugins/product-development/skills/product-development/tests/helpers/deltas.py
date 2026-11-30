@@ -560,7 +560,8 @@ def squeeze(lines, at):
 
 def held_files(change_dir):
     """The story and scenario files a change holds, as (qualifier, path).
-    Files for another feature sit under {feature-id}/ in the change."""
+    Files for another feature sit under {feature-id}/ in the change. A
+    generated index.md is the directory's OKF listing, not a unit."""
     held = []
     roots = [(change_dir, None)] + [
         (d, d.name)
@@ -570,7 +571,7 @@ def held_files(change_dir):
     for root, q in roots:
         for sub in ("stories", "scenarios"):
             d = root / sub
-            held += [(q, f"{sub}/{f.name}") for f in sorted(d.iterdir())] if d.is_dir() else []
+            held += [(q, f"{sub}/{f.name}") for f in sorted(d.iterdir()) if f.name != "index.md"] if d.is_dir() else []
     return held
 
 
@@ -626,7 +627,10 @@ def emptied_bundles(trial, deltas):
         fdir = feature_of(trial, q)
         if not fdir.is_dir():
             continue
-        files = [f for sub in ("stories", "scenarios") for f in (fdir / sub).glob("*") if f.is_file()]
+        files = [
+            f for sub in ("stories", "scenarios") for f in (fdir / sub).glob("*")
+            if f.is_file() and f.name != "index.md"
+        ]
         if not all_unit_ids(fdir) and not files:
             out.append(q)
     return out

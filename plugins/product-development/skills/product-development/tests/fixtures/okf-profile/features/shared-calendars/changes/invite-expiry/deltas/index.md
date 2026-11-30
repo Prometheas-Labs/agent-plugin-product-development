@@ -2,4 +2,4 @@
 
 # Documents
 
-* [Delta: invitations](invitations.delta.md) - Spec units invite-expiry changes in the invitations facet.
+* [Invitations delta for invite-expiry](invitations.delta.md) - Spec units the invite-expiry change adds in invitations.md.

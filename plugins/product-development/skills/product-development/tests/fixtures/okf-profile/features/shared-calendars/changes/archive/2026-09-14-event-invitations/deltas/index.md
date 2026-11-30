@@ -2,4 +2,4 @@
 
 # Documents
 
-* [Delta: invitations](invitations.delta.md) - Spec units event-invitations added in the invitations facet.
+* [Invitations delta for event-invitations](invitations.delta.md) - Spec units the event-invitations change adds in invitations.md, which it writes.

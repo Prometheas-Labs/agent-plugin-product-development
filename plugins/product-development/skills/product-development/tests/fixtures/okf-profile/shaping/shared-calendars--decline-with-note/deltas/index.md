@@ -2,4 +2,4 @@
 
 # Documents
 
-* [Delta: invitations](invitations.delta.md) - Spec units decline-with-note changes in the invitations facet.
+* [Invitations delta for decline-with-note](invitations.delta.md) - Spec units the decline-with-note change adds in invitations.md.

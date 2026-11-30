@@ -1,51 +1,57 @@
 ---
 type: delta
-title: "Delta: invitations"
-description: Spec units event-invitations added in the invitations facet.
+title: Invitations delta for event-invitations
+description: Spec units the event-invitations change adds in invitations.md, which it writes.
 status: deprecated
 ---
 
-# Delta: invitations
+# Delta: invitations.md
 
 ## DOCUMENT
 
-- Text:
+Text:
 
-  ```markdown
-  ---
-  type: feature-spec-facet
-  title: Invitations
-  description: How people are invited to a shared calendar and how they respond.
-  status: stable
-  tags:
-  - workflow
-  ---
+~~~markdown
+---
+type: feature-spec-facet
+title: Invitations
+description: How people are invited to a shared calendar and how they respond.
+status: stable
+tags:
+- workflow
+---
 
-  # Invitations
+# Invitations
 
-  ## Requirements
-  ```
+## Requirements
+~~~
 
 ## ADDED
 
+### FR-03
+
+Section: Requirements
+
+Text:
+
+~~~markdown
 ### FR-03 Respond to an invitation
 
-- Section: Requirements
-- Text:
+An invitee accepts or declines an invitation from the event or from the notification.
+~~~
 
-  ```markdown
-  ### FR-03 Respond to an invitation
+### FR-04
 
-  An invitee accepts or declines an invitation from the event or from the notification.
-  ```
+Section: Requirements
 
+Text:
+
+~~~markdown
 ### FR-04 See responses
 
-- Section: Requirements
-- Text:
+The organizer sees each invitee's answer beside their name.
+~~~
 
-  ```markdown
-  ### FR-04 See responses
+### stories/US-001-respond-to-invitation.md
 
-  The organizer sees each invitee's answer beside their name.
-  ```
+### scenarios/invitation-responses.feature

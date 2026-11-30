@@ -166,6 +166,54 @@ drop_key() {
   ls "$FIXTURE"/features/shared-calendars/scenarios/*.feature >/dev/null
 }
 
+@test "fixture deltas follow the change and delta contract" {
+  local deltas="$SCRIPT_DIR/tests/helpers/deltas.py"
+  local feature="$BUNDLE/features/shared-calendars"
+  local archived="$feature/changes/archive/2026-09-14-event-invitations"
+
+  # The archived change: its delta lists every unit and file the feature log
+  # says canonization added, and those files sit at the feature root.
+  run python3 -B - "$SCRIPT_DIR/tests/helpers" "$archived/deltas/invitations.delta.md" "$feature" <<'EOF'
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import deltas
+entries = deltas.parse_delta(Path(sys.argv[2]))
+added = sorted(e["unit"] for e in entries if e["section"] == "ADDED")
+want = ["FR-03", "FR-04", "scenarios/invitation-responses.feature", "stories/US-001-respond-to-invitation.md"]
+assert added == want, added
+assert [e["unit"] for e in entries if e["section"] == "DOCUMENT"] == ["DOCUMENT"]
+for unit in want[2:]:
+    assert (Path(sys.argv[3]) / unit).is_file(), unit
+EOF
+  echo "$output"
+  [ "$status" -eq 0 ]
+
+  # Before that change the feature held none of what it added: the delta's
+  # base check passes against the bundle without them.
+  local before="$WORK/before/shared-calendars"
+  mkdir -p "$before" && cp "$feature/shared-calendars-spec.md" "$feature/log.md" "$before/"
+  run python3 "$deltas" base-check "$before" "$archived"
+  echo "$output"
+  [ "$status" -eq 0 ]
+
+  # The ratified change and the shaped change touch different units and
+  # both canonize, the shaped one once its promotion PR moves it.
+  run python3 "$deltas" overlap "$feature/changes/invite-expiry" "$BUNDLE/shaping/shared-calendars--decline-with-note"
+  echo "$output"
+  [ "$status" -eq 0 ]
+  run python3 "$deltas" canonize "$feature" invite-expiry --date 2026-12-01
+  echo "$output"
+  [ "$status" -eq 0 ]
+  mv "$BUNDLE/shaping/shared-calendars--decline-with-note" "$feature/changes/decline-with-note"
+  run python3 "$deltas" canonize "$feature" decline-with-note --date 2026-12-15
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [ -f "$feature/stories/US-002-decline-with-note.md" ]
+  [ -f "$feature/scenarios/decline-with-note.feature" ]
+  grep -qx '### FR-13 Decline note' "$feature/invitations.md"
+}
+
 # --- Index generator ---
 
 @test "fixture indexes are fresh, and regenerating them changes nothing" {
