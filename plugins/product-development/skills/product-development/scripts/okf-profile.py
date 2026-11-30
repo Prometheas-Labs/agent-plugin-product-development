@@ -204,7 +204,17 @@ def one_line(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+# Characters that would end a link label or start inline markup inside it.
+LABEL_SPECIAL = re.compile(r"([\\`*_\[\]<>])")
+
+
+def label(text: str) -> str:
+    """Escape text for a Markdown link label, so it reads as written."""
+    return LABEL_SPECIAL.sub(r"\\\1", text)
+
+
 def href(name: str) -> str:
+    """Percent-encode a file name for a link destination; '/' stays."""
     return urllib.parse.quote(name)
 
 
@@ -262,8 +272,8 @@ def other_description(bundle: Path, path: Path) -> str:
     return ""
 
 
-def entry(label: str, target: str, description: str) -> str:
-    line = f"* [{label}]({href(target)})"
+def entry(text: str, target: str, description: str) -> str:
+    line = f"* [{label(text)}]({href(target)})"
     return f"{line} - {description}" if description else line
 
 

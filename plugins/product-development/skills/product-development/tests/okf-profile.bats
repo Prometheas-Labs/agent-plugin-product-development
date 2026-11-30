@@ -314,6 +314,23 @@ EOF
   [ "$status" -eq 0 ]
 }
 
+@test "index escapes link labels and destinations" {
+  printf '%s\n' '---' 'type: idea' 'title: "Handling ] in input"' 'description: Brackets in a title.' \
+    'status: draft' '---' > "$BUNDLE/ideas/handling.md"
+  printf '%s\n' '---' 'type: idea' 'title: "Use [brackets], \\ and *stars* or _lines_ in `code` <tags>"' \
+    'description: More punctuation.' 'status: draft' '---' > "$BUNDLE/ideas/punctuation.md"
+  printf '%s\n' 'sketch' > "$BUNDLE/ideas/notes (draft) [v2].txt"
+  mkdir "$BUNDLE/ideas/a]b" && printf '%s\n' 'sketch' > "$BUNDLE/ideas/a]b/sketch.txt"
+  run python3 "$PROFILE" index "$BUNDLE"
+  [ "$status" -eq 0 ]
+  local index="$BUNDLE/ideas/index.md"
+  cat "$index"
+  grep -qxF '* [Handling \] in input](handling.md) - Brackets in a title.' "$index"
+  grep -qxF '* [Use \[brackets\], \\ and \*stars\* or \_lines\_ in \`code\` \<tags\>](punctuation.md) - More punctuation.' "$index"
+  grep -qxF '* [notes (draft) \[v2\].txt](notes%20%28draft%29%20%5Bv2%5D.txt)' "$index"
+  grep -qxF '* [a\]b/](a%5Db/)' "$index"
+}
+
 @test "index skips dot directories" {
   mkdir "$BUNDLE/.drafts"
   printf '%s\n' '---' 'type: idea' '---' > "$BUNDLE/.drafts/x.md"
