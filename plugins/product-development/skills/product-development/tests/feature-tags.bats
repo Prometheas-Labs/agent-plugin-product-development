@@ -322,6 +322,31 @@ EOF
   [[ "$output" == *"1 tag"* ]]
 }
 
+@test "a Go raw string ends at its backtick even after a backslash" {
+  put src/paths.go <<'EOF'
+package paths
+
+var root = `C:\`
+
+/** @feature weekly-digest */
+func Root() string { return root }
+EOF
+  check src
+  echo "$output"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"src/paths.go:5: @feature weekly-digest"* ]]
+
+  # A JavaScript template string keeps its escapes.
+  rm src/paths.go
+  put src/template.js <<'EOF'
+const s = `a \` /** @feature weekly-digest */ b`;
+EOF
+  check src
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"0 tags"* ]]
+}
+
 @test "@feature inside a Rust string spanning lines is not a tag" {
   put src/help.rs <<'EOF'
 const HELP: &str = r#"

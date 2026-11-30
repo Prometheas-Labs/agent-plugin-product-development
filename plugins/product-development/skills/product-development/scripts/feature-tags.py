@@ -175,9 +175,11 @@ def c_doc_comments(src: Source, ext: str):
             i = char.end() if char else i + 1
         elif c in "\"'" or (backtick and c == "`"):
             multiline = c == "`" or (rust and c == '"')
+            # A Go backtick string is raw: a backslash escapes nothing.
+            escapes = not (c == "`" and ext == "go")
             i += 1
             while i < n and text[i] != c and (multiline or text[i] != "\n"):
-                i += 2 if text[i] == "\\" else 1
+                i += 2 if escapes and text[i] == "\\" else 1
             i += 1
         else:
             i += 1
