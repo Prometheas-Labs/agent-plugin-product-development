@@ -495,6 +495,21 @@ MD
   [[ "$output" == *"open-questions.md#oq-2  release"* ]]
 }
 
+@test "a Blocks target matches GitHub's anchor for a heading with inline formatting" {
+  # GitHub drops emphasis markers and link targets from heading anchors, and
+  # keeps underscores inside words.
+  sed -i.bak 's/^## Invitation extension$/## Extend _expired_ invitations, per [policy](https:\/\/example.com\/policy) and invite_ttl/' "$B/roadmap.md"
+  sed -i.bak 's/roadmap.md#invitation-extension/roadmap.md#extend-expired-invitations-per-policy-and-invite_ttl/' "$B/open-questions.md"
+  rm "$B/roadmap.md.bak" "$B/open-questions.md.bak"
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ] || { echo "status $status: $output" >&2; return 1; }
+  run "$OQ" check "$B"
+  [ "$status" -eq 0 ] || { echo "status $status: $output" >&2; return 1; }
+  run "$OQ" blocking "$B" roadmap.md#extend-expired-invitations-per-policy-and-invite_ttl --level release
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"open-questions.md#oq-2  release"* ]]
+}
+
 @test "a Blocks target naming a missing document fails the check" {
   sed -i.bak 's/| roadmap.md#invitation-extension |/| rollout-plan.md#invitation-extension |/' "$B/open-questions.md"
   rm "$B/open-questions.md.bak"
