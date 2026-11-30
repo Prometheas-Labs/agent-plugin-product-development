@@ -450,6 +450,31 @@ drop_row() {
   grep -q "every document a delta targets" <<< "$contents"
 }
 
+@test "triage's answered branch follows the register's full cleanup rule" {
+  local answered
+  answered=$(grep -F -- "- **Answered:**" "$REFS/open-question-triage.md")
+  grep -q "An ADR or a Decision entry in the feature log is the home only when no change record holds it" <<< "$answered"
+  grep -q "every row deferred to it, directly or through other rows" <<< "$answered"
+  grep -q "change archive" <<< "$answered"
+  grep -qF "**Deferred to**" <<< "$answered"
+  grep -qF "](open-questions.md#homes)" <<< "$answered"
+}
+
+@test "downstream comments never go in a Deferred to cell" {
+  local text
+  text=$(joined "$REFS/downstream-comments.md")
+  refute_grep -qF "**Approval** or **Deferred to** cell" <<< "$text"
+  grep -qF "**Deferred to** always links the target's row in the bundle" <<< "$text"
+  # The validator refuses a comment URL as a deferral target.
+  local prd="$B/$CHANGE_DIR/PRD.md"
+  sed -i.bak 's#| this change | maintainer decision | — | — |#| this change | maintainer decision | [comment](https://github.com/example/calendar-sync/issues/4\#issuecomment-1) | 2026-08-20, \#87 |#' "$prd"
+  rm "$prd.bak"
+  grep -qF "issuecomment-1" "$prd"
+  run python3 "$OQ" blocking "$B" "$CHANGE" --level release
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"OQ-1 Deferred to must be a link to the target question's row"* ]]
+}
+
 # --- Handoff fixture: a feature's first change ---
 
 @test "fixture: the bundle is valid and the change passed its design-level check" {

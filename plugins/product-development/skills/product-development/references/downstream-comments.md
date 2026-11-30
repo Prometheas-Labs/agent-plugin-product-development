@@ -35,4 +35,4 @@ Revisit [invite-expiry FR-12](https://github.com/example/shared-calendars/blob/4
 
 Show the maintainer every draft, with its target. Post only the comments the maintainer approves, as approved. One approval covers the comments it names, no others. Posting can go to whatever GitHub helper workflow the project uses, after the approval.
 
-Once an approved comment is posted and it records a decision the bundle needs, such as where a deferred question went, link it from that row's **Approval** or **Deferred to** cell or from the provenance record.
+Once an approved comment is posted and it records a decision the bundle needs, link it from the change's provenance record. When the comment is where the maintainer approved a deferral, it can also go in that row's dated **Approval** cell, as `YYYY-MM-DD, [comment](<url>)`. **Deferred to** always links the target's row in the bundle, never a comment: a deferral to work outside `docs/product/` still names a target row inside it, such as a step in the delivery plan, and the validator refuses anything else ([open-questions.md](open-questions.md#deferral)).
