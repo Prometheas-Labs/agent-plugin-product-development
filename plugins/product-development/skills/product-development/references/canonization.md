@@ -87,11 +87,13 @@ The open-questions worked example walks both links through this move ([open-ques
 The change is now Canonized. From the project root, regenerate the indexes, then check them, so a link the move broke or a stale index fails here instead of on the default branch:
 
 ```bash
-python3 "<skill-dir>/scripts/open-questions.py" index docs/product
-python3 "<skill-dir>/scripts/okf-profile.py" index docs/product
-python3 "<skill-dir>/scripts/open-questions.py" check docs/product
-python3 "<skill-dir>/scripts/okf-profile.py" check docs/product
+python3 "<skill-dir>/scripts/open-questions.py" index --pending {unconverted} docs/product
+python3 "<skill-dir>/scripts/okf-profile.py" index --pending {unconverted} docs/product
+python3 "<skill-dir>/scripts/open-questions.py" check --pending {unconverted} docs/product
+python3 "<skill-dir>/scripts/okf-profile.py" check --pending {unconverted} docs/product
 ```
+
+`--pending {unconverted}` stands for one `--pending` for each feature folder written with 0.1.0 that awaits modernization, so no command fails on such a folder or writes an index into it ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)). With no such folder, drop it.
 
 The open-questions index drops the archived change's rows, since the change archive is history, and keeps their open target rows. The generator refuses to run while any question link does not resolve.
 

@@ -23,15 +23,17 @@ Run these before the PR is opened, and put each result in its body. Run the scri
    python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product {feature}/{change} --level release
    ```
 
-   Here the exit code doesn't gate anything; the design-level check already passed. The list says what will hold the handoff (implementation) and the ship decision (release).
+   Run it with the same `--pending` as the design-level check. Here the exit code doesn't gate anything; the design-level check already passed. The list says what will hold the handoff (implementation) and the ship decision (release).
 5. **Indexes.** The PR moves documents, some of which hold questions, so regenerate both indexes in it from the project root before the review, and commit the result:
 
    ```bash
-   python3 "<skill-dir>/scripts/open-questions.py" index docs/product
-   python3 "<skill-dir>/scripts/okf-profile.py" index docs/product
+   python3 "<skill-dir>/scripts/open-questions.py" index --pending {unconverted} docs/product
+   python3 "<skill-dir>/scripts/okf-profile.py" index --pending {unconverted} docs/product
    ```
 
-6. **Promotion review.** Review the PR against the checklist in [promotion-review.md](promotion-review.md), with the `spec-reviewer` agent where the harness has one, and include its findings. Regenerate the indexes again if the review leads to changes.
+   `--pending {unconverted}` stands for one `--pending` for each feature folder written with 0.1.0 that awaits modernization, so neither command fails on such a folder's question tables or writes an index into it ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)). With no such folder, drop it.
+
+6. **Promotion review.** Review the PR against the checklist in [promotion-review.md](promotion-review.md), with the `spec-reviewer` agent where the harness has one, and include its findings. If the review leads to changes, regenerate the indexes again with step 5's commands, the same `--pending` included.
 
 Before you open the PR, show the maintainer the PR body and wait for their approval. Opening it is a write to GitHub and waits for the maintainer's approval (`SKILL.md`, GitHub Writes).
 

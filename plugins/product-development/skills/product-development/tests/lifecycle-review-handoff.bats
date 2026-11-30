@@ -181,7 +181,7 @@ drop_row() {
   prep=$(sed -n '/^## 1. Prepare the promotion PR/,/^Before you open the PR/p' "$REFS/ratification.md")
   grep -q '^5\. \*\*Indexes\.\*\*' <<< "$prep"
   grep -q '^6\. \*\*Promotion review\.\*\*' <<< "$prep"
-  grep -q "okf-profile.py\" index docs/product" <<< "$prep"
+  grep -qF 'okf-profile.py" index --pending {unconverted} docs/product' <<< "$prep"
 }
 
 @test "the promotion-review checklist checks terminology against the skill's glossary" {

@@ -82,7 +82,7 @@ stage_fixture() {
   grep -qF 'changes/archive/YYYY-MM-DD-{change}/' <<< "$text"
   grep -q "The ratified deltas keep their payloads" <<< "$text"
   grep -q "The change is now Canonized" <<< "$text"
-  grep -qF 'okf-profile.py" index docs/product' <<< "$text"
+  grep -qF 'okf-profile.py" index --pending {unconverted} docs/product' <<< "$text"
 }
 
 @test "the ship signal is recorded as a Shipped feature-log entry with its evidence" {
@@ -165,9 +165,9 @@ stage_fixture() {
   grep -q "Links into the change" <<< "$archive"
   grep -q "back-links in the target rows of approved deferrals" <<< "$archive"
   grep -q "Links out of the archived change" <<< "$archive"
-  grep -qF 'python3 "<skill-dir>/scripts/open-questions.py" index docs/product' <<< "$archive"
-  grep -qF 'python3 "<skill-dir>/scripts/open-questions.py" check docs/product' <<< "$archive"
-  grep -qF 'python3 "<skill-dir>/scripts/okf-profile.py" check docs/product' <<< "$archive"
+  grep -qF 'python3 "<skill-dir>/scripts/open-questions.py" index --pending {unconverted} docs/product' <<< "$archive"
+  grep -qF 'python3 "<skill-dir>/scripts/open-questions.py" check --pending {unconverted} docs/product' <<< "$archive"
+  grep -qF 'python3 "<skill-dir>/scripts/okf-profile.py" check --pending {unconverted} docs/product' <<< "$archive"
   refute_grep -q "change nothing else" <<< "$archive"
   # The canonization PR carries the regenerated open-questions index too.
   grep -q "the regenerated OKF and open-questions indexes" "$REF"

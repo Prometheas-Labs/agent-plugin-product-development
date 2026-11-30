@@ -116,7 +116,7 @@ New code for this change carries `@feature {feature}`, or sits under `features/{
 
 ## Ship signal
 
-<The project's ship signal.> Before firing it, run `python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product {feature}/{change} --level release`; it must exit 0. If merging the implementation PR is the ship signal, run it before that merge.
+<The project's ship signal.> Before firing it, run `python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product {feature}/{change} --level release`<, with one `--pending` for each feature folder written with 0.1.0 still awaiting modernization, if any>; it must exit 0. If merging the implementation PR is the ship signal, run it before that merge.
 
 Open release-level questions, as of `<sha>`, the commit this handoff was sent from:
 

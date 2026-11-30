@@ -1299,3 +1299,42 @@ EOF
   [ "$status" -eq 0 ]
   [[ "$output" == *"0 errors"* ]]
 }
+
+# --- Other workflows while modernization is in progress ---
+
+# Prints the open-questions and profile index and check commands in the
+# fenced blocks of FILE between the lines matching START and END.
+reference_commands() {
+  sed -n "/$2/,/$3/p" "$1" |
+    awk '/^ *```/ { fence = !fence; next } fence { sub(/^ +/, ""); print }' |
+    grep -E '^python3 "<skill-dir>/scripts/(open-questions|okf-profile)\.py" (index|check) '
+}
+
+@test "fixture: the promotion and canonization index and check commands, as written, pass with a folder pending" {
+  local commands command before after
+  commands=$(reference_commands "$SCRIPT_DIR/references/ratification.md" '^5\. \*\*Indexes' '^6\. \*\*Promotion review')
+  commands+=$'\n'$(reference_commands "$SCRIPT_DIR/references/canonization.md" '^### 4\. Archive the change' '^### 5\. ')
+  [ "$(grep -c . <<< "$commands")" -eq 6 ] || { echo "$commands" >&2; return 1; }
+  mkdir -p "$WORK/docs"
+  cp -R "$BUNDLE_EXPECTED" "$WORK/docs/product"
+  before=$(cd "$WORK/docs/product/features/calendar-sharing" && find . -type f -exec shasum {} + | sort)
+  while IFS= read -r command; do
+    command=${command//"<skill-dir>"/$SCRIPT_DIR}
+    command=${command//"{unconverted}"/calendar-sharing}
+    run bash -c 'cd "$1" && eval "$2"' _ "$WORK" "$command"
+    [ "$status" -eq 0 ] || { echo "$command: $output" >&2; return 1; }
+  done <<< "$commands"
+  # Nothing was written into the folder not yet converted.
+  after=$(cd "$WORK/docs/product/features/calendar-sharing" && find . -type f -exec shasum {} + | sort)
+  [ "$before" = "$after" ]
+  [ -f "$WORK/docs/product/features/event-reminders/index.md" ]
+}
+
+@test "every workflow that runs an open-questions or profile command links the shared note on pending folders" {
+  local file
+  for file in SKILL.md references/ratification.md references/canonization.md references/open-question-triage.md \
+      references/product-vision.md references/implementation-handoff.md references/okf-profile.md references/initialization.md; do
+    grep -qF 'open-questions.md#while-modernization-is-in-progress' "$SCRIPT_DIR/$file" \
+      || { echo "$file: no link to the shared note" >&2; return 1; }
+  done
+}

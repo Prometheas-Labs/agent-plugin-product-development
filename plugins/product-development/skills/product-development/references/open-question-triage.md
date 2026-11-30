@@ -10,7 +10,7 @@ The loop takes one question at a time. Never batch decisions: each question gets
 
 ### 1. Enumerate
 
-List the questions to triage:
+List the questions to triage. While feature folders written with 0.1.0 await modernization, every command here runs with one `--pending` for each of them, as the check that started the loop did ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)):
 
 - For a check point, the questions that hold the change there: `python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product {feature}/{change} --level <level>`.
 - For a wider pass, the generated index in `docs/product/open-questions.md`.
@@ -58,4 +58,4 @@ When the ruling affects work that someone else owns later, such as another featu
 
 ### 7. Regenerate and continue
 
-Regenerate the index in the same PR, `python3 "<skill-dir>/scripts/open-questions.py" index docs/product`, then take the next question. When the list is done, run the check that started the loop again.
+Regenerate the index in the same PR, `python3 "<skill-dir>/scripts/open-questions.py" index docs/product`, with the same `--pending` as the check, then take the next question. When the list is done, run the check that started the loop again.

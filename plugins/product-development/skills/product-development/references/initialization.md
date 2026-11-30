@@ -77,7 +77,7 @@ If the user doesn't have examples yet, the defaults are reasonable placeholders 
 
 After running the script:
 
-1. Generate the OKF indexes from the project root, both after agent orchestration and after standalone execution. They include the bundle root, `docs/product/index.md`, which declares `okf_version: "0.3"`; without it the profile check fails ([okf-profile.md](okf-profile.md#indexes)). The script prints this step instead of running it, because `okf-profile.py` needs PyYAML and, on a rerun over feature folders written with 0.1.0, must name them with `--pending` ([modernization.md](modernization.md)):
+1. Generate the OKF indexes from the project root, both after agent orchestration and after standalone execution. They include the bundle root, `docs/product/index.md`, which declares `okf_version: "0.3"`; without it the profile check fails ([okf-profile.md](okf-profile.md#indexes)). The script prints this step instead of running it, because `okf-profile.py` needs PyYAML and, on a rerun over feature folders written with 0.1.0, must name them with `--pending` ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)):
 
    ```bash
    python3 "<skill-dir>/scripts/okf-profile.py" index docs/product

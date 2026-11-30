@@ -110,7 +110,7 @@ Every directory in the bundle has a generated `index.md`; an empty directory's i
 python3 "<skill-dir>/scripts/okf-profile.py" index docs/product
 ```
 
-`<skill-dir>` is the directory that holds this skill's `SKILL.md`, wherever the plugin is installed. The script path resolves from there; the bundle path, `docs/product`, resolves from the project root.
+`<skill-dir>` is the directory that holds this skill's `SKILL.md`, wherever the plugin is installed. The script path resolves from there; the bundle path, `docs/product`, resolves from the project root. While feature folders written with 0.1.0 await modernization, add one `--pending` for each, so the generator writes no index into them ([Checks](#checks), [While modernization is in progress](open-questions.md#while-modernization-is-in-progress)).
 
 Run it in every pull request that adds, moves, renames or removes a document, or changes a title or description, and commit the result. Don't edit an index by hand; the freshness check fails on any difference.
 
