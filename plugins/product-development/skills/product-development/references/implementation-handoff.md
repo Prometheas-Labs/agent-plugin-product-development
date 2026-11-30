@@ -19,9 +19,9 @@ It also carries the provenance record's non-goals and boundaries from the PRD, s
 
 The handoff links the documents rather than copying them. The ratified documents stay pinned to the promotion PR's merge commit: that is what the maintainer ratified, and a later change may already be editing the working copy. Resolve an app-local scenario file the same way, `git show <merge-sha>:<path>`.
 
-An answer approved after the merge is linked separately, at the commit that recorded it, together with the question it answers at the merge commit. Such an answer leaves the ratified design as it was. An implementation-level question is one the design holds either way, so its answer goes into the change's TRD in a PR of its own, which the maintainer approves ([open-question-triage.md](open-question-triage.md)). A change of meaning is a revision of the ratified change: it is drafted in `shaping/` and ratified again ([changes-and-deltas.md](changes-and-deltas.md#changing-a-ratified-change)), and the handoff waits for it.
+An answer approved after the merge is linked separately, with the question it answers. Link the question at a commit where its row exists: the merge commit if the row was there at ratification, otherwise the commit that added it. Link the answer at the commit that recorded it. Such an answer leaves the ratified design as it was: an implementation-level question is one the design holds either way. Its answer is recorded in a PR of its own, which the maintainer approves ([open-question-triage.md](open-question-triage.md)), in the one home the register's home rule ([open-questions.md](open-questions.md#homes)) gives it: the PRD, TRD or delta of the change that settles it, or an ADR or a Decision entry in the feature log when no change record holds it. A change of meaning is a revision of the ratified change: it is drafted in `shaping/` and ratified again ([changes-and-deltas.md](changes-and-deltas.md#changing-a-ratified-change)), and the handoff waits for it.
 
-The open release-level questions are listed as of the commit the handoff is sent from, not the merge commit, because questions are added and answered after ratification. The list tells the implementation workflow what still holds the ship decision. Whoever fires the ship signal runs the release check on the current tree, not on the list.
+The open release-level questions are listed and linked as of the commit the handoff is sent from, not the merge commit, because questions are added and answered after ratification. The list tells the implementation workflow what still holds the ship decision. Whoever fires the ship signal runs the release check on the current tree, not on the list.
 
 ## When it is drafted
 
@@ -93,7 +93,7 @@ Ratified by promotion PR #<n>, merge commit `<merge-sha>`. Read the ratified doc
 
 ## Answers since ratification
 
-- <question link at `<merge-sha>`>: answered in <document and anchor> at `<sha>`, PR #<m>; or "none"
+- <question link at a commit where its row exists>: answered in <its home and anchor> at `<sha>`, PR #<m>; or "none"
 
 ## Foundation documents
 

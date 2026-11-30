@@ -434,8 +434,8 @@ drop_row() {
   local text template example answers ship
   text=$(joined "$REFS/implementation-handoff.md")
   grep -q "The ratified documents stay pinned to the promotion PR's merge commit" <<< "$text"
-  grep -q "An answer approved after the merge is linked separately, at the commit that recorded it" <<< "$text"
-  grep -q "listed as of the commit the handoff is sent from" <<< "$text"
+  grep -q "An answer approved after the merge is linked separately, with the question it answers" <<< "$text"
+  grep -q "listed and linked as of the commit the handoff is sent from" <<< "$text"
   grep -q "A change of meaning is a revision of the ratified change" <<< "$text"
   template=$(section "$REFS/implementation-handoff.md" "Template")
   grep -q "^## Answers since ratification$" <<< "$template"
@@ -448,6 +448,21 @@ drop_row() {
   refute_grep -qF '`4f2a9c1`' <<< "$(grep -F "answered in" <<< "$answers" | sed 's/.*answered in//')"
   ship=$(sed -n '/^## Ship signal$/,$p' <<< "$example")
   grep -qF 'as of `9b1e07d`' <<< "$ship"
+}
+
+@test "the handoff links each later question where its row exists and each answer at its home" {
+  local text template
+  text=$(joined "$REFS/implementation-handoff.md")
+  grep -q "Link the question at a commit where its row exists" <<< "$text"
+  grep -q "otherwise the commit that added it" <<< "$text"
+  grep -q "Link the answer at the commit that recorded it" <<< "$text"
+  grep -qF "the register's home rule ([open-questions.md](open-questions.md#homes))" <<< "$text"
+  refute_grep -q "so its answer goes into the change's TRD" <<< "$text"
+  refute_grep -q "together with the question it answers at the merge commit" <<< "$text"
+  grep -q "listed and linked as of the commit the handoff is sent from" <<< "$text"
+  template=$(section "$REFS/implementation-handoff.md" "Template")
+  grep -qF "<question link at a commit where its row exists>" <<< "$template"
+  grep -qF "answered in <its home and anchor>" <<< "$template"
 }
 
 @test "the handoff template enumerates artifacts and specs from every delta target" {
