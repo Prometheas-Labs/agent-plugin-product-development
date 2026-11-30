@@ -273,8 +273,11 @@ drop_row() {
   promotion=$(grep -n "^### Promotion$" "$skill" | cut -d: -f1)
   handoff=$(grep -n "^### Handoff$" "$skill" | cut -d: -f1)
   planning=$(grep -n "^### Implementation Planning$" "$skill" | cut -d: -f1)
-  [ -n "$promotion" ] && [ -n "$handoff" ] && [ -n "$planning" ]
-  [ "$promotion" -lt "$handoff" ] && [ "$handoff" -lt "$planning" ]
+  [ -n "$promotion" ]
+  [ -n "$handoff" ]
+  [ -n "$planning" ]
+  [ "$promotion" -lt "$handoff" ]
+  [ "$handoff" -lt "$planning" ]
   local text
   text=$(sed -n '/^### Handoff$/,/^### Implementation Planning$/p' "$skill")
   grep -qF '`references/implementation-handoff.md`' <<< "$text"
@@ -289,8 +292,11 @@ drop_row() {
   promotion=$(grep -n "^Promotion " <<< "$map" | cut -d: -f1)
   handoff=$(grep -n "^Handoff " <<< "$map" | cut -d: -f1)
   planning=$(grep -n "^Implementation Planning " <<< "$map" | cut -d: -f1)
-  [ -n "$promotion" ] && [ -n "$handoff" ] && [ -n "$planning" ]
-  [ "$promotion" -lt "$handoff" ] && [ "$handoff" -lt "$planning" ]
+  [ -n "$promotion" ]
+  [ -n "$handoff" ]
+  [ -n "$planning" ]
+  [ "$promotion" -lt "$handoff" ]
+  [ "$handoff" -lt "$planning" ]
   grep -qE '^\| Ratified change in `features/\{feature\}/changes/`, handoff not sent \| Handoff \|$' "$skill"
   grep -q "^\*\*Trigger:\*\* The handoff has been sent" <<< "$(sed -n '/^### Implementation Planning$/,/^### Release Check$/p' "$skill")"
 }
