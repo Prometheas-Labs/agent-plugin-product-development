@@ -7,6 +7,8 @@ Usage:
   open-questions.py blocking <docs/product> <target> --level design|implementation|release
 
 index     Rewrites the generated index in <docs/product>/open-questions.md.
+          Exits 1 if a link it would copy into the index does not resolve
+          from the register: its file, and the heading or HTML anchor it names.
 check     Exits 1 if the index is stale or any table or question link is
           invalid. Writes nothing.
 blocking  Lists the open questions that hold <target> at a check point: those
@@ -22,7 +24,8 @@ question anchor (`#oq-N`), and exits 1 on any problem. A table is an
 open-questions table when it sits under an Open Questions heading, starts with
 ID and Question columns, or has a row with a question ID; its header must then
 match the columns exactly. Tables are read with or without outer pipes,
-as GitHub renders them. Links may be inline or reference-style. The table
+as GitHub renders them. Links may be inline, with or without a title, or
+reference-style. The table
 format is in the skill's references/open-questions.md. Archived changes
 (`features/{feature}/changes/archive/`) are history: their tables are neither
 indexed nor validated, but links to question anchors must resolve in every
@@ -51,11 +54,13 @@ APPROVAL = re.compile(r"^(\d{4}-\d{2}-\d{2}), (.+)$")
 APPROVAL_WHERE = re.compile(r"https?://\S|#\d+")
 QUESTION_FRAGMENT = re.compile(r"^oq-\d+$")
 EXTERNAL = re.compile(r"^[a-z][a-z0-9+.-]*:", re.IGNORECASE)
-LINK = re.compile(r"\[([^\]]*)\]\(([^)\s]+)\)")
-REF_LINK = re.compile(r"\[([^\]]*)\](?:\(([^)\s]+)\)|\[([^\]]*)\])")
+INLINE = r"""\(([^)\s]+)(?:\s+("[^"]*"|'[^']*'))?\s*\)"""
+LINK = re.compile(r"\[([^\]]*)\]" + INLINE)
+REF_LINK = re.compile(r"\[([^\]]*)\](?:" + INLINE + r"|\[([^\]]*)\])")
 REF_DEF = re.compile(r"^ {0,3}\[([^\]]+)\]:\s*<?([^\s>]+)>?")
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 HEADING = re.compile(r"^ {0,3}#{1,6}\s+(.*?)[\s#]*$")
+HTML_ANCHOR = re.compile(r"""<a\s+(?:name|id)=["']([^"']+)["']""")
 QUESTION_ID = re.compile(r"\boq-\d+", re.IGNORECASE)
 
 
@@ -156,7 +161,7 @@ def references(text):
 def link_href(match, refs):
     """The href of an inline link, or of a reference-style link whose label
     is defined; None otherwise."""
-    label, inline, ref = match.groups()
+    label, inline, _title, ref = match.groups()
     if inline is not None:
         return inline
     return refs.get((ref or label).strip().lower())
@@ -176,17 +181,41 @@ def rebase_text(rel, text, refs):
     """Question text with its links made inline and rewritten for the register."""
     def inline(match):
         href = link_href(match, refs)
-        return match.group(0) if href is None else f"[{match.group(1)}]({rebase(rel, href)})"
+        if href is None:
+            return match.group(0)
+        title = f" {match.group(3)}" if match.group(3) else ""
+        return f"[{match.group(1)}]({rebase(rel, href)}{title})"
     return REF_LINK.sub(inline, text)
 
 
+def slug(heading):
+    """A heading's anchor as GitHub generates it."""
+    return re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
+
+
+def anchors(text):
+    """The anchors in a document: HTML anchors, and heading anchors with
+    GitHub's numeric suffixes for repeated headings."""
+    found = set(HTML_ANCHOR.findall(text))
+    seen = {}
+    for _, line in content_lines(text):
+        match = HEADING.match(line)
+        if match:
+            base = slug(match.group(1))
+            count = seen.get(base, 0)
+            seen[base] = count + 1
+            found.add(base if count == 0 else f"{base}-{count}")
+    return found
+
+
 def unresolved(bundle, href):
-    """Whether a bundle-relative href names a missing file or question anchor."""
+    """Whether a bundle-relative href names a missing file, or an anchor
+    that the file does not have."""
     path, _, fragment = href.partition("#")
     target = bundle / path
     if not target.is_file():
         return True
-    return bool(fragment) and fragment.startswith("oq-") and f'<a name="{fragment}"></a>' not in target.read_text(encoding="utf-8")
+    return bool(fragment) and fragment not in anchors(target.read_text(encoding="utf-8"))
 
 
 def index_errors(bundle, questions):

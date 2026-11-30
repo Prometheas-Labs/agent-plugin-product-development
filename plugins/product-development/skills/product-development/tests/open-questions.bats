@@ -337,6 +337,35 @@ assert_index_links_resolve() {
   [[ "$output" == *"features/shared-calendars/changes/invite-expiry/PRD.md"*"shaping.md#oq-1 does not resolve"* ]]
 }
 
+@test "titled question links are checked, count as back-links and render with their titles" {
+  sed -i.bak 's@\[invite-expiry OQ-2\](\.\./shared-calendars--invite-expiry/PRD\.md#oq-2)@[invite-expiry OQ-2](../shared-calendars--invite-expiry/PRD.md#oq-2 "Expiry")@' "$B/$EXTEND"
+  sed -i.bak 's@\[extend-invitations OQ-1\](\.\./shared-calendars--extend-invitations/shaping\.md#oq-1)@[extend-invitations OQ-1](../shared-calendars--extend-invitations/shaping.md#oq-1 "Extension")@' "$B/$INVITE"
+  rm "$B/$EXTEND.bak" "$B/$INVITE.bak"
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+  index_row "$EXTEND#oq-1" | grep -qF "Deferred from [invite-expiry OQ-2]($INVITE#oq-2 \"Expiry\")."
+  index_row "$INVITE#oq-2" | grep -qF "[$EXTEND#oq-1]($EXTEND#oq-1)"
+
+  # A titled link to a missing question anchor is caught in any document.
+  printf '\n%s\n' 'See [OQ-9](PRD.md#oq-9 "Missing question").' >> "$B/shaping/shared-calendars--decline-with-note/PRD.md"
+  run "$OQ" check "$B"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"decline-with-note/PRD.md:"*"PRD.md#oq-9 does not resolve"* ]]
+}
+
+@test "a question whose text links to a missing heading is refused from the index" {
+  mkdir -p "$B/features/shared-calendars"
+  printf '%s\n' '# Feature log' '' '## 2027-01-02 Decision: notes stay private' > "$B/features/shared-calendars/log.md"
+  expect_refused '| <a name="oq-1"></a>OQ-1 | Does [the decision](../../features/shared-calendars/log.md#2027-01-01-decision-notes-stay-private) cover edits? | design | this change | research | — | — |' \
+    "log.md#2027-01-01-decision-notes-stay-private does not resolve"
+
+  sed -i.bak 's@#2027-01-01-decision@#2027-01-02-decision@' "$B/shaping/shared-calendars--decline-with-note/PRD.md"
+  rm "$B/shaping/shared-calendars--decline-with-note/PRD.md.bak"
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+  assert_index_links_resolve
+}
+
 @test "a release check on a delivery-plan step lists the questions that name the step" {
   run "$OQ" blocking "$B" roadmap.md#invitation-extension --level release
   [ "$status" -eq 1 ]
