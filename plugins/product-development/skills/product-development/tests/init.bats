@@ -700,10 +700,39 @@ EOF
   grep -q "Skip only when every scaffold file exists" <<< "$setup"
   grep -qF 're-run `"<skill-dir>/scripts/init.sh" .` from the project root' <<< "$setup"
   refute_grep -q 'Skip if `docs/product/README.md` already exists' <<< "$setup"
-  grep -qE '^\| No `docs/product/` directory, or any scaffold file missing .*\| Project Setup \|$' "$SCRIPT_DIR/SKILL.md"
+  grep -qE '^\| No `docs/product/` directory, any scaffold file missing .*\| Project Setup' "$SCRIPT_DIR/SKILL.md"
   for file in README.md AGENTS.md ideas/AGENTS.md shaping/AGENTS.md features/AGENTS.md; do
     grep -qF "docs/product/$file" <<< "$setup"
   done
+}
+
+@test "a missing bundle root leaves Project Setup unfinished, resumed at index generation" {
+  local setup post
+  # Scaffolding writes all six scaffold files before the index step, and
+  # without PyYAML the index step exits 2 and writes no bundle root.
+  run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
+  [ "$status" -eq 0 ]
+  grep -qF "Project Setup is unfinished until docs/product/index.md exists" <<< "$output"
+  grep -qF "needs a python3 with PyYAML" <<< "$output"
+  mkdir -p "$TEST_PROJECT/no-yaml"
+  echo 'raise ImportError("no PyYAML here")' > "$TEST_PROJECT/no-yaml/yaml.py"
+  run bash -c 'cd "$1" && PYTHONPATH="$1/no-yaml" python3 "$2/scripts/okf-profile.py" index docs/product' _ "$TEST_PROJECT" "$SCRIPT_DIR"
+  [ "$status" -eq 2 ]
+  [ ! -e "$TEST_PROJECT/docs/product/index.md" ]
+  for file in README.md AGENTS.md ideas/AGENTS.md shaping/AGENTS.md features/AGENTS.md open-questions.md; do
+    [ -f "$TEST_PROJECT/docs/product/$file" ]
+  done
+  # So the skip condition and Workflow Selection count the bundle root too.
+  setup=$(sed -n '/^### Project Setup/,/^### Foundation workflow/p' "$SCRIPT_DIR/SKILL.md" | tr -s '\n ' '  ')
+  grep -qF 'and so does the bundle root, `docs/product/index.md`' <<< "$setup"
+  grep -qF 'If only `docs/product/index.md` is missing, Setup stopped before index generation' <<< "$setup"
+  grep -qF 'resume there with a `python3` that has PyYAML (`references/initialization.md#post-initialization`)' <<< "$setup"
+  grep -qE '^\| No `docs/product/` directory, any scaffold file missing \(.*\), or no bundle root \(`docs/product/index.md`\) \| Project Setup; with only the bundle root missing, resume at index generation \|$' "$SCRIPT_DIR/SKILL.md"
+  # The setup reference says how to get a Python with PyYAML, never Homebrew.
+  post=$(sed -n '/^## Post-initialization/,/^When running the Constitution Grill/p' "$SCRIPT_DIR/references/initialization.md" | tr -s '\n ' '  ')
+  grep -qF "nix-shell -p 'python3.withPackages (ps: [ ps.pyyaml ])'" <<< "$post"
+  grep -qF 'Setup is unfinished until `docs/product/index.md` exists' <<< "$post"
+  refute_grep -qi 'brew' "$SCRIPT_DIR/references/initialization.md" "$SCRIPT_DIR/SKILL.md" "$INIT_SCRIPT"
 }
 
 @test "changes to ratified specs go through shaping and promotion, not in-place edits" {

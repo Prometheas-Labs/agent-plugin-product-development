@@ -84,6 +84,8 @@ After running the script:
    python3 "<skill-dir>/scripts/okf-profile.py" check docs/product
    ```
 
+   Run them with a `python3` that has PyYAML: the project's dev shell if it provides one, a virtual environment with PyYAML installed, or `nix-shell -p 'python3.withPackages (ps: [ ps.pyyaml ])'`. Without PyYAML, `okf-profile.py` exits 2 and writes nothing. Setup is unfinished until `docs/product/index.md` exists, even with every scaffold file in place; Workflow Selection resumes it at this step.
+
 2. Review the generated files and adjust wording if needed
 3. Run the Product Constitution workflow before the Product Vision workflow
 4. Create and approve versioned `docs/product/constitution.md` through the Constitution Grill (use the immutable + supersede evolution strategy)

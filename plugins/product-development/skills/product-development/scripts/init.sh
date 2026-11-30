@@ -265,8 +265,10 @@ done
 
 echo ""
 echo "Done. Next steps:"
-echo "  1. Generate the OKF indexes, including the bundle root docs/product/index.md, from the project root (needs PyYAML):"
+echo "  1. Generate the OKF indexes, including the bundle root docs/product/index.md, from the project root:"
 echo "       python3 \"$SCRIPT_DIR/okf-profile.py\" index docs/product"
+echo "     The step needs a python3 with PyYAML; the skill's references/initialization.md says where to get one."
+echo "     Project Setup is unfinished until docs/product/index.md exists."
 echo "     While feature folders written with skill 0.1.0 await modernization, add one --pending <feature> for each."
 echo "  2. Review docs/product/README.md and docs/product/AGENTS.md"
 echo "  3. Run the Product Constitution workflow to create approved, versioned docs/product/constitution.md"
