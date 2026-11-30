@@ -9,9 +9,8 @@ Usage:
 index     Rewrites the generated index in <docs/product>/open-questions.md.
           Exits 1 if a link it would copy into the index does not resolve
           from the register: its file, and the heading or HTML anchor it names.
-check     Exits 1 if the index is stale, any table or question link is
-          invalid, or a relative link in a foundation snapshot does not
-          resolve. Writes nothing.
+check     Exits 1 if the index is stale or any table or question link is
+          invalid. Writes nothing.
 blocking  Lists the open questions that hold <target> at a check point: those
           that name it at the checked level or an earlier one, or as
           `none yet`. A change also carries the questions scoped to its
@@ -29,10 +28,12 @@ as GitHub renders them, and end where GitHub ends them: at a blank line or a
 blockquote, heading, list item or code fence. Links may be inline, with or without a title, or
 reference-style. The table
 format is in the skill's references/open-questions.md. Archived changes
-(`features/{feature}/changes/archive/`) and foundation snapshots (`visions/`,
-`constitutions/`) are history: their tables are neither indexed nor validated,
-but links to question anchors must resolve in every document, history
-included.
+(`features/{feature}/changes/archive/`) are history: their tables are neither
+indexed nor validated, but links to question anchors must resolve in every
+document, the archive included. Foundation snapshots (`visions/`,
+`constitutions/`) are history too, and no command reads them: neither their
+tables nor their links are followed or validated, so a stale snapshot never
+fails a check.
 """
 
 import argparse
@@ -144,10 +145,6 @@ def is_snapshot(rel):
     return len(parts) >= 2 and parts[0] in SNAPSHOT_DIRS
 
 
-def is_history(rel):
-    return is_archived(rel) or is_snapshot(rel)
-
-
 def bundle_relative(rel, href):
     """Resolves a link href found in document `rel` to a bundle-relative path."""
     path, _, fragment = href.partition("#")
@@ -246,25 +243,6 @@ def index_errors(bundle, questions):
             href = match.group(2)
             if not (EXTERNAL.match(href) or href.startswith("/")) and unresolved(bundle, href):
                 errors.append(f"{q.path}:{q.line}: {q.qid} link {href} does not resolve from {REGISTER}")
-    return errors
-
-
-def snapshot_link_errors(bundle):
-    """Every relative link in a foundation snapshot must resolve from the
-    snapshot's own directory, so a copy made without rebasing its links is
-    caught."""
-    errors = []
-    for rel, path in documents(bundle):
-        if not is_snapshot(rel):
-            continue
-        text = path.read_text(encoding="utf-8")
-        refs = references(text)
-        for number, line in content_lines(text):
-            for href in text_hrefs(line, refs):
-                if EXTERNAL.match(href) or href.startswith("/"):
-                    continue
-                if unresolved(bundle, bundle_relative(rel, href)):
-                    errors.append(f"{rel}:{number}: link {href} does not resolve")
     return errors
 
 
@@ -474,8 +452,10 @@ def scan(bundle):
     errors = []
     questions = []
     for rel, path in documents(bundle):
+        if is_snapshot(rel):
+            continue
         text = path.read_text(encoding="utf-8")
-        if not is_history(rel):
+        if not is_archived(rel):
             questions.extend(parse_questions(rel, text, errors))
         check_links(bundle, rel, text, errors)
     questions.sort(key=lambda q: (q.path, q.number))
@@ -587,11 +567,8 @@ def main(argv=None):
     except ValueError as error:
         return fail([str(error)])
     if args.command == "check":
-        errors = snapshot_link_errors(bundle)
         if updated != current:
-            errors.append(f"{register}: index is stale; run scripts/open-questions.py index {bundle}")
-        if errors:
-            return fail(errors)
+            return fail([f"{register}: index is stale; run scripts/open-questions.py index {bundle}"])
         return 0
     if updated != current:
         register.write_text(updated, encoding="utf-8")

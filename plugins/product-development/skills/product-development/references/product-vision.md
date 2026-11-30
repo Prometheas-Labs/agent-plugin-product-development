@@ -244,7 +244,7 @@ Version rules:
 - Immutable approved copies live under `docs/product/visions/vision-vX.Y.Z.md`.
 - `docs/product/vision.md` is the current pointer containing the latest approved version. Its `Snapshot:` line links this version's archived immutable copy; its `Supersedes:` line links the previous version's copy, or says `None`.
 - When superseding, archive the old approved version, update supersession metadata, and then update `docs/product/vision.md` to the new approved version.
-- A snapshot sits one directory down from `vision.md`, so rebase each relative link in the copy when you create it: `research/…` becomes `../research/…`, `roadmap.md` becomes `../roadmap.md`, and a link into `visions/` loses that prefix. Set the copy's `status` to `deprecated`, as the OKF profile requires for history (`references/okf-profile.md`). `scripts/open-questions.py check docs/product` refuses a snapshot link that does not resolve.
+- A snapshot sits one directory down from `vision.md`, so rebase each relative link in the copy when you create it: `research/…` becomes `../research/…`, `roadmap.md` becomes `../roadmap.md`, and a link into `visions/` loses that prefix. Set the copy's `status` to `deprecated`, as the OKF profile requires for history (`references/okf-profile.md`). This is a manual step: no script checks links in a snapshot, so a stale snapshot link never fails a check.
 
 The source guide describes the product vision as a living document. In this skill, the immutable-plus-supersede strategy overrides that language for approved strategic meaning. The vision can evolve, but approved strategic meaning changes through versioned supersession.
 

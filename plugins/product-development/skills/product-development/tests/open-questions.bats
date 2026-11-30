@@ -556,36 +556,36 @@ EOF
   [ "$status" -eq 0 ] || { echo "status $status: $output" >&2; return 1; }
 }
 
-@test "check refuses a foundation snapshot whose relative links do not resolve" {
-  mkdir -p "$B/visions" "$B/constitutions" "$B/research"
-  printf '# Market context\n' > "$B/research/2026-01-10-market-context.md"
-  # Copied from vision.md without rebasing its links.
-  cat > "$B/visions/vision-v1.0.0.md" <<'EOF'
-# Product Vision
-
-- [Market context](research/2026-01-10-market-context.md)
-- [Invite expiry](shaping/shared-calendars--invite-expiry/PRD.md "Draft PRD")
-- [Upstream guide](https://example.com/vision-guide)
-EOF
-  cat > "$B/constitutions/constitution-v1.0.0.md" <<'EOF'
-# Product Constitution
-
-See the [register][reg].
-
-[reg]: open-questions.md
-EOF
+@test "stale links in a foundation snapshot affect neither check nor blocking" {
   run "$OQ" index "$B"
   [ "$status" -eq 0 ] || { echo "status $status: $output" >&2; return 1; }
+  run "$OQ" blocking "$B" shared-calendars/invite-expiry --level design
+  before_status="$status"
+  before_output="$output"
+  mkdir -p "$B/visions" "$B/constitutions"
+  # Snapshots are history: the question they link to was removed, and the
+  # heading they link to was renamed, after they were approved.
+  cat > "$B/visions/vision-v1.0.0.md" <<'SNAP'
+# Product Vision
+
+- Still open: [OQ-9](../open-questions.md#oq-9)
+- Self link: [OQ-4](#oq-4)
+- [Broader rollout](../roadmap.md#a-heading-renamed-since)
+- [Unrebased](research/2026-01-10-market-context.md)
+SNAP
+  cat > "$B/constitutions/constitution-v1.0.0.md" <<'SNAP'
+# Product Constitution
+
+See the [removed question][q].
+
+[q]: ../open-questions.md#oq-99
+SNAP
   run "$OQ" check "$B"
-  [ "$status" -eq 1 ]
-  [[ "$output" == *"visions/vision-v1.0.0.md:3: link research/2026-01-10-market-context.md does not resolve"* ]]
-  [[ "$output" == *"visions/vision-v1.0.0.md:4: link shaping/shared-calendars--invite-expiry/PRD.md does not resolve"* ]]
-  [[ "$output" == *"constitutions/constitution-v1.0.0.md:3: link open-questions.md does not resolve"* ]]
-  [[ "$output" != *"example.com"* ]]
-  sed -i.bak 's#](research/#](../research/#; s#](shaping/#](../shaping/#' "$B/visions/vision-v1.0.0.md"
-  sed -i.bak 's#^\[reg\]: #[reg]: ../#' "$B/constitutions/constitution-v1.0.0.md"
-  rm "$B/visions/vision-v1.0.0.md.bak" "$B/constitutions/constitution-v1.0.0.md.bak"
-  run "$OQ" check "$B"
+  [ "$status" -eq 0 ] || { echo "status $status: $output" >&2; return 1; }
+  run "$OQ" blocking "$B" shared-calendars/invite-expiry --level design
+  [ "$status" -eq "$before_status" ] || { echo "status $status: $output" >&2; return 1; }
+  [ "$output" = "$before_output" ] || { echo "output: $output" >&2; return 1; }
+  run "$OQ" index "$B"
   [ "$status" -eq 0 ] || { echo "status $status: $output" >&2; return 1; }
 }
 

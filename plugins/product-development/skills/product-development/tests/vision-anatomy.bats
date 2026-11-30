@@ -166,8 +166,11 @@ assert "companion" not in (data.get("tags") or []), data
   versioning="$(section "Versioning and approval")"
   grep -qiF 'rebase' <<< "$versioning"
   grep -qF '../research/' <<< "$versioning"
-  grep -qF 'scripts/open-questions.py check' <<< "$versioning"
+  # A manual step: snapshots are history and no script checks their links.
+  grep -qF 'manual step' <<< "$versioning"
+  refute_grep -qF 'refuses a snapshot link' <<< "$versioning"
   grep -qiF 'rebase' "$SCRIPT_DIR/references/product-constitution.md"
+  grep -qF 'manual step' "$SCRIPT_DIR/references/product-constitution.md"
 }
 
 @test "a snapshot is marked deprecated, as the OKF profile requires for history" {
