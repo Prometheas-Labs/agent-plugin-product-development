@@ -40,6 +40,8 @@ Each question names what it blocks, in its Blocks cell:
 - `this document`, for a document's own questions, such as a question in the delivery plan or a vision companion. Research notes and foundation snapshots are never edited, so they hold no live questions: a question about a research note's evidence goes in the register, or in the change it concerns. The vision has no Open Questions section; questions about the product's direction go in the register. A question scoped to one of a change's documents, by `this document` or by the document's path, also holds that change's checks.
 - A change by name, `{feature}/{change}`, or a step in the delivery plan by path and anchor, such as `roadmap.md#invitation-extension`. Separate several targets with commas.
 
+A question that blocks a whole document, by `this document` or by the document's path without an anchor, blocks every step in it: the check on `roadmap.md#broader-rollout` lists the delivery plan's own `this document` questions as well as the questions that name that step.
+
 A product-wide release question blocks only the targets it names. A question about regional sender rules for expiry notices that names `shared-calendars/invite-expiry` holds that change's ship decision and no other.
 
 ## Identity

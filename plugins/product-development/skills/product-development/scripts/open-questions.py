@@ -14,7 +14,9 @@ check     Exits 1 if the index is stale or any table or question link is
 blocking  Lists the open questions that hold <target> at a check point: those
           that name it at the checked level or an earlier one, or as
           `none yet`. A change also carries the questions scoped to its
-          own documents. Approved deferrals don't hold it. Exits 1 if any do.
+          own documents, and a document step such as a delivery-plan step
+          carries the questions that block its whole document. Approved
+          deferrals don't hold it. Exits 1 if any do.
           <target> is a change as `{feature}/{change}`, or a document path
           relative to <docs/product>, with an optional `#anchor`, such as
           the delivery-plan step `roadmap.md#broader-rollout`.
@@ -354,8 +356,17 @@ def index_errors(bundle, questions):
 
 def holds(question, target):
     """Whether a question names `target`. A change also carries the questions
-    scoped to its own documents (`this document`, or a document path)."""
-    return any(t == target or own_change(t.partition("#")[0]) == target for t in question.targets)
+    scoped to its own documents (`this document`, or a document path). A
+    document step, such as `roadmap.md#broader-rollout`, also carries the
+    questions that block its whole document (`this document`, or the path
+    without an anchor)."""
+    document, _, step = target.partition("#")
+    return any(
+        t == target
+        or own_change(t.partition("#")[0]) == target
+        or (step and t == document)
+        for t in question.targets
+    )
 
 
 def documents(bundle):
