@@ -35,7 +35,11 @@ FIXTURES="$SCRIPT_DIR/tests/fixtures/board-mapping"
 
 setup() {
   GH_WRITES="$BATS_TEST_TMPDIR/gh-writes"
+  GH_CALLS="$BATS_TEST_TMPDIR/gh-calls"
   : > "$GH_WRITES"
+  : > "$GH_CALLS"
+  GH_FAIL=""
+  GH_SWAP=""
 }
 
 # Prints the GitHub reference's fenced sh block that contains the given text.
@@ -47,32 +51,60 @@ doc_block() {
   ' "$GITHUB"
 }
 
-# Stands in for gh. Read commands answer with a fixture shaped like current
-# gh output and apply --jq through jq, as gh does; board writes are recorded
-# in $GH_WRITES instead of run.
+# Stands in for gh. It accepts only the exact calls the reference makes for
+# project 7 of example-org, so a changed flag fails the test. Read commands
+# answer with a fixture shaped like current gh output and apply --jq through
+# jq, as gh does; board writes are recorded in $GH_WRITES instead of run.
+# Every call, less its --jq filter, is logged to $GH_CALLS.
+#   GH_FAIL=<glob>        calls matching it fail as a network error would
+#   GH_SWAP=<key>:<file>  serve fixture <file> in place of <key>
 gh() {
-  local filter="" key i
+  local filter="" key i call=()
   local args=("$@")
   for ((i = 0; i < ${#args[@]}; i++)); do
-    [ "${args[i]}" = "--jq" ] && filter="${args[i + 1]}"
+    if [ "${args[i]}" = "--jq" ]; then
+      filter="${args[i + 1]}"
+      i=$((i + 1))
+    else
+      call+=("${args[i]}")
+    fi
   done
-  case "$1 $2" in
-    "project view") key=project-view ;;
-    "project field-list") key=field-list ;;
-    "project item-list") key=item-list ;;
-    "project item-edit" | "project item-add" | "project item-delete" | "project link")
-      echo "$*" >> "$GH_WRITES"
-      return 0
-      ;;
-    "pr list") key=pr-list ;;
-    "pr view") key="pr-view-$3" ;;
-    "api --paginate") key="pr-files-$(sed -E 's#^repos/\{owner\}/\{repo\}/pulls/([0-9]+)/files$#\1#' <<< "$3")" ;;
-    *)
-      echo "gh stub: unexpected call: gh $*" >&2
-      return 2
-      ;;
-  esac
-  [ -f "$FIXTURES/$key.json" ] || { echo "gh stub: no fixture $key for: gh $*" >&2; return 2; }
+  local cmd="${call[*]}"
+  local pulls='repos/\{owner\}/\{repo\}/pulls'
+  local list_re="^api --paginate $pulls\\?state=open&per_page=100\$"
+  local files_re="^api --paginate $pulls/([0-9]+)/files\$"
+  local commits_re="^api --paginate $pulls/([0-9]+)/commits\$"
+  local pull_re="^api $pulls/([0-9]+)\$"
+  echo "$cmd" >> "$GH_CALLS"
+  if [ -n "$GH_FAIL" ] && [[ "$cmd" == $GH_FAIL ]]; then
+    echo "gh stub: HTTP 502 for: gh $cmd" >&2
+    return 1
+  fi
+  if [ "$cmd" = "project view 7 --owner example-org --format json" ]; then
+    key=project-view
+  elif [ "$cmd" = "project field-list 7 --owner example-org --format json" ]; then
+    key=field-list
+  elif [ "$cmd" = "project item-list 7 --owner example-org --limit 1000 --format json" ]; then
+    key=item-list
+  elif [[ "$cmd" =~ ^project\ item-edit\ --id\ [^\ ]+\ --project-id\ [^\ ]+\ --field-id\ [^\ ]+\ --single-select-option-id\ [^\ ]+$ ]]; then
+    echo "$cmd" >> "$GH_WRITES"
+    return 0
+  elif [[ "$cmd" =~ ^pr\ view\ ([0-9]+)\ --json\ title,body,commits,closingIssuesReferences$ ]]; then
+    key="pr-view-${BASH_REMATCH[1]}"
+  elif [ "$cmd" = "pr list --state open --limit 200 --json number" ]; then
+    key=pr-list
+  elif [[ "$cmd" =~ $files_re ]]; then
+    key="pr-files-${BASH_REMATCH[1]}"
+  elif [[ "$cmd" =~ $commits_re ]]; then
+    key="pr-commits-${BASH_REMATCH[1]}"
+  elif [[ "$cmd" =~ $pull_re ]]; then
+    key="pr-${BASH_REMATCH[1]}"
+  else
+    echo "gh stub: unexpected call: gh $cmd" >&2
+    return 2
+  fi
+  [ -n "$GH_SWAP" ] && [ "${GH_SWAP%%:*}" = "$key" ] && key="${GH_SWAP#*:}"
+  [ -f "$FIXTURES/$key.json" ] || { echo "gh stub: no fixture $key for: gh $cmd" >&2; return 2; }
   jq -r "${filter:-.}" "$FIXTURES/$key.json"
 }
 
@@ -279,7 +311,9 @@ load_helpers() {
   load_helpers
   run set_spec_state shared-calendars/invite-expiry "In review"
   [ "$status" -eq 0 ]
-  grep -qxF "project item-edit --id PVTI_expiry --project-id PVT_kwDOexample7 --field-id PVTSSF_spec_state --single-select-option-id OPT_in_review" "$GH_WRITES"
+  # The whole write log: one write, so a repeated write fails too.
+  [ "$(cat "$GH_WRITES")" = "project item-edit --id PVTI_expiry --project-id PVT_kwDOexample7 --field-id PVTSSF_spec_state --single-select-option-id OPT_in_review" ] \
+    || { echo "writes: $(cat "$GH_WRITES")" >&2; return 1; }
   : > "$GH_WRITES"
   run set_spec_state shared-calendars/time-zones Ratified
   [ "$status" -ne 0 ]
@@ -356,11 +390,26 @@ load_helpers() {
   grep -q 'shared-calendars/invite-expiry' <<< "$section"
 }
 
+@test "the stub gh rejects a call whose flags differ from the reference's" {
+  run gh project item-list 7 --owner example-org --format json
+  [ "$status" -eq 2 ]
+  run gh project view 7 --owner other-org --format json
+  [ "$status" -eq 2 ]
+  run gh project item-edit --id PVTI_expiry --project-id PVT_kwDOexample7 --field-id PVTSSF_spec_state
+  [ "$status" -eq 2 ]
+  [ ! -s "$GH_WRITES" ]
+}
+
 # --- Wiring ---
 
 @test "the development guide runs the board-mapping suite" {
   grep -q 'bats plugins/product-development/skills/product-development/tests/board-mapping.bats' \
     "$REPO_ROOT/docs/development.md"
+}
+
+@test "the development guide lists jq in the dev shell, which the board-mapping suite needs" {
+  grep -q 'pkgs.jq' "$REPO_ROOT/flake.nix"
+  grep -q 'provides `python313`, `bats`, `jq`, and `node`' <<< "$(joined "$REPO_ROOT/docs/development.md")"
 }
 
 @test "board mapping names no Jira or Linear reference as delivered" {

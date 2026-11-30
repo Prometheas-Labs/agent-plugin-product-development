@@ -7,9 +7,10 @@ consumers.
 ## Development Environment
 
 This repository includes a pinned Nix dev shell for local validation. The shell
-uses a fixed Nixpkgs commit and provides `python313`, `bats`, and `node`.
+uses a fixed Nixpkgs commit and provides `python313`, `bats`, `jq`, and `node`.
 `python313` gives the tests stdlib `tomllib` support without adding a PyPI TOML
-parser dependency.
+parser dependency. `jq` stands in for the `--jq` filters of `gh` in the board-mapping
+suite.
 
 With direnv:
 
