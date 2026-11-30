@@ -16,14 +16,14 @@ Name the project, its owner and the repository once per session. `OWNER` is the 
 
 ```sh
 OWNER=<org-or-user>
-PROJECT=<project-number>
+PROJECT=<project-number>   # for a new board, set below
 REPO=<owner>/<repo>
 ```
 
-For a new board, create the project and link it to the repository. For an existing board, skip to the field. Pass the bare repository name to `--repo`: `gh` looks it up under the project's owner. With `OWNER=@me`, a full `OWNER/REPO` fails `gh`'s check that both name the same owner, because `@me` is not a login.
+For a new board, create the project, keep its number in `PROJECT`, and link it to the repository. For an existing board, skip to the field. Pass the bare repository name to `--repo`: `gh` looks it up under the project's owner. With `OWNER=@me`, a full `OWNER/REPO` fails `gh`'s check that both name the same owner, because `@me` is not a login.
 
 ```sh
-gh project create --owner "$OWNER" --title "<Product> changes"
+PROJECT=$(gh project create --owner "$OWNER" --title "<Product> changes" --format json --jq .number)
 gh project link "$PROJECT" --owner "$OWNER" --repo <repo>
 ```
 

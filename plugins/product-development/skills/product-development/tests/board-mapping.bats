@@ -252,6 +252,14 @@ load_helpers() {
   refute_grep -qi 'merged workflow fires' "$GITHUB"
 }
 
+@test "GitHub Projects setup keeps the new project's number for the link step" {
+  local section
+  section=$(sed -n '/^## Setup/,/^## /p' "$GITHUB")
+  grep -qxF 'PROJECT=$(gh project create --owner "$OWNER" --title "<Product> changes" --format json --jq .number)' <<< "$section"
+  [ "$(grep -n 'PROJECT=$(gh project create' <<< "$section" | cut -d: -f1)" -lt \
+    "$(grep -n 'gh project link "$PROJECT"' <<< "$section" | cut -d: -f1)" ]
+}
+
 @test "GitHub Projects setup turns automation off before it adds any item" {
   local section text check add
   section=$(sed -n '/^## Setup/,/^## /p' "$GITHUB")
