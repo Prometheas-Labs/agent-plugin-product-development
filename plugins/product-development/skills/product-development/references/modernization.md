@@ -8,6 +8,8 @@ A codebase with no specs at all is a retrofit, not a modernization: see #47 (the
 
 Convert one feature folder at a time, in one pull request per folder, the modernization PR. The agent drafts each step and the maintainer decides: the maintainer rules on every mismatch between the documents and the code, and approves every retirement. Nothing is converted automatically. Opening the modernization PR waits for the maintainer's approval, like every write to GitHub (`SKILL.md`, GitHub Writes), and the maintainer merges it.
 
+Until the last folder is converted, the folders still in the 0.1.0 layout fail the profile checks, because their documents have no front matter. Each modernization PR therefore checks its own conversion with the scoped profile check, which skips the other feature directories, and the whole bundle is checked after the last conversion ([Finishing the modernization PR](#finishing-the-modernization-pr)).
+
 Before step 1:
 
 - **Set up the bundle.** If `docs/product/` lacks the 0.2.0 scaffold, run `scripts/init.sh`; it never overwrites. The constitution and vision gain front matter as [okf-profile.md](okf-profile.md#front-matter) describes; a 0.1.0 vision is split as [product-vision.md](product-vision.md#splitting-an-existing-vision) describes, in its own PR.
@@ -83,11 +85,20 @@ Engineering references found along the way, such as architecture contracts, vend
 
 ## Finishing the modernization PR
 
-Regenerate the indexes and run both checks from the project root ([okf-profile.md](okf-profile.md#checks)):
+Regenerate the indexes and check the conversion from the project root ([okf-profile.md](okf-profile.md#checks)):
 
 ```bash
 python3 "<skill-dir>/scripts/okf-profile.py" index docs/product
+python3 "<skill-dir>/scripts/okf-profile.py" check --feature {feature} docs/product
+```
+
+The scoped check covers `features/{feature}/` and everything outside the feature directories, such as `shaping/`, `research/` and the files directly in `features/`; it skips the other feature directories and names each one it skips. Folders not yet converted still fail the whole-bundle check, so a modernization PR does not run it while any remain.
+
+After the last conversion, run the whole-bundle checks: the profile check without `--feature`, and the pinned upstream validator, downloaded as [okf-profile.md](okf-profile.md#checks) shows. From then on CI runs both on the whole bundle.
+
+```bash
 python3 "<skill-dir>/scripts/okf-profile.py" check docs/product
+python3 /tmp/okf-validate.py docs/product
 ```
 
 Before asking the maintainer to merge, confirm:
@@ -98,7 +109,7 @@ Before asking the maintainer to merge, confirm:
 - each market detail is in a research note;
 - the log carries every changelog row and every mismatch ruling;
 - no plan remains;
-- every concept's OKF `type` and `status` match its path, and the profile checks pass.
+- every concept's OKF `type` and `status` match its path, and the scoped profile check passes, or the whole-bundle checks after the last conversion.
 
 The PR body holds the accounting, each mismatch with the maintainer's ruling, and each retirement with the maintainer's approval. When the project tracks changes on a board, the change carried forward gets an item in Shaping once the maintainer approves the board write ([board-mapping.md](board-mapping.md)).
 

@@ -9,8 +9,16 @@ Usage:
     okf-profile.py index BUNDLE           write a fresh index.md in every directory
     okf-profile.py index --check BUNDLE   report missing or stale indexes; write nothing
     okf-profile.py check BUNDLE           run the profile checks, index freshness included
+    okf-profile.py check --feature FEATURE BUNDLE
+                                          check features/FEATURE/ and everything outside
+                                          features/; skip the other feature directories
 
 BUNDLE is the bundle root, normally docs/product.
+
+--feature is for modernization, which converts one feature folder written
+with skill 0.1.0 at a time: until the last one is converted, the folders not
+yet converted fail the checks. Repeat it to check several features. Files
+directly in features/, such as its index and lineage log, stay in scope.
 
 Archived originals are skipped: the PRD and TRD written with skill 0.1.0
 that modernization archived byte for byte. Only a PRD.md or TRD.md with no
@@ -642,11 +650,22 @@ def check_document(bundle: Path, path: Path) -> list[str]:
 ESCAPING_LINK = "a symbolic link that resolves outside the bundle; OKF consumers do not follow it"
 
 
-def check(bundle: Path) -> tuple[list[str], int]:
+def outside_scope(rel: str, features: set[str] | None) -> bool:
+    """True for a bundle-relative path inside a feature directory that a
+    scoped check skips: features/{feature}/... for a feature not in scope."""
+    parts = rel.split("/")
+    return features is not None and len(parts) >= 3 and parts[0] == "features" and parts[1] not in features
+
+
+def check(bundle: Path, features: set[str] | None = None) -> tuple[list[str], int]:
+    """Run the profile checks. With features, skip every feature directory
+    not named there; everything else is checked as usual."""
     problems = check_root(bundle)
-    problems += [f"{rel}: {ESCAPING_LINK}" for rel in escaping_links(bundle)]
+    problems += [f"{rel}: {ESCAPING_LINK}" for rel in escaping_links(bundle) if not outside_scope(rel, features)]
     documents = 0
     for directory in directories(bundle):
+        if outside_scope(directory.relative_to(bundle).as_posix() + "/", features):
+            continue
         for path in children(bundle, directory):
             if path.is_file() and path.suffix == ".md" and path.name not in RESERVED:
                 if is_archived_original(bundle, path):
@@ -656,7 +675,7 @@ def check(bundle: Path) -> tuple[list[str], int]:
             elif path.is_file() and path.suffix.lower() in CODE_SUFFIXES:
                 problems.append(f"{path.relative_to(bundle).as_posix()}: {CODE_FILE}")
     try:
-        problems += stale_indexes(bundle)
+        problems += [p for p in stale_indexes(bundle) if not outside_scope(p.split(":", 1)[0], features)]
     except FrontMatterError as exc:
         problems.append(f"index.md: {exc}")
     return problems, documents
@@ -694,6 +713,12 @@ def main(argv: list[str] | None = None) -> int:
     index_cmd.add_argument("--check", action="store_true", help="report missing or stale indexes; write nothing")
     index_cmd.add_argument("bundle", type=Path)
     check_cmd = commands.add_parser("check", help="run the profile checks, index freshness included")
+    check_cmd.add_argument(
+        "--feature",
+        action="append",
+        metavar="FEATURE",
+        help="check only features/FEATURE/ among the feature directories, while others await modernization; repeatable",
+    )
     check_cmd.add_argument("bundle", type=Path)
     args = parser.parse_args(argv)
 
@@ -731,7 +756,24 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         return 0
 
-    problems, documents = check(bundle)
+    features = None
+    skipped: list[str] = []
+    if args.feature:
+        features = set(args.feature)
+        for name in sorted(features):
+            path = bundle / "features" / name
+            if "/" in name or name in {"", ".", ".."} or path.is_symlink() or not path.is_dir():
+                print(f"okf-profile.py: features/{name} is not a feature directory in {bundle}", file=sys.stderr)
+                return 2
+        if (bundle / "features").is_dir():
+            skipped = [
+                f"features/{p.name}/"
+                for p in children(bundle, bundle / "features")
+                if p.is_dir() and not p.is_symlink() and p.name not in features
+            ]
+    problems, documents = check(bundle, features)
+    for rel in skipped:
+        print(f"skipped, outside the scope: {rel}")
     for problem in problems:
         print(problem)
     if problems:

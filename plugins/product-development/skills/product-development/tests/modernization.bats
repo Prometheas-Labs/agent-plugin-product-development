@@ -21,6 +21,9 @@ FEATURE="$BUNDLE_EXPECTED/features/event-reminders"
 ARCHIVE="$FEATURE/changes/archive/2026-04-20-initial"
 SHAPING="$BUNDLE_EXPECTED/shaping/event-reminders--sms-reminders"
 RESEARCH="$BUNDLE_EXPECTED/research/2026-03-16-reminder-survey.md"
+# A second 0.1.0 feature folder, not yet converted.
+OTHER_OLD="$START/docs/product/features/calendar-sharing"
+OTHER="$BUNDLE_EXPECTED/features/calendar-sharing"
 
 setup() {
   WORK="$(mktemp -d)"
@@ -98,6 +101,33 @@ modernized_archive() {
 
 - **Modernized:** demo
   - Archive: [2026-04-20-initial](changes/archive/2026-04-20-initial/), the original PRD and TRD
+EOF
+}
+
+# Converts the second feature folder in BUNDLE, the last one left, in the
+# fewest steps the profile accepts: the originals archived byte for byte, an
+# overview, and a log whose Modernized entry links the archive.
+convert_other() {
+  local feature="$BUNDLE/features/calendar-sharing" date="${1:-2026-03-02}"
+  mkdir -p "$feature/changes/archive/$date-initial"
+  mv "$feature/PRD.md" "$feature/TRD.md" "$feature/changes/archive/$date-initial/"
+  cat > "$feature/calendar-sharing-spec.md" <<'EOF'
+---
+type: feature-spec-overview
+title: Calendar sharing
+description: A member shares a calendar with other people, who see its events.
+status: stable
+---
+
+# Calendar sharing
+EOF
+  cat > "$feature/log.md" <<EOF
+# Feature log: calendar-sharing
+
+## 2026-12-09
+
+- **Modernized:** calendar-sharing
+  - Archive: [$date-initial](changes/archive/$date-initial/), the original PRD and TRD, byte for byte and without front matter
 EOF
 }
 
@@ -180,6 +210,16 @@ EOF
   grep -q "retires once its content is in a shaping document, an ADR or the log" <<< "$text"
 }
 
+@test "the reference checks each conversion in scope, and the whole bundle after the last one" {
+  local text
+  text=$(joined "$REF")
+  grep -qF 'okf-profile.py" check --feature {feature} docs/product' <<< "$text"
+  grep -q "skips the other feature directories" <<< "$text"
+  grep -q "After the last conversion, run the whole-bundle checks" <<< "$text"
+  grep -qF 'okf-profile.py" check docs/product' <<< "$text"
+  grep -qF 'okf-validate.py docs/product' <<< "$text"
+}
+
 @test "engineering references stay outside docs/product/" {
   grep -q "stay outside \`docs/product/\`" <<< "$(joined "$REF")"
 }
@@ -217,6 +257,8 @@ EOF
   grep -qF 'only `PRD.md` and `TRD.md`' <<< "$text"
   grep -qF 'no `deltas/`' <<< "$text"
   grep -qF 'Modernized entry' <<< "$text"
+  # The scoped check for a conversion in progress.
+  grep -qF 'check --feature {feature} docs/product' <<< "$text"
 }
 
 @test "docs/development.md runs this suite" {
@@ -321,6 +363,49 @@ EOF
   [ "$status" -eq 1 ]
   grep -qF "2026-04-20-initial/PRD.md: status 'stable' does not match the path, which gives 'deprecated'" <<< "$output"
   grep -qF "2026-04-20-initial/notes.md: no type" <<< "$output"
+}
+
+@test "profile: check --feature checks one feature directory and everything outside features/" {
+  small_bundle
+  mkdir -p "$BUNDLE/features/legacy/stories"
+  printf '# Legacy PRD\n\n**Status:** Implemented\n' > "$BUNDLE/features/legacy/PRD.md"
+  printf '# US-001: Legacy story\n' > "$BUNDLE/features/legacy/stories/US-001-legacy.md"
+  python3 "$PROFILE" index "$BUNDLE" >/dev/null
+  run python3 "$PROFILE" check "$BUNDLE"
+  [ "$status" -eq 1 ]
+  grep -qF "features/legacy/PRD.md: no type" <<< "$output"
+  run python3 "$PROFILE" check --feature demo "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"profile checks passed: 1 documents"* ]]
+  grep -qF "skipped, outside the scope: features/legacy/" <<< "$output"
+  # A stale index in a skipped feature is skipped too; one in scope fails.
+  printf 'stale\n' >> "$BUNDLE/features/legacy/index.md"
+  run python3 "$PROFILE" check --feature demo "$BUNDLE"
+  [ "$status" -eq 0 ]
+  printf 'stale\n' >> "$BUNDLE/features/index.md"
+  run python3 "$PROFILE" check --feature demo "$BUNDLE"
+  [ "$status" -eq 1 ]
+  grep -qx "features/index.md: stale; run okf-profile.py index" <<< "$output"
+  # Files outside features/ and in the scoped feature are still checked.
+  mkdir -p "$BUNDLE/research"
+  printf '# Note\n' > "$BUNDLE/research/note.md"
+  printf '# Untyped\n' > "$BUNDLE/features/demo/notes.md"
+  python3 "$PROFILE" index "$BUNDLE" >/dev/null
+  run python3 "$PROFILE" check --feature demo "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 1 ]
+  grep -qF "research/note.md: no type" <<< "$output"
+  grep -qF "features/demo/notes.md: no type" <<< "$output"
+  refute_grep -qF "features/legacy/" <<< "$(grep -v '^skipped' <<< "$output")"
+}
+
+@test "profile: check --feature refuses a feature directory that does not exist" {
+  small_bundle
+  python3 "$PROFILE" index "$BUNDLE" >/dev/null
+  run python3 "$PROFILE" check --feature missing "$BUNDLE"
+  [ "$status" -eq 2 ]
+  grep -qF "features/missing" <<< "$output"
 }
 
 # --- The fixture: the 0.1.0 start state ---
@@ -471,7 +556,7 @@ EOF
 
 @test "converted: every concept's OKF type and status match its path" {
   indexed_bundle
-  run python3 "$PROFILE" check "$BUNDLE"
+  run python3 "$PROFILE" check --feature event-reminders "$BUNDLE"
   echo "$output"
   [ "$status" -eq 0 ]
   [[ "$output" == *"profile checks passed: 6 documents"* ]]
@@ -491,6 +576,33 @@ EOF
   local index="$BUNDLE/features/event-reminders/changes/archive/2026-04-20-initial/index.md"
   grep -qF "* [PRD.md](PRD.md) - Archived original" "$index"
   grep -qF "* [TRD.md](TRD.md) - Archived original" "$index"
+}
+
+@test "converted: the second feature folder is untouched, and only it fails the whole-bundle check" {
+  diff -r "$OTHER_OLD" "$OTHER"
+  indexed_bundle
+  run python3 "$PROFILE" check --feature event-reminders "$BUNDLE"
+  [ "$status" -eq 0 ]
+  run python3 "$PROFILE" check "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 1 ]
+  grep -qF "features/calendar-sharing/PRD.md: no type" <<< "$output"
+  grep -qF "features/calendar-sharing/TRD.md: no type" <<< "$output"
+  # Every problem is in the folder not yet converted.
+  refute_grep -vE '^features/calendar-sharing/|^[0-9]+ profile problems' <<< "$output"
+}
+
+@test "converted: after the last conversion, the whole-bundle profile check and the pinned validator pass" {
+  indexed_bundle
+  convert_other
+  python3 "$PROFILE" index "$BUNDLE" >/dev/null
+  run python3 "$PROFILE" check "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 0 ]
+  run python3 "$VALIDATOR" "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"0 errors"* ]]
 }
 
 @test "converted: the bundle conforms to OKF v0.3 under the pinned upstream validator" {
