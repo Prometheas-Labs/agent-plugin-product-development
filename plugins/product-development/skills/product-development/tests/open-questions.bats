@@ -348,6 +348,28 @@ assert_index_links_resolve() {
   [[ "$output" == *"No open question holds roadmap.md#broader-rollout"* ]]
 }
 
+@test "a question table with or without outer pipes holds its change" {
+  local form
+  for form in 's/^//' 's/^|//; s/|$//' 's/^|//'; do
+    rm -rf "$B"
+    cp -R "$FIXTURE" "$B"
+    sed -i.bak "/^|/{ $form; }" "$B/$INVITE" && rm "$B/$INVITE.bak"
+    run "$OQ" blocking "$B" shared-calendars/invite-expiry --level design
+    [ "$status" -eq 1 ] || { echo "form $form: status $status: $output" >&2; return 1; }
+    [[ "$output" == *"$INVITE#oq-1  design"* ]] || { echo "form $form: $output" >&2; return 1; }
+    run "$OQ" index "$B"
+    [ "$status" -eq 0 ]
+    index_row "$INVITE#oq-1"
+    index_row "$INVITE#oq-2" | grep -qF "[$EXTEND#oq-1]($EXTEND#oq-1)"
+  done
+}
+
+@test "a line with a pipe that is not followed by a delimiter row is not a table" {
+  printf '\n%s\n%s\n' 'Pick a | b for OQ-7 later.' 'Nothing else here.' >> "$B/$INVITE"
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ]
+}
+
 @test "a product-wide release question blocks only its named target" {
   run "$OQ" index "$B"
   [ "$status" -eq 0 ]

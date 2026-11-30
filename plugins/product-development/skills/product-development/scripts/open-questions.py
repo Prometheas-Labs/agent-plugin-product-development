@@ -21,7 +21,8 @@ Every command first validates each open-questions table and every link to a
 question anchor (`#oq-N`), and exits 1 on any problem. A table is an
 open-questions table when it sits under an Open Questions heading, starts with
 ID and Question columns, or has a row with a question ID; its header must then
-match the columns exactly. Links may be inline or reference-style. The table
+match the columns exactly. Tables are read with or without outer pipes,
+as GitHub renders them. Links may be inline or reference-style. The table
 format is in the skill's references/open-questions.md. Archived changes
 (`features/{feature}/changes/archive/`) are history: their tables are neither
 indexed nor validated, but links to question anchors must resolve in every
@@ -96,6 +97,10 @@ def split_row(line):
 def is_delimiter(line):
     cells = split_row(line)
     return bool(cells) and all(re.fullmatch(r":?-{1,}:?", c) for c in cells)
+
+
+def has_pipe(line):
+    return re.search(r"(?<!\\)\|", line) is not None
 
 
 def own_change(rel):
@@ -234,7 +239,10 @@ def content_lines(text):
 
 def tables(lines):
     """Yields (heading, header line number, header cells, rows) for each table,
-    where heading is the text of the nearest heading above it."""
+    where heading is the text of the nearest heading above it. A table starts
+    at a line that begins with a pipe, or, without outer pipes, at a line with
+    a pipe followed by a delimiter row of as many cells. Its rows are the
+    lines right after it that carry a pipe."""
     heading = ""
     i = 0
     while i < len(lines):
@@ -244,13 +252,23 @@ def tables(lines):
         if match:
             heading = match.group(1)
             continue
-        if not line.lstrip().startswith("|"):
+        if not has_pipe(line):
             continue
         header = split_row(line)
-        if i < len(lines) and is_delimiter(lines[i][1]):
+        delimiter = i < len(lines) and lines[i][0] == number + 1 and is_delimiter(lines[i][1])
+        if not line.lstrip().startswith("|") and not (
+            delimiter and has_pipe(lines[i][1]) and len(split_row(lines[i][1])) == len(header)
+        ):
+            continue
+        if delimiter:
             i += 1
         rows = []
-        while i < len(lines) and lines[i][1].lstrip().startswith("|"):
+        while (
+            i < len(lines)
+            and lines[i][0] == lines[i - 1][0] + 1
+            and has_pipe(lines[i][1])
+            and not HEADING.match(lines[i][1])
+        ):
             rows.append(lines[i])
             i += 1
         yield heading, number, header, rows

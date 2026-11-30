@@ -64,6 +64,7 @@ Every document with open questions holds them in one table under an `## Open Que
 - **Deferred to** and **Approval** stay `—` until the question is deferred.
 - A document with no open questions keeps the heading and the header row, or drops the section.
 - A table under an `## Open Questions` heading, a table whose first columns are `ID` and `Question`, or a table with a row carrying a question ID is an open-questions table, and its header must match these columns exactly, so a typo such as `Blocking Level` is refused instead of hiding the table's questions.
+- A table counts with or without its outer pipes, as GitHub renders it either way.
 
 The PRD and TRD templates in `references/requirements.md` use this table.
 
