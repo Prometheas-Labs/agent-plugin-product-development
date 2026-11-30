@@ -13,7 +13,7 @@ The handoff gives the implementation workflow:
 - **the affected feature spec:** every document a delta targets, and the overview of each feature a delta touches. A `DOCUMENT` entry that writes a new facet spec targets a document that does not exist yet, so the handoff names the delta instead. A `DOCUMENT` entry that rewrites an existing document, such as the feature overview, links the document as it stands at the merge commit and names the delta that rewrites it. For a feature's first change, which has no shipped spec yet, the change's deltas describe the spec to be: their `DOCUMENT` entries and added units;
 - **answers since ratification:** each answer the maintainer approved after the merge, with the question it answers;
 - **the foundation documents:** the approved constitution and vision, with their versions;
-- **the project's ship signal, and any open release-level questions,** with the release check that must pass before the signal fires.
+- **the project's ship signal, and any open release-level questions,** with the release checks that must pass before the signal fires: the change's, and the step's when a delivery-plan step fires it.
 
 It also carries the provenance record's non-goals and boundaries from the PRD, so the implementation workflow knows what to leave alone.
 
@@ -41,7 +41,7 @@ Run it from the project root. `<skill-dir>` is the directory that holds this ski
 
 Exit 0 means it can be sent. The check fails on any open `design`, `implementation` or `none yet` question that names the change without an approved deferral ([open-questions.md](open-questions.md#blocking-level)). On exit 1, work through the listed questions with the maintainer ([open-question-triage.md](open-question-triage.md)), then run the check again. While feature folders written with 0.1.0 await modernization, the check runs with `--pending` and the maintainer triages their questions too ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)).
 
-Before sending, add the answers approved since the draft. Then list the open release-level questions in the handoff, from the check run on the commit the handoff is sent from, and record that commit. They don't hold the handoff; they hold the ship decision:
+Before sending, add the answers approved since the draft. Then list the open release-level questions in the handoff, from the check run on the commit the handoff is sent from, and record that commit; when a delivery-plan step fires the ship signal, list the step's check too ([The ship signal and the release check](#the-ship-signal-and-the-release-check)). They don't hold the handoff; they hold the ship decision:
 
 ```bash
 python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product {feature}/{change} --level release
@@ -51,7 +51,7 @@ Sending means giving the handoff to the implementation workflow, for example by 
 
 ## The ship signal and the release check
 
-The handoff names the project's ship signal: the event that makes the change live, such as the implementation PR merging, a release, or a feature flag reaching everyone. Whoever fires the ship signal runs the release check first: `python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product {feature}/{change} --level release` must exit 0 (`SKILL.md`, Release Check). If merging the implementation PR is itself the ship signal, the implementation workflow runs it before that merge. While feature folders written with 0.1.0 await modernization, it runs with `--pending` and the maintainer triages their questions too ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)).
+The handoff names the project's ship signal: the event that makes the change live, such as the implementation PR merging, a release, or a feature flag reaching everyone. Whoever fires the ship signal runs the release check first: `python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product {feature}/{change} --level release` must exit 0 (`SKILL.md`, Release Check). If merging the implementation PR is itself the ship signal, the implementation workflow runs it before that merge. When a delivery-plan step fires the ship signal, the handoff carries both checks, the change's and the step's, `python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product roadmap.md#<step> --level release`, with the step taken from the ship signal it names; both must exit 0. While feature folders written with 0.1.0 await modernization, each check runs with `--pending` and the maintainer triages their questions too, reading their 0.1.0 question tables by hand ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)). The handoff carries that note, since the implementation workflow may fire the signal.
 
 When the signal fires, a Shipped entry in the feature log records it with its evidence, and canonization follows ([canonization.md](canonization.md)).
 
@@ -116,9 +116,13 @@ New code for this change carries `@feature {feature}`, or sits under `features/{
 
 ## Ship signal
 
-<The project's ship signal.> Before firing it, run `python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product {feature}/{change} --level release`<, with one `--pending` for each feature folder written with 0.1.0 still awaiting modernization, if any>; it must exit 0. If merging the implementation PR is the ship signal, run it before that merge.
+<The project's ship signal.> Before firing it, run `python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product {feature}/{change} --level release`; it must exit 0. If merging the implementation PR is the ship signal, run it before that merge.
 
-Open release-level questions, as of `<sha>`, the commit this handoff was sent from:
+<If a delivery-plan step fires the ship signal: roadmap.md#<step>, the step the signal executes.> This signal executes the delivery-plan step `roadmap.md#<step>`, so run both checks: the change's, above, and the step's, `python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product roadmap.md#<step> --level release`. Both must exit 0.
+
+<If any feature folder written with 0.1.0 still awaits modernization:> Run each check with one `--pending` for each feature folder written with 0.1.0 still awaiting modernization: <the folders>. The checks skip their 0.1.0 rows, so before firing, the maintainer reads the 0.1.0 question tables in those folders by hand and triages any question that might hold the change or the step. See the skill's `references/open-questions.md#while-modernization-is-in-progress`.
+
+Open release-level questions, as of `<sha>`, the commit this handoff was sent from<, from both checks when a step fires the signal>:
 
 - <link and question, or "none">
 

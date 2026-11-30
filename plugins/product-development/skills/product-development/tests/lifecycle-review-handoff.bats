@@ -273,6 +273,28 @@ drop_row() {
   grep -q "the implementation workflow runs it before that merge" <<< "$text"
 }
 
+@test "the handoff carries both release checks when a delivery-plan step fires the ship signal" {
+  local text template ship
+  text=$(joined "$REFS/implementation-handoff.md")
+  grep -q "When a delivery-plan step fires the ship signal, the handoff carries both checks, the change's and the step's" <<< "$text"
+  template=$(section "$REFS/implementation-handoff.md" "Template")
+  ship=$(sed -n '/^## Ship signal$/,$p' <<< "$template" | tr -s '\n ' '  ')
+  grep -qF 'blocking docs/product {feature}/{change} --level release' <<< "$ship"
+  grep -qF 'blocking docs/product roadmap.md#<step> --level release' <<< "$ship"
+  grep -q "run both checks" <<< "$ship"
+  # The step comes from the ship signal the handoff names.
+  grep -qF '<If a delivery-plan step fires the ship signal: roadmap.md#<step>' <<< "$ship"
+}
+
+@test "the handoff template links the rules for a check run while modernization is in progress" {
+  local ship
+  ship=$(sed -n '/^## Ship signal$/,$p' <<< "$(section "$REFS/implementation-handoff.md" "Template")" | tr -s '\n ' '  ')
+  grep -qF -- 'one `--pending` for each feature folder written with 0.1.0' <<< "$ship"
+  grep -q "the maintainer reads the 0.1.0 question tables in those folders by hand" <<< "$ship"
+  grep -qF '`references/open-questions.md#while-modernization-is-in-progress`' <<< "$ship"
+  grep -qF '## While modernization is in progress' "$REFS/open-questions.md"
+}
+
 @test "the handoff stops at the boundary and leaves implementation to its own workflow" {
   local text
   text=$(joined "$REFS/implementation-handoff.md")
