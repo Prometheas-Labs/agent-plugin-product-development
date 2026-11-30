@@ -458,6 +458,22 @@ SCRIPT
   [[ "$output" == *"2 tags"* ]]
 }
 
+@test "a shell heredoc delimiter may start with a digit" {
+  put src/numbered.sh <<'SCRIPT'
+cat <<1EOF
+# @feature weekly-digest
+1EOF
+cat <<'2END'
+# @feature weekly-digest
+2END
+# @feature workspace-invitations
+SCRIPT
+  check src
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"1 tag"* ]]
+}
+
 @test "a shell here-string is not a heredoc" {
   put src/greet.sh <<'EOF'
 read -r name <<< "guest"

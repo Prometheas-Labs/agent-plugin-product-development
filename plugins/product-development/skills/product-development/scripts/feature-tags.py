@@ -243,8 +243,9 @@ def heredoc_delimiter(line: str, i: int) -> tuple[tuple[str, bool] | None, int]:
         else:
             word.append(c)
             j += 1
+    # Any word is a delimiter once quotes are removed, `<<1EOF` included.
     delimiter = "".join(word)
-    if not delimiter or not (delimiter[0].isalpha() or delimiter[0] == "_"):
+    if not delimiter:
         return None, i + 2
     return (delimiter, strip_tabs), j
 
