@@ -110,7 +110,9 @@ assert_index_links_resolve() {
   [ -n "$example" ]
   grep -q "Created" <<< "$example"
   grep -q "Deferred" <<< "$example"
+  grep -q "Canonized" <<< "$example"
   grep -q "Answered" <<< "$example"
+  grep -qF "Answered: [shared-calendars log, 2027-02-10 Decision](../../../log.md#2027-02-10-decision-extend-expired-invitations)" <<< "$example"
   grep -q "scripts/open-questions.py" <<< "$example"
 }
 
@@ -240,6 +242,75 @@ assert_index_links_resolve() {
   grep -qF '<a name="oq-1"></a>OQ-1' "$B/$moved"
   run "$OQ" check "$B"
   [ "$status" -eq 0 ]
+}
+
+@test "the worked example's links survive promotion, canonization and the answer" {
+  local moved="features/shared-calendars/changes/invite-expiry/PRD.md"
+  local archived="features/shared-calendars/changes/archive/2026-12-02-invite-expiry/PRD.md"
+
+  # 2. Promotion, with OQ-1 answered first.
+  sed -i.bak '/name="oq-1"/d' "$B/$INVITE" && rm "$B/$INVITE.bak"
+  mkdir -p "$B/features/shared-calendars/changes"
+  mv "$B/shaping/shared-calendars--invite-expiry" "$B/features/shared-calendars/changes/invite-expiry"
+  sed -i.bak 's#(\.\./shared-calendars--invite-expiry/PRD\.md#(../../features/shared-calendars/changes/invite-expiry/PRD.md#' "$B/$EXTEND"
+  sed -i.bak 's#(\.\./shared-calendars--extend-invitations/shaping\.md#(../../../../shaping/shared-calendars--extend-invitations/shaping.md#' "$B/$moved"
+  rm "$B/$EXTEND.bak" "$B/$moved.bak"
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ]
+
+  # 3. Canonization archives the change: both links move again, and the
+  # archived row's link is checked like any other.
+  mv "$B/features/shared-calendars/changes/invite-expiry" "$B/features/shared-calendars/changes/archive/2026-12-02-invite-expiry"
+  run "$OQ" index "$B"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"$EXTEND"*"invite-expiry/PRD.md#oq-2 does not resolve"* ]]
+  [[ "$output" == *"$archived"*"shaping.md#oq-1 does not resolve"* ]]
+  sed -i.bak 's#changes/invite-expiry/PRD\.md#changes/archive/2026-12-02-invite-expiry/PRD.md#' "$B/$EXTEND"
+  sed -i.bak 's#(\.\./\.\./\.\./\.\./shaping/#(../../../../../shaping/#' "$B/$archived"
+  rm "$B/$EXTEND.bak" "$B/$archived.bak"
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ]
+  refute_grep -q "changes/archive" <(index_block | grep -vF "Deferred from")
+  index_row "$EXTEND#oq-1" | grep -qF "Deferred from [invite-expiry OQ-2]($archived#oq-2)."
+  assert_index_links_resolve
+
+  # 4. The answer removes the target row; the archived row would point at a
+  # removed anchor until it links to the decision record instead.
+  sed -i.bak '/name="oq-1"/d' "$B/$EXTEND" && rm "$B/$EXTEND.bak"
+  run "$OQ" index "$B"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"$archived"*"shaping.md#oq-1 does not resolve"* ]]
+  printf '%s\n' '## 2027-02-10 Decision: extend expired invitations' > "$B/features/shared-calendars/log.md"
+  sed -i.bak 's#\[extend-invitations OQ-1\]([^)]*)#Answered: [shared-calendars log, 2027-02-10 Decision](../../../log.md\#2027-02-10-decision-extend-expired-invitations)#' "$B/$archived"
+  rm "$B/$archived.bak"
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ]
+  refute_grep -qF "invite-expiry/PRD.md" "$B/open-questions.md"
+  refute_grep -qF "$EXTEND" "$B/open-questions.md"
+  run "$OQ" check "$B"
+  [ "$status" -eq 0 ]
+}
+
+@test "reference-style question links are checked, count as back-links and render inline" {
+  sed -i.bak 's#\[invite-expiry OQ-2\](\.\./shared-calendars--invite-expiry/PRD\.md\#oq-2)#[invite-expiry OQ-2][oq-2]#' "$B/$EXTEND"
+  printf '\n%s\n' '[oq-2]: ../shared-calendars--invite-expiry/PRD.md#oq-2' >> "$B/$EXTEND"
+  sed -i.bak 's#\[extend-invitations OQ-1\](\.\./shared-calendars--extend-invitations/shaping\.md\#oq-1)#[extend-invitations OQ-1][target]#' "$B/$INVITE"
+  printf '\n%s\n' '[target]: ../shared-calendars--extend-invitations/shaping.md#oq-1' >> "$B/$INVITE"
+  rm "$B/$EXTEND.bak" "$B/$INVITE.bak"
+  grep -qF '[invite-expiry OQ-2][oq-2]' "$B/$EXTEND"
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ]
+  index_row "$EXTEND#oq-1" | grep -qF "Deferred from [invite-expiry OQ-2]($INVITE#oq-2)."
+  index_row "$INVITE#oq-2" | grep -qF "[$EXTEND#oq-1]($EXTEND#oq-1)"
+  assert_index_links_resolve
+
+  # A move that misses the definitions is caught.
+  mkdir -p "$B/features/shared-calendars/changes"
+  mv "$B/shaping/shared-calendars--invite-expiry" "$B/features/shared-calendars/changes/invite-expiry"
+  run "$OQ" check "$B"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"$EXTEND"*"invite-expiry/PRD.md#oq-2 does not resolve"* ]]
+  [[ "$output" == *"features/shared-calendars/changes/invite-expiry/PRD.md"*"shaping.md#oq-1 does not resolve"* ]]
 }
 
 @test "a product-wide release question blocks only its named target" {

@@ -78,13 +78,13 @@ The target gets its own row that links back to the original: its Question cell e
 - A question about one document stays in that document's open-questions table.
 - Product-wide questions go in `docs/product/open-questions.md`, an OKF concept of type `open-questions`. `scripts/init.sh` scaffolds it. A product-wide question names its targets; `this change` has no meaning there.
 - That file also carries a generated index of every open or deferred question in `docs/product/`, with its ID, blocking level, targets and link.
-- When a question is answered, it leaves its table and drops out of the index at the next regeneration. The answer goes into the spec (the change's PRD, TRD or deltas), an ADR, or the feature log as a Decision entry, so it has exactly one home. When a deferred question is answered at its target, the target's row goes; the original row goes too, in the same PR, unless its document is in the change archive, which keeps it as history.
+- When a question is answered, it leaves its table and drops out of the index at the next regeneration. The answer goes into the spec (the change's PRD, TRD or deltas), an ADR, or the feature log as a Decision entry, so it has exactly one home. When a deferred question is answered at its target, the target's row goes; the original row goes too, in the same PR, unless its document is in the change archive, which keeps it as history. A retained archive row would then link to a removed row, so the same PR records the answer as a Decision entry in the feature log (or in an ADR) and replaces the archived row's **Deferred to** link with `Answered: [<label>](<link to that entry>)`. The feature log never moves, so the link lasts.
 
-Questions in the change archive, `features/{feature}/changes/archive/`, are history. The index leaves them out and the checks ignore them.
+Questions in the change archive, `features/{feature}/changes/archive/`, are history. The index leaves them out and the checks ignore them, but their links to question anchors must still resolve.
 
 ## The index generator
 
-`scripts/open-questions.py` reads every product document in `docs/product/` except the reserved files (`index.md`, `log.md`, `README.md`, `AGENTS.md`) and the change archive.
+`scripts/open-questions.py` reads every product document in `docs/product/` except the reserved files (`index.md`, `log.md`, `README.md`, `AGENTS.md`). It skips the tables in the change archive but checks the links there.
 
 ```bash
 # Rewrite the index in docs/product/open-questions.md.
@@ -97,7 +97,7 @@ scripts/open-questions.py check docs/product
 scripts/open-questions.py blocking docs/product shared-calendars/invite-expiry --level design
 ```
 
-Every command first validates the tables and refuses to continue on any of these: a table with other columns, an ID without its matching anchor, a duplicate ID in one document, an unknown blocking level or resolution method, a deferral whose target is not a link to an open question row that links back, an approval without a real date and a link or issue or PR number for where it was given, `this change` outside a change directory, a question answered by measurement after shipping that blocks ratification or the handoff, or that is release-level and names anything but a delivery-plan step, and a link to a question anchor that does not resolve.
+Every command first validates the tables and refuses to continue on any of these: a table with other columns, an ID without its matching anchor, a duplicate ID in one document, an unknown blocking level or resolution method, a deferral whose target is not a link to an open question row that links back, an approval without a real date and a link or issue or PR number for where it was given, `this change` outside a change directory, a question answered by measurement after shipping that blocks ratification or the handoff, or that is release-level and names anything but a delivery-plan step, and a link to a question anchor that does not resolve, in any document. Links may be inline or reference-style (`[label][ref]` with a `[ref]: path#oq-N` definition).
 
 The index sits between two marker comments in `docs/product/open-questions.md`. Regeneration replaces everything between them, so running it twice changes nothing. The index copies each question's text, with its relative links rewritten to resolve from the register; the generator refuses to run if a link in the index would not resolve. A register without the markers gains an `## Index` section at its end. Regenerate the index in the same PR that adds, defers, answers or moves a question.
 
@@ -127,6 +127,14 @@ and records the deferral on the original:
 
 The check passes again just before the merge. The promotion PR moves the PRD to `features/shared-calendars/changes/invite-expiry/PRD.md`, so it updates both links: the back-link in the shaping document becomes `../../features/shared-calendars/changes/invite-expiry/PRD.md#oq-2`, and the PRD's link becomes `../../../../shaping/shared-calendars--extend-invitations/shaping.md#oq-1`. Had it missed one, the regeneration in the same PR would have refused to run and named the broken link. The index now lists both rows: the original as deferred, the target as open.
 
-**3. Answered.** Months later the maintainer shapes `extend-invitations` and decides: an organizer can extend an expired invitation once, by 7 days. The answer becomes a requirement in that change's PRD and delta, and the row leaves the shaping document's table. `invite-expiry` was canonized in the meantime, so its PRD sits in the change archive and keeps its deferred row as history. The next regeneration drops the question from the index.
+**3. Canonized.** `invite-expiry` ships, and the canonization PR archives it to `features/shared-calendars/changes/archive/2026-12-02-invite-expiry/`. The PRD moves again, so the PR updates both links again: the back-link becomes `../../features/shared-calendars/changes/archive/2026-12-02-invite-expiry/PRD.md#oq-2`, and the archived PRD's link gains a level, `../../../../../shaping/shared-calendars--extend-invitations/shaping.md#oq-1`. The archived PRD keeps OQ-2 as history; the index drops it and keeps the target row, which is still open.
 
-The skill's test fixture, `tests/fixtures/open-questions/`, holds these documents, and `tests/open-questions.bats` runs the generator against them.
+**4. Answered.** Months later the maintainer shapes `extend-invitations` and decides: an organizer can extend an expired invitation once, by 7 days. The answer becomes a requirement in that change's PRD and delta, and the row leaves the shaping document's table. The archived OQ-2 row would now link to a removed row, so the same PR adds a Decision entry, `## 2027-02-10 Decision: extend expired invitations`, to the feature log, `features/shared-calendars/log.md`, and points the archived row at it:
+
+```markdown
+| <a name="oq-2"></a>OQ-2 | Can an organizer extend an invitation that has expired? | design | this change | maintainer decision | Answered: [shared-calendars log, 2027-02-10 Decision](../../../log.md#2027-02-10-decision-extend-expired-invitations) | 2026-11-18, [promotion PR review](https://github.com/example/shared-calendars/pull/12#pullrequestreview-101) |
+```
+
+The next regeneration drops the question from the index.
+
+The skill's test fixture, `tests/fixtures/open-questions/`, holds these documents at step 2, and `tests/open-questions.bats` walks them through each later step.

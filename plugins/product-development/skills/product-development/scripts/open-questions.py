@@ -20,10 +20,11 @@ Every command first validates each open-questions table and every link to a
 question anchor (`#oq-N`), and exits 1 on any problem. A table is an
 open-questions table when it sits under an Open Questions heading, starts with
 ID and Question columns, or has a row with a question ID; its header must then
-match the columns exactly. The table format is in
-the skill's references/open-questions.md. Archived changes
-(`features/{feature}/changes/archive/`) are history: they are neither indexed
-nor validated, though links into them must still resolve.
+match the columns exactly. Links may be inline or reference-style. The table
+format is in the skill's references/open-questions.md. Archived changes
+(`features/{feature}/changes/archive/`) are history: their tables are neither
+indexed nor validated, but links to question anchors must resolve in every
+document, the archive included.
 """
 
 import argparse
@@ -49,6 +50,8 @@ APPROVAL_WHERE = re.compile(r"https?://\S|#\d+")
 QUESTION_FRAGMENT = re.compile(r"^oq-\d+$")
 EXTERNAL = re.compile(r"^[a-z][a-z0-9+.-]*:", re.IGNORECASE)
 LINK = re.compile(r"\[([^\]]*)\]\(([^)\s]+)\)")
+REF_LINK = re.compile(r"\[([^\]]*)\](?:\(([^)\s]+)\)|\[([^\]]*)\])")
+REF_DEF = re.compile(r"^ {0,3}\[([^\]]+)\]:\s*<?([^\s>]+)>?")
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 HEADING = re.compile(r"^ {0,3}#{1,6}\s+(.*?)[\s#]*$")
 QUESTION_ID = re.compile(r"\boq-\d+", re.IGNORECASE)
@@ -56,7 +59,7 @@ QUESTION_ID = re.compile(r"\boq-\d+", re.IGNORECASE)
 
 class Question:
     def __init__(self, path, line, qid, anchor, text, level, targets, resolution, deferred, approval,
-                 deferred_ref, text_links):
+                 deferred_ref, text_links, index_text):
         self.path = path
         self.line = line
         self.qid = qid
@@ -69,6 +72,7 @@ class Question:
         self.approval = approval
         self.deferred_ref = deferred_ref
         self.text_links = text_links
+        self.index_text = index_text
 
     @property
     def ref(self):
@@ -133,9 +137,41 @@ def rebase(rel, href):
     return bundle_relative(rel, href)
 
 
-def rebase_text(rel, text):
-    """Question text with its relative links rewritten for the register."""
-    return LINK.sub(lambda m: f"[{m.group(1)}]({rebase(rel, m.group(2))})", text)
+def references(text):
+    """Reference-style link definitions in a document, by lowercased label."""
+    refs = {}
+    for _, line in content_lines(text):
+        match = REF_DEF.match(line)
+        if match:
+            refs.setdefault(match.group(1).strip().lower(), match.group(2))
+    return refs
+
+
+def link_href(match, refs):
+    """The href of an inline link, or of a reference-style link whose label
+    is defined; None otherwise."""
+    label, inline, ref = match.groups()
+    if inline is not None:
+        return inline
+    return refs.get((ref or label).strip().lower())
+
+
+def single_link(cell, refs):
+    """The href of a cell that is exactly one link, or None."""
+    match = REF_LINK.fullmatch(cell)
+    return link_href(match, refs) if match else None
+
+
+def text_hrefs(text, refs):
+    return [href for href in (link_href(m, refs) for m in REF_LINK.finditer(text)) if href]
+
+
+def rebase_text(rel, text, refs):
+    """Question text with its links made inline and rewritten for the register."""
+    def inline(match):
+        href = link_href(match, refs)
+        return match.group(0) if href is None else f"[{match.group(1)}]({rebase(rel, href)})"
+    return REF_LINK.sub(inline, text)
 
 
 def unresolved(bundle, href):
@@ -152,7 +188,7 @@ def index_errors(bundle, questions):
     from the register."""
     errors = []
     for q in questions:
-        cells = f"[{q.ref}]({q.ref}) {deferred_cell(q)} {rebase_text(q.path, q.text)}"
+        cells = f"[{q.ref}]({q.ref}) {deferred_cell(q)} {q.index_text}"
         for match in LINK.finditer(cells):
             href = match.group(2)
             if not (EXTERNAL.match(href) or href.startswith("/")) and unresolved(bundle, href):
@@ -233,6 +269,7 @@ def is_question_table(heading, header, rows):
 def parse_questions(rel, text, errors):
     questions = []
     seen = set()
+    refs = references(text)
     for heading, number, header, rows in tables(list(content_lines(text))):
         if not is_question_table(heading, header, rows):
             continue
@@ -240,7 +277,7 @@ def parse_questions(rel, text, errors):
             errors.append(f"{rel}:{number}: open-questions table must have exactly the columns: {' | '.join(COLUMNS)}; found: {' | '.join(header)}")
             continue
         for row_number, row in rows:
-            question = parse_row(rel, row_number, split_row(row), errors)
+            question = parse_row(rel, row_number, split_row(row), refs, errors)
             if question is None:
                 continue
             if question.qid in seen:
@@ -250,7 +287,7 @@ def parse_questions(rel, text, errors):
     return questions
 
 
-def parse_row(rel, number, cells, errors):
+def parse_row(rel, number, cells, refs, errors):
     where = f"{rel}:{number}"
     if len(cells) != len(COLUMNS):
         errors.append(f"{where}: row has {len(cells)} cells, expected {len(COLUMNS)}")
@@ -277,8 +314,7 @@ def parse_row(rel, number, cells, errors):
     approval = "" if approval in EMPTY else approval
     deferred_ref = None
     if deferred:
-        link = LINK.fullmatch(deferred)
-        href = link.group(2) if link else ""
+        href = single_link(deferred, refs) or ""
         if EXTERNAL.match(href) or not QUESTION_FRAGMENT.match(href.partition("#")[2]):
             errors.append(f"{where}: {qid} Deferred to must be a link to the target question's row, like [label](path/to/doc.md#oq-1); found \"{deferred}\"")
             ok = False
@@ -314,8 +350,8 @@ def parse_row(rel, number, cells, errors):
         elif token.lower() == "this document":
             targets.append(rel)
         else:
-            link = LINK.fullmatch(token)
-            targets.append(bundle_relative(rel, link.group(2)) if link else token)
+            href = single_link(token, refs)
+            targets.append(bundle_relative(rel, href) if href else token)
     if not targets and ok:
         errors.append(f"{where}: {qid} must name what it blocks")
         ok = False
@@ -328,15 +364,17 @@ def parse_row(rel, number, cells, errors):
             ok = False
     if not ok:
         return None
-    text_links = [bundle_relative(rel, m.group(2)) for m in LINK.finditer(text) if not EXTERNAL.match(m.group(2))]
+    text_links = [bundle_relative(rel, h) for h in text_hrefs(text, refs) if not EXTERNAL.match(h)]
     return Question(rel, number, qid, anchor, text, level, targets, resolution, deferred, approval,
-                    deferred_ref, text_links)
+                    deferred_ref, text_links, rebase_text(rel, text, refs))
 
 
 def check_links(bundle, rel, text, errors):
+    """Every inline link or reference definition to a question anchor must resolve."""
     for number, line in content_lines(text):
-        for match in LINK.finditer(line):
-            href = match.group(2)
+        definition = REF_DEF.match(line)
+        hrefs = [definition.group(2)] if definition else [m.group(2) for m in LINK.finditer(line)]
+        for href in hrefs:
             if "#oq-" not in href or EXTERNAL.match(href):
                 continue
             path, _, fragment = href.partition("#")
@@ -350,10 +388,9 @@ def scan(bundle):
     errors = []
     questions = []
     for rel, path in documents(bundle):
-        if is_archived(rel):
-            continue
         text = path.read_text(encoding="utf-8")
-        questions.extend(parse_questions(rel, text, errors))
+        if not is_archived(rel):
+            questions.extend(parse_questions(rel, text, errors))
         check_links(bundle, rel, text, errors)
     questions.sort(key=lambda q: (q.path, q.number))
     check_deferrals(questions, errors)
@@ -375,11 +412,8 @@ def check_deferrals(questions, errors):
 
 
 def deferred_cell(question):
-    link = LINK.fullmatch(question.deferred)
-    if link:
-        target = bundle_relative(question.path, link.group(2))
-        return f"[{target}]({target})"
-    return question.deferred
+    target = question.deferred_ref
+    return f"[{target}]({target})" if target else "—"
 
 
 def render_index(questions):
@@ -390,7 +424,7 @@ def render_index(questions):
         for q in questions:
             lines.append(
                 f"| [{q.ref}]({q.ref}) | {q.level} | {', '.join(q.targets)} | "
-                f"{deferred_cell(q) if q.deferred else '—'} | {rebase_text(q.path, q.text)} |"
+                f"{deferred_cell(q)} | {q.index_text} |"
             )
     else:
         lines.append("No open or deferred questions.")
