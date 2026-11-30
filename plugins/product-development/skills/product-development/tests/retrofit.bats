@@ -260,6 +260,10 @@ example_inventory() {
   grep -q "stops at the promotion PR" <<< "$text"
   grep -q "no Shipped entry" <<< "$text"
   grep -q "stays Ratified" <<< "$text"
+  # The handoff still applies; only recording Shipped pauses.
+  grep -q "The handoff still applies" <<< "$text"
+  grep -qF "](implementation-handoff.md)" <<< "$text"
+  grep -q "The pause is at recording Shipped" <<< "$text"
 }
 
 @test "the finish commands regenerate both indexes before their checks" {
