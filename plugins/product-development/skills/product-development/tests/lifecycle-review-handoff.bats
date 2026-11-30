@@ -692,3 +692,9 @@ drop_row() {
 @test "docs/development.md lists this suite" {
   grep -qF "nix develop -c bats plugins/product-development/skills/product-development/tests/lifecycle-review-handoff.bats" "$REPO_ROOT/docs/development.md"
 }
+
+@test "the handoff lists open release questions from hand-reviewed 0.1.0 tables" {
+  local ref="$SCRIPT_DIR/references/implementation-handoff.md"
+  grep -qF 'before sending, to list any open release question that applies below, and again before firing' "$ref"
+  grep -qF 'and from the 0.1.0 question tables the maintainer reviewed by hand in the folders still awaiting modernization' "$ref"
+}

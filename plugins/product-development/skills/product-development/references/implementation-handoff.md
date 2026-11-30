@@ -120,9 +120,9 @@ New code for this change carries `@feature {feature}`, or sits under `features/{
 
 <If a delivery-plan step fires the ship signal: roadmap.md#<step>, the step the signal executes.> This signal executes the delivery-plan step `roadmap.md#<step>`, so run both checks: the change's, above, and the step's, `python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product roadmap.md#<step> --level release`. Both must exit 0.
 
-<If any feature folder written with 0.1.0 still awaits modernization:> Run each check with one `--pending` for each feature folder written with 0.1.0 still awaiting modernization: <the folders>. The checks skip their 0.1.0 rows, so before firing, the maintainer reads the 0.1.0 question tables in those folders by hand and triages any question that might hold the change or the step. See the skill's `references/open-questions.md#while-modernization-is-in-progress`.
+<If any feature folder written with 0.1.0 still awaits modernization:> Run each check with one `--pending` for each feature folder written with 0.1.0 still awaiting modernization: <the folders>. The checks skip their 0.1.0 rows, so the maintainer reads the 0.1.0 question tables in those folders by hand: before sending, to list any open release question that applies below, and again before firing, to triage any question that might hold the change or the step. See the skill's `references/open-questions.md#while-modernization-is-in-progress`.
 
-Open release-level questions, as of `<sha>`, the commit this handoff was sent from<, from both checks when a step fires the signal>:
+Open release-level questions, as of `<sha>`, the commit this handoff was sent from<, from both checks when a step fires the signal><, and from the 0.1.0 question tables the maintainer reviewed by hand in the folders still awaiting modernization>:
 
 - <link and question, or "none">
 
