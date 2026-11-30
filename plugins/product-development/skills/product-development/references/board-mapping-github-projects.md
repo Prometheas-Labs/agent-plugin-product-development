@@ -357,11 +357,12 @@ set_spec_state shared-calendars/invite-expiry "Shaping"
 The next commit to the default branch that touches `docs/product/` adds to `features/log.md`:
 
 ```markdown
-## 2026-11-03 Promotion PR closed without merging: shared-calendars/invite-expiry
+## 2026-11-03
 
-- Reason: The expiry window was undecided; organizers asked for a per-calendar setting.
-- PR: #214 (promotion PR for invitation expiry)
-- Outcome: Returned to shaping
+- **Promotion PR closed without merging:** shared-calendars/invite-expiry
+  - Reason: The expiry window was undecided; organizers asked for a per-calendar setting.
+  - PR: #214 (promotion PR for invitation expiry)
+  - Outcome: Returned to shaping
 ```
 
 ### In review again
@@ -405,11 +406,12 @@ set_spec_state shared-calendars/invite-expiry "Ratified"
 The project's ship signal is a release reaching all users. Release 2.4.0 does, with the implementation from PR #231 (build invitation expiry). Nothing moves yet: the repository still says Ratified. PR #236 (record invite-expiry shipped) adds the Shipped entry to `features/shared-calendars/log.md`:
 
 ```markdown
-## 2026-11-24 Shipped: invite-expiry
+## 2026-11-24
 
-- Change: invite-expiry
-- Ship signal: Release 2.4.0 reached all users.
-- Evidence: https://github.com/example-org/calendar/releases/tag/v2.4.0
+- **Shipped:** invite-expiry
+  - Change: invite-expiry
+  - Ship signal: Release 2.4.0 reached all users.
+  - Evidence: https://github.com/example-org/calendar/releases/tag/v2.4.0
 ```
 
 Once #236 merges, the agent proposes Shipped, citing the entry, and once the maintainer approves:

@@ -587,7 +587,7 @@ Promotion PR #230 (calendar-links/embed): commit 2a4c6e8: Closes #301" ] \
 }
 
 @test "GitHub Projects walkthrough labels the closed promotion PR in its lineage entry" {
-  grep -qxF -- '- PR: #214 (promotion PR for invitation expiry)' "$GITHUB"
+  grep -qxF -- '  - PR: #214 (promotion PR for invitation expiry)' "$GITHUB"
 }
 
 @test "GitHub Projects walkthrough covers each transition against an example board" {
