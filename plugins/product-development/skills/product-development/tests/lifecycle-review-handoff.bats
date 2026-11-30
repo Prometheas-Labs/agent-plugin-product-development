@@ -308,6 +308,20 @@ drop_row() {
   grep -q '^\*\*Gate:\*\* Do not start implementation until the handoff has been sent' <<< "$text"
 }
 
+@test "workflow selection routes by approved inputs and sends unfinished artifacts back to their own workflow" {
+  local skill="$SCRIPT_DIR/SKILL.md"
+  grep -qxF '| PRD or TRD drafted, not yet approved | Requirements: finish its review and approval |' "$skill"
+  grep -qxF '| PRD and TRD approved, no stories yet | User Stories |' "$skill"
+  grep -qxF '| Stories drafted, not yet approved, or without acceptance criteria | User Stories: finish them |' "$skill"
+  grep -qxF '| Stories approved, with acceptance criteria defined | BDD Scenarios |' "$skill"
+  grep -qxF '| Scenarios drafted, not yet approved | BDD Scenarios: finish their review and approval |' "$skill"
+  refute_grep -qF '| PRD exists, needs decomposition |' "$skill"
+  refute_grep -qF '| Stories exist, needs testable criteria |' "$skill"
+  # The rows agree with the workflows' own triggers.
+  grep -qx '\*\*Trigger:\*\* PRD and TRD are reviewed and stable.' "$skill"
+  grep -qx '\*\*Trigger:\*\* User stories have acceptance criteria defined.' "$skill"
+}
+
 @test "the lifecycle map and workflow selection place the handoff before implementation" {
   local skill="$SCRIPT_DIR/SKILL.md" map
   map=$(sed -n '/^## Lifecycle Map/,/^## Stages/p' "$skill")

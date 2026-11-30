@@ -376,7 +376,7 @@ All product documentation follows a three-tier hierarchy. See `docs/product/READ
 
 ## Workflow Selection
 
-Not every feature starts at the beginning. Match the entry point to the current state:
+Not every feature starts at the beginning. Match the entry point to the current state. Route by the gates already passed: a workflow starts only when its inputs are approved, and an unfinished artifact goes back to the workflow that produces it.
 
 | Starting point | Enter at |
 |---------------|----------|
@@ -385,8 +385,11 @@ Not every feature starts at the beginning. Match the entry point to the current 
 | Early idea nobody is shaping yet | Record it in `ideas/` |
 | Vague idea, no clarity on approach | Discovery and Design |
 | Clear requirements, needs documentation | Requirements after Foundation Gate |
-| PRD exists, needs decomposition | User Stories |
-| Stories exist, needs testable criteria | BDD Scenarios |
+| PRD or TRD drafted, not yet approved | Requirements: finish its review and approval |
+| PRD and TRD approved, no stories yet | User Stories |
+| Stories drafted, not yet approved, or without acceptance criteria | User Stories: finish them |
+| Stories approved, with acceptance criteria defined | BDD Scenarios |
+| Scenarios drafted, not yet approved | BDD Scenarios: finish their review and approval |
 | Discovery suggests the work may evolve an existing feature | Discovery and Design: classify the work first |
 | Approved change in `shaping/`, not yet ratified | Promotion |
 | Ratified change in `features/{feature}/changes/`, handoff not sent | Handoff |
