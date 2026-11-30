@@ -220,6 +220,21 @@ EOF
   grep -qF 'okf-validate.py docs/product' <<< "$text"
 }
 
+@test "a folder in which nothing shipped stays unconverted, its originals kept, until the maintainer rules" {
+  local text
+  text=$(joined "$REF")
+  grep -q "If nothing in the folder shipped, it stays unconverted" <<< "$text"
+  grep -q "outside the scoped check" <<< "$text"
+  grep -q "until the maintainer rules where its originals are preserved" <<< "$text"
+  grep -q "Nothing retires or rewrites its originals" <<< "$text"
+  # Once ruled, its requirements are shaped as the feature's first change.
+  grep -q "the feature's first change" <<< "$text"
+  grep -q "no \`x-amends\`" <<< "$text"
+  grep -q "no existing spec as their base" <<< "$text"
+  # No default that retires the originals.
+  refute_grep -q "originals retire under step 7" <<< "$text"
+}
+
 @test "engineering references stay outside docs/product/" {
   grep -q "stay outside \`docs/product/\`" <<< "$(joined "$REF")"
 }
