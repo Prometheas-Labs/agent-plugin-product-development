@@ -193,6 +193,10 @@ assert_index_links_resolve() {
   sed -n '2,/^---$/p' "$SCRIPT_DIR/SKILL.md" | grep -q '^description: .*run the pre-ship Release Check'
 }
 
+@test "the skill description triggers on executing a delivery-plan step" {
+  sed -n '2,/^---$/p' "$SCRIPT_DIR/SKILL.md" | grep -q '^description: .*execute a delivery-plan step (for example a rollout)'
+}
+
 @test "IDs are allocated from history that follows the document across moves" {
   local text
   text=$(joined "$REF")
