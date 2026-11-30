@@ -510,6 +510,21 @@ MD
   [[ "$output" == *"open-questions.md#oq-2  release"* ]]
 }
 
+@test "a Blocks target matches GitHub's anchor for a heading with inline code" {
+  # GitHub keeps a code span's text as written: angle brackets and underscores
+  # inside code are not HTML tags or emphasis.
+  sed -i.bak 's/^## Invitation extension$/## Call `__init__` with `Promise<Result>` and _care_/' "$B/roadmap.md"
+  sed -i.bak 's/roadmap.md#invitation-extension/roadmap.md#call-__init__-with-promiseresult-and-care/' "$B/open-questions.md"
+  rm "$B/roadmap.md.bak" "$B/open-questions.md.bak"
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ] || { echo "status $status: $output" >&2; return 1; }
+  run "$OQ" check "$B"
+  [ "$status" -eq 0 ] || { echo "status $status: $output" >&2; return 1; }
+  run "$OQ" blocking "$B" roadmap.md#call-__init__-with-promiseresult-and-care --level release
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"open-questions.md#oq-2  release"* ]]
+}
+
 @test "a Blocks target naming a missing document fails the check" {
   sed -i.bak 's/| roadmap.md#invitation-extension |/| rollout-plan.md#invitation-extension |/' "$B/open-questions.md"
   rm "$B/open-questions.md.bak"
@@ -977,4 +992,40 @@ expect_refused() {
     grep -qF "rows of tables still in the 0.1.0 format are skipped" <<< "$text"
     refute_grep -qF "skip features/FEATURE/" <<< "$text"
   done
+}
+
+@test "heading anchors match GitHub's for common heading shapes" {
+  run python3 -B - "$OQ" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("oq", sys.argv[1])
+oq = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(oq)
+cases = {
+    "Plain heading": "plain-heading",
+    "_em_ and __strong__": "em-and-strong",
+    "*em* and **strong**": "em-and-strong",
+    "[Docs](https://example.com)": "docs",
+    "snake_case": "snake_case",
+    "<kbd>Enter</kbd>": "enter",
+    "Call `__init__` with `Promise<Result>`": "call-__init__-with-promiseresult",
+    "``Promise<Result>``": "promiseresult",
+    "What if `count` < `min` or `count` > `max`?": "what-if-count--min-or-count--max",
+    "Keep a < b and c > d": "keep-a--b-and-c--d",
+    "A <span class=\"x\">tagged</span> word": "a-tagged-word",
+    "Run <span title=\"`x`\">now</span>": "run-now",
+    "Call _`run`_": "call-run",
+    "Call [`run`](guide.md)": "call-run",
+    "Step <!-- note --> one": "step--one",
+    "Escaped \\`tick\\` stays": "escaped-tick-stays",
+    "Run ``a `b` c`` now": "run-a-b-c-now",
+    "Odd `a`` runs": "odd-a-runs",
+    "Use [`npm install`](https://example.com)": "use-npm-install",
+    "Use _the `cache` key_": "use-the-cache-key",
+    "Use __the `cache` key__": "use-the-cache-key",
+}
+bad = [(h, oq.slug(h), want) for h, want in cases.items() if oq.slug(h) != want]
+print(bad)
+sys.exit(1 if bad else 0)
+PY
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
 }

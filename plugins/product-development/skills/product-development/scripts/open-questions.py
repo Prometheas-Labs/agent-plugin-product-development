@@ -321,10 +321,28 @@ def rebase_text(rel, text, refs):
 def slug(heading):
     """A heading's anchor as GitHub generates it: from the rendered text, so
     link targets, HTML tags and emphasis markers drop out, while underscores
-    inside words stay."""
-    text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", heading.strip())
-    text = re.sub(r"<[^>]+>", "", text)
+    inside words stay. A code span keeps its text as written."""
+
+    # Set each code span aside behind a placeholder, so the rules below see a
+    # link or emphasis that wraps code whole but never touch the code itself.
+    code = []
+
+    def hold(match):
+        code.append(match.group(2))
+        return f"\x00{len(code) - 1}\x00"
+
+    # An escaped backtick is text, not a code fence. A code span opens and
+    # closes with backtick runs of the same length.
+    text = heading.strip().replace("\\`", "\x01")
+    text = re.sub(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)", hold, text)
+    text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", text)
+    text = re.sub(r"<!--.*?-->", "", text)
+    # Only real tags: a letter or "/" right after "<", so a comparison such as
+    # "a < b and c > d" is text, not a tag. A tag goes whole, attributes and
+    # any backticks inside them included.
+    text = re.sub(r"</?[A-Za-z][A-Za-z0-9-]*(?:\s[^<>]*)?/?>", "", text)
     text = re.sub(r"(?<![\w_])(_{1,2})(?=\S)(.+?)(?<=\S)\1(?![\w_])", r"\2", text)
+    text = re.sub(r"\x00(\d+)\x00", lambda m: code[int(m.group(1))], text)
     return re.sub(r"[^\w\- ]", "", text.lower()).replace(" ", "-")
 
 
