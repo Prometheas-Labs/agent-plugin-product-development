@@ -109,8 +109,8 @@ stage_fixture() {
   [ -n "$skill" ]
   grep -q "on the default branch before canonization starts" <<< "$skill"
   grep -q "reuse it" <<< "$skill"
-  # Neither SKILL.md output names the Shipped entry as a canonization PR output.
-  refute_grep -q "^\*\*Output:\*\*.*Shipped" <<< "$skill"
+  # The Shipped entry is not a canonization PR output.
+  refute_grep -q "entries for Shipped and Canonized" <<< "$skill"
   grep -q "^\*\*Output:\*\* The Shipped entry on the default branch, then the canonization PR" <<< "$skill"
   board=$(joined "$SCRIPT_DIR/references/board-mapping.md")
   grep -q "the item moves once that entry is on the default branch" <<< "$board"

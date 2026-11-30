@@ -10,7 +10,7 @@ Implementation is not part of it. The handoff ([implementation-handoff.md](imple
 
 Each project names its ship signal: the event that makes a change live, such as the implementation PR merging, a release, or a feature flag reaching everyone. Before it fires, whoever fires it runs the Release Check (`SKILL.md`, Release Check).
 
-When it fires, record a Shipped entry in the feature log, `features/{feature}/log.md`, with the signal and a link to its evidence. The entry is how a reader tells a Shipped change from a Ratified one, since both sit in `changes/{change}/`, so the state survives a restart: an agent that picks the work up later reads the log, not a chat. Write it in the commit or PR that records the signal, with the maintainer's approval, as for any write to GitHub.
+When it fires, record a Shipped entry in the feature log, `features/{feature}/log.md`, with the signal and a link to its evidence. The entry is how a reader tells a Shipped change from a Ratified one, since both sit in `changes/{change}/`, so the state survives a restart: an agent that picks the work up later reads the log, not a chat. Land it on the default branch when the signal fires, before canonization starts, in a commit or PR of its own, with the maintainer's approval, as for any write to GitHub. Until it lands the change is still Ratified ([board-mapping.md](board-mapping.md)). If the feature log already has a Shipped entry for the change, reuse it: canonization resumed after a restart never records the signal twice.
 
 ```markdown
 ## 2027-03-01
@@ -21,11 +21,11 @@ When it fires, record a Shipped entry in the feature log, `features/{feature}/lo
   - Evidence: [release 4.4](https://example.com/releases/4.4), which includes implementation PR #148
 ```
 
-Link evidence that outlives canonization: a release, a merged implementation PR, a flag change record. The change is now Shipped, and canonization is due. Several Shipped changes to one feature are canonized one at a time, in the order they shipped.
+Link evidence that outlives canonization: a release, a merged implementation PR, a flag change record. Once the entry lands, the change is Shipped, and canonization is due. Several Shipped changes to one feature are canonized one at a time, in the order they shipped.
 
 ## The five steps
 
-The agent drafts each step and the maintainer decides. Work on a branch for the canonization PR; nothing is applied to the default branch until that PR merges.
+Canonization starts once the Shipped entry is on the default branch. The agent drafts each step and the maintainer decides. Work on a branch for the canonization PR; nothing is applied to the default branch until that PR merges.
 
 ### 1. Coverage check
 
@@ -105,7 +105,7 @@ The `availability` feature of a shared-calendar product lets members see when ot
 
 The overlap check at `working-hours`' promotion PR reported `FR-02`, and the maintainer ordered `tentative-events` first. `tentative-events` shipped and was canonized on 2027-02-01, so `FR-02` now ends with "A tentative event shows as a tentative block."
 
-**The ship signal.** Release 4.4 reaches all users. The feature log gets the Shipped entry shown in [The ship signal](#the-ship-signal), linking the release, which includes implementation PR #148. `working-hours` is Shipped and stays in `changes/working-hours/`.
+**The ship signal.** Release 4.4 reaches all users. A commit to the default branch adds the Shipped entry shown in [The ship signal](#the-ship-signal) to the feature log, linking the release, which includes implementation PR #148. `working-hours` is Shipped and stays in `changes/working-hours/`.
 
 **1. Coverage check.** Implementation PR #148 and the release notes show what went live. The agent proposes, and the maintainer decides:
 

@@ -222,7 +222,7 @@ Release questions can also name a delivery-plan step, by path and anchor. Before
 
 **Trigger:** The project's ship signal fires for a ratified change: the event the project names as making a change live, such as the implementation PR merging, a release, or a feature flag reaching everyone.
 
-**Process:** Record a Shipped entry in the feature log with the signal and its evidence; the change stays in `docs/product/features/{feature}/changes/{change}/` and is now Shipped. Then canonize it, following `references/canonization.md`:
+**Process:** Record a Shipped entry in the feature log with the signal and its evidence, and land it on the default branch before canonization starts; the change stays in `docs/product/features/{feature}/changes/{change}/` and is now Shipped. If the feature log already has a Shipped entry for the change, reuse it. Then canonize it, following `references/canonization.md`:
 
 1. **Coverage check:** account for each requirement and scenario as shipped, changed or deferred. A change in meaning needs the maintainer's approval; each deferred item becomes a shaping item. Reconcile the deltas with the accounting; the ratified deltas stay as they were.
 2. **Base check:** rebase any delta whose base text has drifted, with the maintainer's confirmation of any change in meaning.
@@ -232,7 +232,7 @@ Release questions can also name a delivery-plan step, by path and anchor. Before
 
 `references/changes-and-deltas.md` defines the delta contract the workflow consumes.
 
-**Output:** The canonization PR: the updated feature spec, stories and scenarios at the feature root; the archived change; shaping items for deferred work; feature-log entries for Shipped and Canonized.
+**Output:** The Shipped entry on the default branch, then the canonization PR: the updated feature spec, stories and scenarios at the feature root; the archived change; shaping items for deferred work; the Canonized feature-log entry.
 
 **Gate:** Opening the canonization PR waits for the maintainer's approval. The maintainer confirms any change in meaning, any deferred item and any rebased delta before it merges. Run the base check again just before it merges.
 
