@@ -80,7 +80,7 @@ stage_fixture() {
   text=$(joined "$REF")
   grep -q "move the story and scenario files the reconciled deltas list to the feature root" <<< "$text"
   grep -qF 'changes/archive/YYYY-MM-DD-{change}/' <<< "$text"
-  grep -q "with the ratified deltas intact" <<< "$text"
+  grep -q "The ratified deltas keep their payloads" <<< "$text"
   grep -q "The change is now Canonized" <<< "$text"
   grep -qF 'okf-profile.py" index docs/product' <<< "$text"
 }
@@ -156,6 +156,21 @@ stage_fixture() {
     grep -q "reconciled deltas" <<< "$text"
     grep -qF "references/canonization.md" <<< "$text"
   done
+}
+
+@test "archiving keeps the ratified payloads, rebases question links both ways and checks the open-questions index" {
+  local archive
+  archive=$(sed -n '/^### 4\. Archive the change/,/^### 5\./p' "$REF" | tr -s '\n ' '  ')
+  grep -q "The ratified deltas keep their payloads" <<< "$archive"
+  grep -q "Links into the change" <<< "$archive"
+  grep -q "back-links in the target rows of approved deferrals" <<< "$archive"
+  grep -q "Links out of the archived change" <<< "$archive"
+  grep -qF 'python3 "<skill-dir>/scripts/open-questions.py" index docs/product' <<< "$archive"
+  grep -qF 'python3 "<skill-dir>/scripts/open-questions.py" check docs/product' <<< "$archive"
+  grep -qF 'python3 "<skill-dir>/scripts/okf-profile.py" check docs/product' <<< "$archive"
+  refute_grep -q "change nothing else" <<< "$archive"
+  # The canonization PR carries the regenerated open-questions index too.
+  grep -q "the regenerated OKF and open-questions indexes" "$REF"
 }
 
 @test "the canonization PR waits for approval and records the accounting" {

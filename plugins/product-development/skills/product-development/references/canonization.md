@@ -75,9 +75,25 @@ A lineage change may empty another feature's bundle; [feature-bundles.md](featur
 
 ### 4. Archive the change
 
-Move what is left of the change to `changes/archive/YYYY-MM-DD-{change}/`, dated the day of canonization, with the ratified deltas intact. Set every document's OKF `status` in the archived change from `stable` to `deprecated`; change nothing else. Deferred story and scenario files stay in the archive, where the shaping item's copies came from.
+Move what is left of the change to `changes/archive/YYYY-MM-DD-{change}/`, dated the day of canonization. The ratified deltas keep their payloads: every `Text:`, `New text:` and base text stays as ratified, never the reconciled or rebased text, so the archive shows what the maintainer approved. Deferred story and scenario files stay in the archive, where the shaping item's copies came from. In the archived documents, set OKF `status` from `stable` to `deprecated`, and change no wording.
 
-The change is now Canonized. Regenerate the indexes from the project root, `python3 "<skill-dir>/scripts/okf-profile.py" index docs/product`, and run the profile checks.
+The move breaks relative links in both directions, so the same PR updates them; a rebased link changes its path, never its label or the text around it:
+
+- **Links into the change** from the rest of the bundle, including the back-links in the target rows of approved deferrals, whose `Deferred from` link points at a question row in the change.
+- **Links out of the archived change**, which gain one directory level, including the **Deferred to** links of its deferred rows, which must still reach their open target rows ([open-questions.md](open-questions.md#deferral)).
+
+The open-questions worked example walks both links through this move ([open-questions.md](open-questions.md#worked-example), step 3).
+
+The change is now Canonized. From the project root, regenerate the indexes, then check them, so a link the move broke or a stale index fails here instead of on the default branch:
+
+```bash
+python3 "<skill-dir>/scripts/open-questions.py" index docs/product
+python3 "<skill-dir>/scripts/okf-profile.py" index docs/product
+python3 "<skill-dir>/scripts/open-questions.py" check docs/product
+python3 "<skill-dir>/scripts/okf-profile.py" check docs/product
+```
+
+The open-questions index drops the archived change's rows, since the change archive is history, and keeps their open target rows. The generator refuses to run while any question link does not resolve.
 
 ### 5. Write the feature-log entry
 
@@ -93,7 +109,7 @@ Write "Nothing deferred." in the outcome when nothing was, and leave out a field
 
 ## The canonization PR
 
-One PR canonizes one change. It holds the applied deltas, the moved files, the archived change, the shaping items for deferrals, the Canonized log entry and the regenerated indexes. Its body holds the coverage table, the base-check result with any rebased unit, and the list of shaping items.
+One PR canonizes one change. It holds the applied deltas, the moved files, the archived change with its rebased links, the links into it, the shaping items for deferrals, the Canonized log entry and the regenerated OKF and open-questions indexes. Its body holds the coverage table, the base-check result with any rebased unit, and the list of shaping items.
 
 Opening it waits for the maintainer's approval, like every write to GitHub (`SKILL.md`, GitHub Writes). The maintainer confirms any change in meaning, any deferred item and any rebased delta before it merges, and the base check runs again just before the merge. When the project tracks changes on a board, the merge moves the change's item to Canonized ([board-mapping.md](board-mapping.md)).
 
