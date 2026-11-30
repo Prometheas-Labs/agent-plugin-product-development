@@ -40,10 +40,14 @@ A feature lives in its own feature bundle, `docs/product/features/{feature}/`, i
 
 1. **Shaping.** The change is drafted in `shaping/{feature}--{change}/`. The shaping document and the PRD hold the change's provenance: affected consumers, compatibility constraints, who decided what and when, evidence with the claim each source supports, rejected alternatives, and non-goals and boundaries for the delivery team (`references/changes-and-deltas.md`, Provenance). A change to an existing feature names it with `x-amends: {feature}`; the ratified feature spec stays in force while the change is worked out.
 2. **Ratification.** The maintainer merges the promotion PR, after the overlap check. The change moves to `features/{feature}/changes/{change}/`. The merge is the approval record.
-3. **Shipped.** Each project names its ship signal, the event that makes a change live. When it fires, a feature-log entry records the evidence. The change stays in `changes/{change}/`.
-4. **Canonization.** After the base check, the deltas are applied to the feature spec, the story and scenario files the reconciled deltas list move to the feature root, the change moves to `changes/archive/YYYY-MM-DD-{change}/` with its ratified deltas' content intact and its documents' `status` set to `deprecated`, and a feature-log entry records the outcome. Deferred requirements become shaping items. The change is now Canonized. The step-by-step workflow comes with #21 (canonize shipped changes into the feature spec).
+3. **Implementation and Shipped.** The handoff gives the ratified change to the implementation workflow, `delivery-engineering` or the project's own; this skill writes no implementation plan. Each project names its ship signal, the event that makes a change live. When it fires, a Shipped entry in the feature log records the evidence, so the state survives a restart. The change stays in `changes/{change}/`.
+4. **Canonization.** After the base check, the deltas are applied to the feature spec, the story and scenario files the reconciled deltas list move to the feature root, the change moves to `changes/archive/YYYY-MM-DD-{change}/` with its ratified deltas' content intact and its documents' `status` set to `deprecated`, and a feature-log entry records the outcome. Deferred requirements become shaping items. The change is now Canonized. `references/canonization.md` holds the workflow step by step: a coverage check that accounts for each requirement and scenario as shipped, changed or deferred, with the maintainer's approval for any change in meaning; the base check; applying the reconciled deltas; archiving the change; and the Canonized log entry.
 
 A change withdrawn before it ships is Dropped: its directory is deleted and the lineage log records why.
+
+### Execution plans stay out of Git
+
+Execution plans stay out of Git. They describe how one piece of work gets done and go stale once it merges, so they are not product documents and have no OKF type. `delivery-engineering` uses the PR body as the plan. What outlives the work has a home of its own: change-scoped design in the change's TRD, ship order and conditions in the product's delivery plan, decisions in an ADR or the feature log, and product questions in the open-questions register.
 
 ### Parallel changes
 

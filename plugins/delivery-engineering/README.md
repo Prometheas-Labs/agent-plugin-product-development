@@ -20,20 +20,21 @@ its coordination state is recorded. It hosts a family of skills:
 
 This plugin does **not** decide *what* to build or *why*. Product definition —
 product constitution and vision, PRDs and TRDs, user stories, scenarios,
-acceptance criteria, and implementation *planning* — belongs to the
-[`product-development`](../product-development) plugin.
+and acceptance criteria — belongs to the
+[`product-development`](../product-development) plugin. Implementation
+planning belongs here: the pull-request body is the plan.
 
 The two plugins meet at one hand-off:
 
 ```text
 product-development                         delivery-engineering
-  idea → constitution → vision           →    approved plan → implementation
+  idea → constitution → vision           →    plan in the PR body → implementation
   → PRD → TRD → stories → scenarios            → review-gated delivery
-  → acceptance criteria → PLAN          ─┐    → merge → coordinate → ship
+  → ratification → HANDOFF              ─┐    → merge → coordinate → ship
                                          └──►  (starts here)
 ```
 
-`product-development` ends at an approved implementation plan.
+`product-development` ends at the handoff of a ratified change.
 `delivery-engineering` starts there.
 
 Also out of scope:

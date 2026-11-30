@@ -278,18 +278,18 @@ drop_row() {
   grep -qF "$CHANGE" <<< "$example"
 }
 
-@test "SKILL.md has a Handoff workflow between Promotion and Implementation Planning" {
+@test "SKILL.md has a Handoff workflow between Promotion and Implementation" {
   local skill="$SCRIPT_DIR/SKILL.md" promotion handoff planning
   promotion=$(grep -n "^### Promotion$" "$skill" | cut -d: -f1)
   handoff=$(grep -n "^### Handoff$" "$skill" | cut -d: -f1)
-  planning=$(grep -n "^### Implementation Planning$" "$skill" | cut -d: -f1)
+  planning=$(grep -n "^### Implementation$" "$skill" | cut -d: -f1)
   [ -n "$promotion" ]
   [ -n "$handoff" ]
   [ -n "$planning" ]
   [ "$promotion" -lt "$handoff" ]
   [ "$handoff" -lt "$planning" ]
   local text
-  text=$(sed -n '/^### Handoff$/,/^### Implementation Planning$/p' "$skill")
+  text=$(sed -n '/^### Handoff$/,/^### Implementation$/p' "$skill")
   grep -qF '`references/implementation-handoff.md`' <<< "$text"
   grep -qF -- "--level implementation" <<< "$text"
   grep -q '^\*\*Gate:\*\* Do not start implementation until the handoff has been sent' <<< "$text"
@@ -301,14 +301,14 @@ drop_row() {
   local promotion handoff planning
   promotion=$(grep -n "^Promotion " <<< "$map" | cut -d: -f1)
   handoff=$(grep -n "^Handoff " <<< "$map" | cut -d: -f1)
-  planning=$(grep -n "^Implementation Planning " <<< "$map" | cut -d: -f1)
+  planning=$(grep -n "^Implementation " <<< "$map" | cut -d: -f1)
   [ -n "$promotion" ]
   [ -n "$handoff" ]
   [ -n "$planning" ]
   [ "$promotion" -lt "$handoff" ]
   [ "$handoff" -lt "$planning" ]
   grep -qE '^\| Ratified change in `features/\{feature\}/changes/`, handoff not sent \| Handoff \|$' "$skill"
-  grep -q "^\*\*Trigger:\*\* The handoff has been sent" <<< "$(sed -n '/^### Implementation Planning$/,/^### Release Check$/p' "$skill")"
+  grep -q "^\*\*Trigger:\*\* The handoff has been sent" <<< "$(sed -n '/^### Implementation$/,/^### Release Check$/p' "$skill")"
 }
 
 # --- Downstream comments ---

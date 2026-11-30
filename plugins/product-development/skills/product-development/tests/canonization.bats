@@ -109,7 +109,7 @@ stage_fixture() {
   [ -n "$example" ]
   grep -q "FR-03" <<< "$example"
   grep -qF "scenarios/working-hours.feature" <<< "$example"
-  grep -q "Shipped:\*\* working-hours" <<< "$example"
+  grep -q "Shipped entry" <<< "$example"
   grep -q "Changed in meaning" <<< "$example"
   grep -qF "shaping/availability--travel-time-zones/" <<< "$example"
   grep -qF "changes/archive/2027-03-08-working-hours/" <<< "$example"
@@ -231,7 +231,7 @@ stage_fixture() {
 
 @test "the skill writes no implementation plan and keeps execution plans out of Git" {
   refute_grep -rq "docs/plans" "$SCRIPT_DIR/SKILL.md" "$SCRIPT_DIR/references" "$SCRIPT_DIR/docs" "$PLUGIN_ROOT/README.md"
-  refute_grep -q "^### Implementation Planning" "$SCRIPT_DIR/SKILL.md"
+  refute_grep -rq "Implementation Planning" "$SCRIPT_DIR/SKILL.md" "$SCRIPT_DIR/references" "$SCRIPT_DIR/docs" "$SCRIPT_DIR/templates"
   refute_grep -q "Delegate to \`writing-plans\`" "$SCRIPT_DIR/SKILL.md"
   grep -q "Execution plans stay out of Git" "$SCRIPT_DIR/SKILL.md"
   grep -q "Execution plans stay out of Git" "$SCRIPT_DIR/docs/METHODOLOGY.md"
