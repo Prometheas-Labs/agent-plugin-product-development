@@ -249,27 +249,72 @@ set_spec_state shared-calendars/invite-expiry "Shaping"
 
 ### In review
 
-The promotion PR #214 (promote invite-expiry) opens. Its body says `Refs #210`, with no closing keyword. `gh pr view 214 --json state` says `OPEN`. The agent proposes In review.
+The promotion PR #214 (promote invite-expiry) opens. Its body and its commit say `Refs #210`, with no closing keyword. The agent checks the evidence:
+
+```sh
+gh pr view 214 --json state --jq .state
+closing_refs 214
+```
+
+The first prints `OPEN`; `closing_refs` prints nothing. The agent proposes In review, and once the maintainer approves:
+
+```sh
+set_spec_state shared-calendars/invite-expiry "In review"
+```
 
 ### Promotion PR closed without merging
 
-The maintainer closes #214 without merging: the expiry window needs more work. The change is still in `shaping/`, so the agent proposes Shaping. The next commit to the default branch that touches `docs/product/` adds to `features/log.md`:
+The maintainer closes #214 without merging: the expiry window needs more work. The change is still in `shaping/`, so the agent proposes Shaping, and on approval runs:
+
+```sh
+set_spec_state shared-calendars/invite-expiry "Shaping"
+```
+
+The next commit to the default branch that touches `docs/product/` adds to `features/log.md`:
 
 ```markdown
 ## 2026-11-03 Promotion PR closed without merging: shared-calendars/invite-expiry
 
 - Reason: The expiry window was undecided; organizers asked for a per-calendar setting.
-- PR: #214
+- PR: #214 (promotion PR for invitation expiry)
 - Outcome: Returned to shaping
 ```
 
 ### In review again
 
-The reworked change opens as promotion PR #219 (promote invite-expiry, per-calendar window), again with `Refs #210`. The agent proposes In review.
+The maintainer reworks the change on #214's branch, adding a per-calendar expiry window, and reopens the original promotion PR:
+
+```sh
+gh pr reopen 214
+```
+
+The agent checks that #214 is open again and still closes nothing:
+
+```sh
+gh pr view 214 --json state --jq .state
+```
+
+```text
+OPEN
+```
+
+```sh
+closing_refs 214
+```
+
+`closing_refs` prints nothing. The agent proposes moving the item back to In review, and once the maintainer approves:
+
+```sh
+set_spec_state shared-calendars/invite-expiry "In review"
+```
 
 ### Ratified
 
-#219 merges, and the change is in `features/shared-calendars/changes/invite-expiry/`. The agent proposes Ratified. Issue #210 stays open because #219 does not close it.
+Just before the merge, the agent runs `closing_refs 214` once more, and it prints nothing. Then #214 merges, and the change is in `features/shared-calendars/changes/invite-expiry/`. The agent proposes Ratified. Issue #210 stays open because #214 does not close it. On approval:
+
+```sh
+set_spec_state shared-calendars/invite-expiry "Ratified"
+```
 
 ### Shipped
 

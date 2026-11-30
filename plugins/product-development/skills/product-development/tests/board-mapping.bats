@@ -319,6 +319,23 @@ load_helpers() {
   grep -q 'closing_refs "$pr"' <<< "$(sed -n '/^## Correcting drift/,/^## /p' "$GITHUB")"
 }
 
+@test "GitHub Projects walkthrough reopens the original promotion PR and moves it back to In review" {
+  local walkthrough again
+  walkthrough=$(sed -n '/^## Walkthrough/,$p' "$GITHUB")
+  again=$(sed -n '/^### In review again/,/^### /p' "$GITHUB")
+  grep -q 'gh pr reopen 214' <<< "$again"
+  grep -q 'gh pr view 214 --json state --jq .state' <<< "$again"
+  grep -q '^OPEN$' <<< "$again"
+  grep -q 'closing_refs 214' <<< "$again"
+  grep -q 'set_spec_state shared-calendars/invite-expiry "In review"' <<< "$again"
+  refute_grep -q '#219' "$GITHUB"
+  grep -q '#214 merges, and the change is in' <<< "$walkthrough"
+}
+
+@test "GitHub Projects walkthrough labels the closed promotion PR in its lineage entry" {
+  grep -qxF -- '- PR: #214 (promotion PR for invitation expiry)' "$GITHUB"
+}
+
 @test "GitHub Projects walkthrough covers each transition against an example board" {
   local section
   section=$(sed -n '/^## Walkthrough/,$p' "$GITHUB")
