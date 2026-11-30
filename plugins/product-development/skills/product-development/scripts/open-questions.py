@@ -321,10 +321,19 @@ def rebase_text(rel, text, refs):
 def slug(heading):
     """A heading's anchor as GitHub generates it: from the rendered text, so
     link targets, HTML tags and emphasis markers drop out, while underscores
-    inside words stay."""
-    text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", heading.strip())
-    text = re.sub(r"<[^>]+>", "", text)
-    text = re.sub(r"(?<![\w_])(_{1,2})(?=\S)(.+?)(?<=\S)\1(?![\w_])", r"\2", text)
+    inside words stay. A code span keeps its text as written."""
+
+    def rendered(prose):
+        prose = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", prose)
+        prose = re.sub(r"<[^>]+>", "", prose)
+        return re.sub(r"(?<![\w_])(_{1,2})(?=\S)(.+?)(?<=\S)\1(?![\w_])", r"\2", prose)
+
+    parts = re.split(r"(`+)(.+?)\1", heading.strip())
+    # re.split yields prose, then (fence, code) pairs, then prose again.
+    text = "".join(
+        rendered(part) if i % 3 == 0 else (part if i % 3 == 2 else "")
+        for i, part in enumerate(parts)
+    )
     return re.sub(r"[^\w\- ]", "", text.lower()).replace(" ", "-")
 
 

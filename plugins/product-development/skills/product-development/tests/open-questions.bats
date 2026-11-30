@@ -510,6 +510,21 @@ MD
   [[ "$output" == *"open-questions.md#oq-2  release"* ]]
 }
 
+@test "a Blocks target matches GitHub's anchor for a heading with inline code" {
+  # GitHub keeps a code span's text as written: angle brackets and underscores
+  # inside code are not HTML tags or emphasis.
+  sed -i.bak 's/^## Invitation extension$/## Call `__init__` with `Promise<Result>` and _care_/' "$B/roadmap.md"
+  sed -i.bak 's/roadmap.md#invitation-extension/roadmap.md#call-__init__-with-promiseresult-and-care/' "$B/open-questions.md"
+  rm "$B/roadmap.md.bak" "$B/open-questions.md.bak"
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ] || { echo "status $status: $output" >&2; return 1; }
+  run "$OQ" check "$B"
+  [ "$status" -eq 0 ] || { echo "status $status: $output" >&2; return 1; }
+  run "$OQ" blocking "$B" roadmap.md#call-__init__-with-promiseresult-and-care --level release
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"open-questions.md#oq-2  release"* ]]
+}
+
 @test "a Blocks target naming a missing document fails the check" {
   sed -i.bak 's/| roadmap.md#invitation-extension |/| rollout-plan.md#invitation-extension |/' "$B/open-questions.md"
   rm "$B/open-questions.md.bak"
