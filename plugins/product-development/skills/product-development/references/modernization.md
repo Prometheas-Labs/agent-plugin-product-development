@@ -25,7 +25,7 @@ If nothing in the folder shipped, it stays unconverted: leave it as it is, outsi
 
 The original PRD and TRD move byte for byte to `features/{feature}/changes/archive/YYYY-MM-DD-initial/`, where they serve as the feature's first change. The date is the original documents' created date, from the PRD's `**Created:**` header. 0.1.0 did not require that header; without it, use the date of the changelog's initial row, the one that records the initial version, else the date of the commit that created the PRD: `git log --diff-filter=A --follow --format=%as -- docs/product/features/{feature}/PRD.md | tail -1`. Move them with `git mv` and change nothing in them: their status fields, changelog tables and wording stay as written, as the record of what was approved under 0.1.0.
 
-They get no OKF front matter, so under OKF v0.3 they are not concepts, and the profile's `type` and `status` checks skip them. The profile skips only a Markdown file with no front matter directly in a dated `-initial` archive directory, and checks anything else there as usual ([okf-profile.md](okf-profile.md#files-in-the-bundle)). The archive's generated `index.md` lists them as archived originals, and a feature-log entry records the move: the Modernized entry (step 5).
+They get no OKF front matter, so under OKF v0.3 they are not concepts, and the profile's `type` and `status` checks skip them. The profile skips only these two files: a `PRD.md` or `TRD.md` with no front matter directly in a dated `-initial` archive that has no `deltas/`, when the feature log's Modernized entry links that archive. It checks anything else there as usual, and a PRD in a canonized change's archive too ([okf-profile.md](okf-profile.md#files-in-the-bundle)). The archive's generated `index.md` lists them as archived originals, and a feature-log entry records the move: the Modernized entry (step 5).
 
 Confirm each archived file is unchanged by comparing it with the original at the modernization PR's base: `git show <base>:docs/product/features/{feature}/PRD.md | cmp - <archived PRD>`.
 
@@ -84,7 +84,7 @@ Decision-ledger files become ADRs, for consequential decisions, or feature-log e
 
 Market and positioning details go to research notes in `docs/product/research/`, as [product-vision.md](product-vision.md#market-context-research-note) describes: segments, competitors, survey results, positioning claims. Name each note for when its evidence was gathered and record in it where the detail came from. The archived originals keep the detail as written; the feature spec and the shaping document don't repeat it.
 
-Finish the log with a Modernized entry, dated the day of the modernization PR. It records the move to the archive, what the feature spec covers, the change that carries the unbuilt work, the research notes written, each retired artifact with where its content went and the maintainer's approval, and the modernization PR. Put each mismatch ruling's Decision entry under the same date, before it.
+Finish the log with a Modernized entry, dated the day of the modernization PR. It records the move to the archive, linking it, what the feature spec covers, the change that carries the unbuilt work, where each live open question moved, the research notes written, each retired artifact with where its content went and the maintainer's approval, and the modernization PR. Put each mismatch ruling's Decision entry under the same date, before it.
 
 ### 6. Move plans out
 
@@ -119,8 +119,9 @@ python3 /tmp/okf-validate.py docs/product
 Before asking the maintainer to merge, confirm:
 
 - the original PRD and TRD sit in the archive, byte-identical;
-- the feature spec covers only shipped behavior;
-- each requirement that never shipped is in the change in `shaping/`;
+- the feature spec covers only shipped behavior, and each story and scenario at the feature root states only what shipped, with the rulings applied;
+- each requirement that never shipped is in the change in `shaping/`, and each story and scenario file it carries is listed in its delta;
+- each live open question has moved, and every link to it resolves;
 - each market detail is in a research note;
 - the log carries every changelog row and every mismatch ruling;
 - no plan remains;
@@ -130,7 +131,7 @@ The PR body holds the accounting, each mismatch with the maintainer's ruling, an
 
 ## Worked example
 
-The `event-reminders` feature of a shared-calendar product reminds members before events on a calendar they share. Under 0.1.0 its folder holds a PRD and a TRD, both `**Status:** Implemented` and created 2026-04-20, each with a two-row changelog; story `US-001`; and `scenarios/event-reminders.feature`. `docs/plans/2026-04-22-event-reminders.md` is the committed implementation plan. The PRD lists four requirements:
+The `event-reminders` feature of a shared-calendar product reminds members before events on a calendar they share. Under 0.1.0 its folder holds a PRD and a TRD, both `**Status:** Implemented` and created 2026-04-20, each with a two-row changelog; story `US-001`; and `scenarios/event-reminders.feature`. `docs/plans/2026-04-22-event-reminders.md` is the committed implementation plan. `docs/product/AGENTS.md` and `README.md` are as 0.1.0 installed them, with the project's own conventions added; setup rewrites them from the current templates and keeps those conventions. A second 0.1.0 folder, `features/calendar-sharing/`, waits for its own modernization PR; this PR's scoped check skips it, and its PRD has no `**Created:**` header, so its archive will take the date of its changelog's initial row, 2026-03-02. The event-reminders PRD lists four requirements:
 
 | ID | Requirement | What the code does |
 |----|-------------|--------------------|
@@ -147,7 +148,7 @@ Its Problem section also cites a March 2026 survey and says competing shared-cal
 
 **3. Rule.** FR-2 is a mismatch. The plan records a usability test in which five of six testers had forgotten a reminder that arrived 30 minutes ahead. The maintainer rules the code right, and FR-2 reads "The reminder arrives 10 minutes before the event starts." The ruling applies to `US-001`'s criterion and the lead-time scenario, which state 10 minutes and 13:50. The ruling is a Decision entry; it is not consequential, so no ADR.
 
-**4. Carry forward.** FR-4 starts `shaping/event-reminders--sms-reminders/`: a shaping document that quotes FR-4 and the PRD's privacy note, a draft delta that adds the requirement as FR-5, since FR-4 stays with the archive, and the split `US-001` and scenario file, each with its SMS item added back and listed in the delta as a `MODIFIED` whole-file unit. The PRD's open question on SMS consent, OQ-1, moves to the shaping document's Open Questions table, and the link to it from `US-001`'s SMS criterion is rebased from `../PRD.md#oq-1` to `../sms-reminders.md#oq-1`. The TRD's link to the question, `PRD.md#oq-1`, still resolves in the archive. It is not ratified; it needs its own promotion PR.
+**4. Carry forward.** FR-4 starts `shaping/event-reminders--sms-reminders/`: a shaping document that quotes FR-4 and the PRD's privacy note, a draft delta that adds the requirement as FR-5, since FR-4 stays with the archive, and the split `US-001` and scenario file, each with its SMS item added back and listed in the delta as a `MODIFIED` whole-file unit. The PRD's open question on SMS consent, OQ-1, moves to the shaping document's Open Questions table, and the link to it from `US-001`'s SMS criterion is rebased from `../PRD.md#oq-1` to `../sms-reminders.md#oq-1`. The TRD's link to the question, `PRD.md#oq-1`, still resolves in the archive. The change is not ratified; it needs its own promotion PR.
 
 **5. Convert.** The four changelog rows become four Recorded in 0.1.0 entries under 2026-04-20 and 2026-05-11. The survey and the competitor detail go to `research/2026-03-16-reminder-survey.md`.
 

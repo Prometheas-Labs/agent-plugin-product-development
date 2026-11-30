@@ -391,9 +391,9 @@ EOF
   # The glossary avoids "migration" and "upgrade" for modernization.
   refute_grep -qiE "\bmigrat|\bupgrad" "$REF"
   refute_grep -qiE "\bphase\b" "$REF"
-  # Every feature it names is the fixture's synthetic one or a placeholder.
+  # Every feature it names is one of the fixture's synthetic ones or a placeholder.
   local named
-  named=$(grep -oE 'features/[A-Za-z0-9{}<>_-]+' "$REF" | sort -u | grep -vxE 'features/(\{feature\}|event-reminders)' || true)
+  named=$(grep -oE 'features/[A-Za-z0-9{}<>_-]+' "$REF" | sort -u | grep -vxE 'features/(\{feature\}|event-reminders|calendar-sharing)' || true)
   [ -z "$named" ] || { echo "unexpected features: $named" >&2; return 1; }
   # Its only links outside the skill are example URLs.
   refute_grep -qE 'https?://' <<< "$(grep -oE 'https?://[^ )]+' "$REF" | grep -v '^https://example\.com' || true)"
