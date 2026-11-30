@@ -363,6 +363,23 @@ EOF
   grep -qF 'templates/AGENTS.md.tmpl' <<< "$text"
 }
 
+@test "finishing shows the validator with index and check, and when the board item reaches Shaping" {
+  # The first command block of the finishing section.
+  local block
+  block=$(awk '
+    /^## / { on = ($0 == "## Finishing the modernization PR") }
+    on && /^```/ { if (inside) exit; inside = 1; next }
+    on && inside' "$REF")
+  grep -qF 'okf-profile.py" index docs/product' <<< "$block"
+  grep -qF 'okf-profile.py" check --feature {feature} docs/product' <<< "$block"
+  grep -qF 'python3 /tmp/okf-validate.py docs/product' <<< "$block"
+  local text
+  text=$(joined "$REF")
+  grep -q "gets an item in Shaping after the modernization PR merges" <<< "$text"
+  grep -q "once the maintainer approves the board write" <<< "$text"
+  grep -qF '[board-mapping.md](board-mapping.md#board-moves)' <<< "$text"
+}
+
 @test "engineering references stay outside docs/product/" {
   grep -q "stay outside \`docs/product/\`" <<< "$(joined "$REF")"
 }

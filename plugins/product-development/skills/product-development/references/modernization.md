@@ -98,16 +98,18 @@ Engineering references found along the way, such as architecture contracts, vend
 
 ## Finishing the modernization PR
 
-Regenerate the indexes and check the conversion from the project root ([okf-profile.md](okf-profile.md#checks)):
+Regenerate the indexes and check the conversion from the project root: the scoped profile check, the pinned upstream validator, downloaded as [okf-profile.md](okf-profile.md#checks) shows, and the open-questions check ([open-questions.md](open-questions.md)):
 
 ```bash
 python3 "<skill-dir>/scripts/okf-profile.py" index docs/product
 python3 "<skill-dir>/scripts/okf-profile.py" check --feature {feature} docs/product
+python3 /tmp/okf-validate.py docs/product
+python3 "<skill-dir>/scripts/open-questions.py" check docs/product
 ```
 
-The scoped check covers `features/{feature}/` and everything outside the feature directories, such as `shaping/`, `research/` and the files directly in `features/`; it skips the other feature directories and names each one it skips. Folders not yet converted still fail the whole-bundle check, so a modernization PR does not run it while any remain.
+The scoped check covers `features/{feature}/` and everything outside the feature directories, such as `shaping/`, `research/` and the files directly in `features/`; it skips the other feature directories and names each one it skips. Folders not yet converted still fail the whole-bundle check, so a modernization PR does not run it while any remain. The validator passes with them: it only warns that a file without front matter is not a concept.
 
-After the last conversion, run the whole-bundle checks: the profile check without `--feature`, and the pinned upstream validator, downloaded as [okf-profile.md](okf-profile.md#checks) shows. From then on CI runs both on the whole bundle.
+After the last conversion, run the whole-bundle checks: the profile check without `--feature`, and the validator again. From then on CI runs both on the whole bundle.
 
 ```bash
 python3 "<skill-dir>/scripts/okf-profile.py" check docs/product
@@ -124,7 +126,7 @@ Before asking the maintainer to merge, confirm:
 - no plan remains;
 - every concept's OKF `type` and `status` match its path, and the scoped profile check passes, or the whole-bundle checks after the last conversion.
 
-The PR body holds the accounting, each mismatch with the maintainer's ruling, and each retirement with the maintainer's approval. When the project tracks changes on a board, the change carried forward gets an item in Shaping once the maintainer approves the board write ([board-mapping.md](board-mapping.md)).
+The PR body holds the accounting, each mismatch with the maintainer's ruling, and each retirement with the maintainer's approval. When the project tracks changes on a board, the change carried forward gets an item in Shaping after the modernization PR merges, which puts its shaping directory on the default branch, and only once the maintainer approves the board write ([board-mapping.md](board-mapping.md#board-moves); `SKILL.md`, GitHub Writes).
 
 ## Worked example
 
