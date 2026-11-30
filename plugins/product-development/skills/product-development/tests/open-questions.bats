@@ -993,3 +993,29 @@ expect_refused() {
     refute_grep -qF "skip features/FEATURE/" <<< "$text"
   done
 }
+
+@test "heading anchors match GitHub's for common heading shapes" {
+  run python3 -B - "$OQ" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("oq", sys.argv[1])
+oq = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(oq)
+cases = {
+    "Plain heading": "plain-heading",
+    "_em_ and __strong__": "em-and-strong",
+    "*em* and **strong**": "em-and-strong",
+    "[Docs](https://example.com)": "docs",
+    "snake_case": "snake_case",
+    "<kbd>Enter</kbd>": "enter",
+    "Call `__init__` with `Promise<Result>`": "call-__init__-with-promiseresult",
+    "``Promise<Result>``": "promiseresult",
+    "Use [`npm install`](https://example.com)": "use-npm-install",
+    "Use _the `cache` key_": "use-the-cache-key",
+    "Use __the `cache` key__": "use-the-cache-key",
+}
+bad = [(h, oq.slug(h), want) for h, want in cases.items() if oq.slug(h) != want]
+print(bad)
+sys.exit(1 if bad else 0)
+PY
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+}

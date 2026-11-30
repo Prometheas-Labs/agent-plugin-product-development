@@ -323,17 +323,19 @@ def slug(heading):
     link targets, HTML tags and emphasis markers drop out, while underscores
     inside words stay. A code span keeps its text as written."""
 
-    def rendered(prose):
-        prose = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", prose)
-        prose = re.sub(r"<[^>]+>", "", prose)
-        return re.sub(r"(?<![\w_])(_{1,2})(?=\S)(.+?)(?<=\S)\1(?![\w_])", r"\2", prose)
+    # Set each code span aside behind a placeholder, so the rules below see a
+    # link or emphasis that wraps code whole but never touch the code itself.
+    code = []
 
-    parts = re.split(r"(`+)(.+?)\1", heading.strip())
-    # re.split yields prose, then (fence, code) pairs, then prose again.
-    text = "".join(
-        rendered(part) if i % 3 == 0 else (part if i % 3 == 2 else "")
-        for i, part in enumerate(parts)
-    )
+    def hold(match):
+        code.append(match.group(2))
+        return f"\x00{len(code) - 1}\x00"
+
+    text = re.sub(r"(`+)(.+?)\1", hold, heading.strip())
+    text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", text)
+    text = re.sub(r"<[^>]+>", "", text)
+    text = re.sub(r"(?<![\w_])(_{1,2})(?=\S)(.+?)(?<=\S)\1(?![\w_])", r"\2", text)
+    text = re.sub(r"\x00(\d+)\x00", lambda m: code[int(m.group(1))], text)
     return re.sub(r"[^\w\- ]", "", text.lower()).replace(" ", "-")
 
 
