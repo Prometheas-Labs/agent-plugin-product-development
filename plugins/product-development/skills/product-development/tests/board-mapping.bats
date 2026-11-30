@@ -91,7 +91,7 @@ gh() {
     return 0
   elif [[ "$cmd" =~ ^pr\ view\ ([0-9]+)\ --json\ title,body,closingIssuesReferences$ ]]; then
     key="pr-view-${BASH_REMATCH[1]}"
-  elif [ "$cmd" = "pr list --state open --limit 200 --json number" ]; then
+  elif [[ "$cmd" =~ $list_re ]]; then
     key=pr-list
   elif [[ "$cmd" =~ $files_re ]]; then
     key="pr-files-${BASH_REMATCH[1]}"
@@ -322,6 +322,49 @@ load_helpers() {
   run set_spec_state shared-calendars/invite-expiry Approved
   [ "$status" -ne 0 ]
   [ ! -s "$GH_WRITES" ]
+}
+
+@test "board helpers stop when the board listing holds fewer items than the board" {
+  load_helpers
+  GH_SWAP='item-list:item-list-truncated'
+  run board_items
+  [ "$status" -ne 0 ]
+  grep -q 'listed 1 of 1200 items' <<< "$output"
+  # The one listed item would match, but a truncated listing can hide a duplicate.
+  run item_id shared-calendars/invite-expiry
+  [ "$status" -ne 0 ]
+  run set_spec_state shared-calendars/invite-expiry Ratified
+  [ "$status" -ne 0 ]
+  [ ! -s "$GH_WRITES" ]
+}
+
+@test "board helpers stop with a non-zero exit when a read fails" {
+  load_helpers
+  GH_FAIL='project item-list *'
+  run board_items
+  [ "$status" -ne 0 ]
+  run set_spec_state shared-calendars/invite-expiry Ratified
+  [ "$status" -ne 0 ]
+  GH_FAIL='project field-list *'
+  run set_spec_state shared-calendars/invite-expiry Ratified
+  [ "$status" -ne 0 ]
+  [ ! -s "$GH_WRITES" ]
+  GH_FAIL='api --paginate */pulls/230/files'
+  run promotion_change 230
+  [ "$status" -ne 0 ]
+  run promotion_prs
+  [ "$status" -ne 0 ]
+  GH_FAIL='api --paginate */pulls?state=open*'
+  run promotion_prs
+  [ "$status" -ne 0 ]
+}
+
+@test "promotion_prs lists open pull requests page by page" {
+  load_helpers
+  run promotion_prs
+  [ "$status" -eq 0 ]
+  grep -qxF 'api --paginate repos/{owner}/{repo}/pulls?state=open&per_page=100' "$GH_CALLS"
+  refute_grep -q 'gh pr list --state open' "$GITHUB"
 }
 
 @test "promotion_prs finds renamed and rewritten promotions of one change" {

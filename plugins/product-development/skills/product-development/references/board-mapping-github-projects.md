@@ -54,21 +54,28 @@ PROJECT_ID=$(gh project view "$PROJECT" --owner "$OWNER" --format json --jq .id)
 FIELD_ID=$(gh project field-list "$PROJECT" --owner "$OWNER" --format json \
   --jq '.fields[] | select(.name == "Spec state") | .id')
 
-# board_items: one line per item: item ID, content type, number, title, Spec state
+# Every helper exits non-zero, and says why, when a read fails or comes back
+# incomplete. Treat that as "not checked": stop and report, and never act on
+# what it printed.
+
+# board_items: one line per item: item ID, content type, number, title, Spec state.
+# Stops if the listing holds fewer items than the board.
 board_items() {
-  gh project item-list "$PROJECT" --owner "$OWNER" --limit 1000 --format json \
-    --jq '.items[] | [.id, .content.type, .content.number, .content.title,
-                      (."spec state" // "none")] | @tsv'
+  gh project item-list "$PROJECT" --owner "$OWNER" --limit 1000 --format json --jq '
+    if (.items | length) < .totalCount
+    then error("board_items: listed \(.items | length) of \(.totalCount) items")
+    else .items[] | [.id, .content.type, .content.number, .content.title,
+                     (."spec state" // "none")] | @tsv
+    end'
 }
 
 # item_id <feature>/<change>: the ID of the one issue or draft item whose title
 # is that identity or starts with it and a space. Fails unless exactly one matches.
 item_id() {
-  local ids
-  ids=$(gh project item-list "$PROJECT" --owner "$OWNER" --limit 1000 --format json \
-    --jq ".items[] | select(.content.type == \"Issue\" or .content.type == \"DraftIssue\")
-                   | select(.content.title == \"$1\" or (.content.title | startswith(\"$1 \")))
-                   | .id")
+  local items ids
+  items=$(board_items) || return 1
+  ids=$(printf '%s\n' "$items" | awk -F'\t' -v want="$1" '
+    ($2 == "Issue" || $2 == "DraftIssue") && ($4 == want || index($4, want " ") == 1) { print $1 }')
   if [ "$(printf '%s' "$ids" | grep -c .)" -ne 1 ]; then
     echo "item_id $1: want one issue or draft item, found:" ${ids:-none} >&2
     return 1
@@ -82,9 +89,13 @@ set_spec_state() {
   local item option
   item=$(item_id "$1") || return 1
   option=$(gh project field-list "$PROJECT" --owner "$OWNER" --format json \
-    --jq ".fields[] | select(.name == \"Spec state\") | .options[] | select(.name == \"$2\") | .id")
+    --jq ".fields[] | select(.name == \"Spec state\") | .options[] | select(.name == \"$2\") | .id") || return 1
   if [ -z "$option" ]; then
     echo "set_spec_state: Spec state has no option named $2" >&2
+    return 1
+  fi
+  if [ -z "$PROJECT_ID" ] || [ -z "$FIELD_ID" ]; then
+    echo "set_spec_state: PROJECT_ID or FIELD_ID is empty; look them up again" >&2
     return 1
   fi
   gh project item-edit --id "$item" --project-id "$PROJECT_ID" \
@@ -96,14 +107,16 @@ set_spec_state() {
 # (renamed away or removed) and one arrives in features/{feature}/changes/{change}/
 # (renamed in or added), for the same feature and change.
 promotion_change() {
-  gh api --paginate "repos/{owner}/{repo}/pulls/$1/files" --jq '.[]
+  local moves
+  moves=$(gh api --paginate "repos/{owner}/{repo}/pulls/$1/files" --jq '.[]
     | (select(.status == "renamed" or .status == "removed")
        | (.previous_filename // .filename)
        | capture("^docs/product/shaping/(?<dir>[^/]+)/") | "from \(.dir)"),
       (select(.status == "renamed" or .status == "added")
        | .filename | select(startswith("docs/product/features/") and (contains("/changes/archive/") | not))
        | capture("^docs/product/features/(?<f>[^/]+)/changes/(?<c>[^/]+)/")
-       | "to \(.f)--\(.c) \(.f)/\(.c)")' |
+       | "to \(.f)--\(.c) \(.f)/\(.c)")') || return 1
+  printf '%s\n' "$moves" |
     awk '$1 == "from" { from[$2] = 1 } $1 == "to" { to[$2] = $3 }
          END { for (dir in to) if (dir in from) print to[dir] }' | sort
 }
@@ -133,11 +146,14 @@ closing_refs() {
 
 # promotion_prs: each open promotion PR and the change it promotes, tab-separated
 promotion_prs() {
-  local pr
-  gh pr list --state open --limit 200 --json number --jq '.[].number' |
-    while read -r pr; do
-      promotion_change "$pr" | awk -v pr="$pr" '{ print pr "\t" $0 }'
-    done
+  local prs pr changes
+  prs=$(gh api --paginate "repos/{owner}/{repo}/pulls?state=open&per_page=100" \
+    --jq '.[].number') || return 1
+  while read -r pr; do
+    [ -n "$pr" ] || continue
+    changes=$(promotion_change "$pr") || return 1
+    [ -z "$changes" ] || printf '%s\n' "$changes" | awk -v pr="$pr" '{ print pr "\t" $0 }'
+  done <<< "$prs"
 }
 ```
 
@@ -196,6 +212,8 @@ Run a drift check when the maintainer asks, before a planning or review session,
    ```sh
    board_items
    ```
+
+   If it exits non-zero, the board was not read in full: stop and report. Drift found in a partial listing would be wrong.
 
 2. Derive each change's state from the repository: paths under `docs/product/ideas/`, `shaping/` and each feature's `changes/` and `changes/archive/`, the Shipped entries in each feature log, and the lineage log. List the open promotion PRs and the change each promotes:
 
