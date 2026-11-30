@@ -182,7 +182,7 @@ How the product expects to reach people, and the launch-market hypotheses. An as
 The source behind each claim: who said it, where and when.
 ```
 
-The modernization (#46, modernization guide) and retrofit (#47, retrofit guide) workflows route market details found in old documents to research notes before those documents retire.
+The [modernization](modernization.md) and [retrofit](retrofit.md) workflows route market details found in old documents to research notes before those documents retire.
 
 ## Splitting an existing vision
 

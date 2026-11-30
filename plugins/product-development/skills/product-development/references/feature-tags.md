@@ -91,7 +91,7 @@ A file with no tag that sits outside any `features/<feature-id>/` directory is u
 
 Files whose location the tooling fixes, such as lockfiles, package manifests and framework-mandated entry points, stay unmapped. Don't move them under `features/` to map them.
 
-An untagged codebase is a supported starting point. Tags are optional evidence when discovering a codebase's features, and tagging can follow once those features are ratified.
+An untagged codebase is a supported starting point. Tags are optional evidence when discovering a codebase's features in a [retrofit](retrofit.md), and tagging can follow once those features are ratified.
 
 ## What stays out of the feature bundle
 
