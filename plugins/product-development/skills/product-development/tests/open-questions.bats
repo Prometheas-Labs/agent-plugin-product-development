@@ -134,18 +134,30 @@ assert_index_links_resolve() {
 }
 
 @test "ratification, handoff and ship guidance each name the level they check" {
-  local skill="$SCRIPT_DIR/SKILL.md" promotion planning ship
+  local skill="$SCRIPT_DIR/SKILL.md" promotion planning
   promotion=$(sed -n '/^### Promotion/,/^### Implementation Planning/p' "$skill")
-  planning=$(sed -n '/^### Implementation Planning/,/^### Ship Signal/p' "$skill")
-  ship=$(sed -n '/^### Ship Signal/,/^## /p' "$skill")
+  planning=$(sed -n '/^### Implementation Planning/,/^### Release Check/p' "$skill")
   grep -q "design-level" <<< "$promotion"
   grep -q "implementation-level" <<< "$planning"
   grep -q "handoff" <<< "$planning"
-  grep -q "release-level" <<< "$ship"
   grep -q "design-level" "$SCRIPT_DIR/templates/AGENTS.md.tmpl"
   grep -q "release-level" "$SCRIPT_DIR/templates/AGENTS.md.tmpl"
   grep -q "design-level" "$SCRIPT_DIR/references/changes-and-deltas.md"
   grep -q "release-level" "$SCRIPT_DIR/references/changes-and-deltas.md"
+}
+
+@test "the release check is a pre-ship entry point; the ship signal triggers only recording and canonization" {
+  local skill="$SCRIPT_DIR/SKILL.md" release ship
+  release=$(sed -n '/^### Release Check/,/^### Ship Signal and Canonization/p' "$skill")
+  ship=$(sed -n '/^### Ship Signal and Canonization/,/^## /p' "$skill")
+  grep -q '^\*\*Trigger:\*\* .*about to fire the ship signal' <<< "$release"
+  grep -q "release-level" <<< "$release"
+  grep -q "open-questions.py blocking" <<< "$release"
+  grep -q '^\*\*Gate:\*\* Do not fire the ship signal until' <<< "$release"
+  grep -q "^\*\*Trigger:\*\* The project's ship signal fires" <<< "$ship"
+  refute_grep -qi "before the ship signal fires" <<< "$ship"
+  refute_grep -q "release-level" <<< "$ship"
+  grep -qE '^\| About to fire the ship signal for a ratified change \| Release Check \|$' "$skill"
 }
 
 @test "docs/development.md lists this suite" {

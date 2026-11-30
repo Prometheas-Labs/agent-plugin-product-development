@@ -33,6 +33,8 @@ BDD Scenarios                         ← drafted in shaping/
 Promotion                             ← overlap check; promotion PR moves the change to features/{feature}/changes/{change}/
   ↓  [maintainer merges = ratification]
 Implementation Planning               ← idea discovery first; plans from the ratified change
+  ↓
+Release Check                         ← release-level open-questions check, before the ship signal
   ↓  [project's ship signal fires]    → Shipped entry in the feature log
 Canonization                          ← base check; deltas applied to the feature spec; change archived
 ```
@@ -188,11 +190,19 @@ Check for collisions before moving anything: if `features/{feature}/changes/{cha
 
 **Output:** Implementation plan at `docs/plans/YYYY-MM-DD-<topic>.md`.
 
+### Release Check
+
+**Trigger:** Someone is about to fire the ship signal for a ratified change: merge the implementation PR, cut the release, or widen the feature flag to everyone, whichever the project names.
+
+**Process:** Whoever will fire the ship signal runs the release-level open-questions check (`references/open-questions.md`), `scripts/open-questions.py blocking docs/product {feature}/{change} --level release`: no open `design`, `implementation`, `release` or `none yet` question may name the change unless its deferral is approved. When merging the implementation PR is the ship signal, the implementation workflow runs this check before that merge.
+
+**Gate:** Do not fire the ship signal until the check passes.
+
 ### Ship Signal and Canonization
 
 **Trigger:** The project's ship signal fires for a ratified change: the event the project names as making a change live, such as the implementation PR merging, a release, or a feature flag reaching everyone.
 
-**Process:** Before the ship signal fires, whoever fires it runs the release-level open-questions check (`references/open-questions.md`); when merging the implementation PR is the ship signal, the implementation workflow runs it before that merge. Record a Shipped entry in the feature log with the evidence. The change stays in `docs/product/features/{feature}/changes/{change}/`; it is now Shipped. Canonization follows: account for each requirement and scenario as shipped, changed or deferred, run the base check, apply the deltas as reconciled with that accounting, move the story and scenario files the reconciled deltas list to the feature root (a deferred file stays with the archived change), archive the change to `changes/archive/YYYY-MM-DD-{change}/`, and write a Canonized entry in the feature log. Consult `references/changes-and-deltas.md` for the contract and the base check. The step-by-step canonization workflow comes with #21 (canonize shipped changes into the feature spec).
+**Process:** Record a Shipped entry in the feature log with the evidence. The change stays in `docs/product/features/{feature}/changes/{change}/`; it is now Shipped. Canonization follows: account for each requirement and scenario as shipped, changed or deferred, run the base check, apply the deltas as reconciled with that accounting, move the story and scenario files the reconciled deltas list to the feature root (a deferred file stays with the archived change), archive the change to `changes/archive/YYYY-MM-DD-{change}/`, and write a Canonized entry in the feature log. Consult `references/changes-and-deltas.md` for the contract and the base check. The step-by-step canonization workflow comes with #21 (canonize shipped changes into the feature spec).
 
 **Output:** The updated feature spec, stories and scenarios at the feature root; the archived change; feature-log entries for Shipped and Canonized.
 
@@ -318,6 +328,7 @@ Not every feature starts at the beginning. Match the entry point to the current 
 | Discovery suggests the work may evolve an existing feature | Discovery and Design: classify the work first |
 | Approved change in `shaping/`, not yet ratified | Promotion |
 | Ratified change in `features/{feature}/changes/`, needs implementation | Implementation Planning |
+| About to fire the ship signal for a ratified change | Release Check |
 | Ship signal fired for a ratified change | Ship Signal and Canonization |
 | Code exists with no spec | Discovery and Design (code alone never admits a spec) |
 
