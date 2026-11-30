@@ -6,6 +6,8 @@ Ratification is the maintainer's approval of a change, recorded by merging its p
 
 ## 1. Prepare the promotion PR
 
+**Shaping on the default branch.** The approved change must already be on the default branch in `shaping/{feature}--{change}/`, with every document the promotion PR moves: its shaping document, PRD, TRD, deltas, stories and platform-level scenarios. If any is missing there or differs from its approved version, land it first, in a PR of its own that the maintainer approves opening and merges, and branch the promotion PR from the result. The promotion PR then shows the move from `shaping/` to `features/`, which board mapping reads to find promotions, and a promotion PR closed without merging leaves the change in `shaping/`, back at Shaping ([board-mapping.md](board-mapping.md#closed-promotion-prs)).
+
 Run these before the PR is opened, and put each result in its body. Run the scripts from the project root; `<skill-dir>` is the directory that holds this skill's `SKILL.md`, wherever the plugin is installed ([okf-profile.md](okf-profile.md#indexes)).
 
 1. **Collision check.** If the change is named `archive` (reserved for the change archive), `features/{feature}/changes/{change}/` already exists, the change name is used in the change archive, or a new feature's bundle already exists, stop and ask the maintainer.

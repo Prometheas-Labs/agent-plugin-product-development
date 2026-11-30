@@ -71,7 +71,7 @@ gh() {
     fi
   done
   local cmd="${call[*]}"
-  local pulls='repos/\{owner\}/\{repo\}/pulls'
+  local pulls='repos/example-org/calendar/pulls'
   local list_re="^api --paginate $pulls\\?state=open&per_page=100\$"
   local files_re="^api --paginate $pulls/([0-9]+)/files\$"
   local commits_re="^api --paginate $pulls/([0-9]+)/commits\$"
@@ -90,7 +90,7 @@ gh() {
   elif [[ "$cmd" =~ ^project\ item-edit\ --id\ [^\ ]+\ --project-id\ [^\ ]+\ --field-id\ [^\ ]+\ --single-select-option-id\ [^\ ]+$ ]]; then
     echo "$cmd" >> "$GH_WRITES"
     return 0
-  elif [[ "$cmd" =~ ^pr\ view\ ([0-9]+)\ --json\ title,body,closingIssuesReferences$ ]]; then
+  elif [[ "$cmd" =~ ^pr\ view\ ([0-9]+)\ --repo\ example-org/calendar\ --json\ title,body,closingIssuesReferences$ ]]; then
     key="pr-view-${BASH_REMATCH[1]}"
   elif [[ "$cmd" =~ $list_re ]]; then
     key=pr-list
@@ -454,7 +454,7 @@ load_helpers() {
   load_helpers
   run promotion_prs
   [ "$status" -eq 0 ]
-  grep -qxF 'api --paginate repos/{owner}/{repo}/pulls?state=open&per_page=100' "$GH_CALLS"
+  grep -qxF 'api --paginate repos/example-org/calendar/pulls?state=open&per_page=100' "$GH_CALLS"
   refute_grep -q 'gh pr list --state open' "$GITHUB"
 }
 
@@ -466,7 +466,7 @@ load_helpers() {
   # 222 promotes nothing; 233 moves one change's files into another change.
   [ "$output" = $'214\tshared-calendars/invite-expiry\n230\tcalendar-links/embed' ] \
     || { echo "got: $output" >&2; return 1; }
-  grep -q 'gh api --paginate "repos/{owner}/{repo}/pulls/$1/files"' "$GITHUB"
+  grep -q 'gh api --paginate "repos/$REPO/pulls/$1/files"' "$GITHUB"
   refute_grep -q 'files\[\]\.path' "$GITHUB"
 }
 
@@ -475,7 +475,7 @@ load_helpers() {
   run promotion_change 214
   [ "$status" -eq 0 ]
   [ "$output" = "shared-calendars/invite-expiry" ]
-  grep -qxF 'api repos/{owner}/{repo}/pulls/214' "$GH_CALLS"
+  grep -qxF 'api repos/example-org/calendar/pulls/214' "$GH_CALLS"
   # The REST files endpoint lists at most 3,000 files.
   GH_SWAP='pr-214:pr-214-over-cap'
   run promotion_change 214
@@ -486,6 +486,21 @@ load_helpers() {
   run promotion_change 214
   [ "$status" -ne 0 ]
   grep -q 'the files endpoint lists at most 3,000' <<< "$(joined "$GITHUB")"
+}
+
+@test "every GitHub read and write names the repository from setup" {
+  # gh api fills {owner}/{repo} from the current directory's remote, which
+  # may not be $REPO; bind each call to $REPO instead.
+  refute_grep -qF '{owner}/{repo}' "$GITHUB"
+  local calls
+  calls=$(awk '/^ *```(sh|bash)$/ { inb = 1; next } inb && /^ *```$/ { inb = 0; next } inb' "$GITHUB" |
+    grep -E '(^|[^[:alnum:]_])gh (pr|api) ')
+  [ -n "$calls" ]
+  refute_grep -vE 'gh pr [a-z]+ [^ ]+ --repo "\$REPO"|gh api (--paginate )?"repos/\$REPO/' <<< "$calls"
+  local rows
+  rows=$(sed -n '/^## Event moves/,/^## /p' "$GITHUB" | grep -F 'gh pr view')
+  [ "$(grep -c . <<< "$rows")" -eq 3 ]
+  refute_grep -vF 'gh pr view <n> --repo "$REPO" --json state' <<< "$rows"
 }
 
 @test "the helpers block is fenced as bash and says it needs bash" {
@@ -512,9 +527,9 @@ load_helpers() {
   load_helpers
   run closing_refs 230
   [ "$status" -eq 0 ]
-  grep -qxF 'api repos/{owner}/{repo}/pulls/230' "$GH_CALLS"
-  grep -qxF 'api --paginate repos/{owner}/{repo}/pulls/230/commits' "$GH_CALLS"
-  grep -qxF 'pr view 230 --json title,body,closingIssuesReferences' "$GH_CALLS"
+  grep -qxF 'api repos/example-org/calendar/pulls/230' "$GH_CALLS"
+  grep -qxF 'api --paginate repos/example-org/calendar/pulls/230/commits' "$GH_CALLS"
+  grep -qxF 'pr view 230 --repo example-org/calendar --json title,body,closingIssuesReferences' "$GH_CALLS"
   # gh pr view --json commits returns only the first 100 commits.
   refute_grep -q 'title,body,commits' "$GITHUB"
 }
@@ -573,8 +588,8 @@ Promotion PR #230 (calendar-links/embed): commit 2a4c6e8: Closes #301" ] \
   local walkthrough again
   walkthrough=$(sed -n '/^## Walkthrough/,$p' "$GITHUB")
   again=$(sed -n '/^### In review again/,/^### /p' "$GITHUB")
-  grep -q 'gh pr reopen 214' <<< "$again"
-  grep -q 'gh pr view 214 --json state --jq .state' <<< "$again"
+  grep -qF 'gh pr reopen 214 --repo "$REPO"' <<< "$again"
+  grep -qF 'gh pr view 214 --repo "$REPO" --json state --jq .state' <<< "$again"
   grep -q '^OPEN$' <<< "$again"
   grep -q 'closing_refs 214' <<< "$again"
   grep -q 'set_spec_state shared-calendars/invite-expiry "In review"' <<< "$again"

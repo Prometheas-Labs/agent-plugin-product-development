@@ -122,6 +122,8 @@ A missing foundation document does not trigger this workflow during ideas, disco
 
 Override the brainstorming skill's own hand-off. It saves its design under `docs/superpowers/specs/` and then invokes `writing-plans`. Here, save the approved design as the change's shaping document in `docs/product/shaping/{feature}--{change}/`, then return control to this skill. The shaping document includes the change's provenance record (`references/changes-and-deltas.md`, Provenance). A change to an existing feature names it in the shaping document's front matter: `x-amends: {feature}`. The override ends there: this skill never invokes `writing-plans` or plans implementation, which belongs to the implementation workflow.
 
+When the requirements are already clear and the Foundation Gate has passed, skip brainstorming: write them as the change's shaping document, provenance record included, and get the maintainer's approval of it as the design.
+
 An early idea that nobody is shaping yet goes to `docs/product/ideas/` instead, with no gate.
 
 **Output:** Approved design, saved as the change's shaping document in `docs/product/shaping/{feature}--{change}/`.
@@ -177,7 +179,7 @@ An early idea that nobody is shaping yet goes to `docs/product/ideas/` instead, 
 
 **Trigger:** Scenarios are reviewed and cover the acceptance criteria.
 
-**Process:** Follow `references/ratification.md` for the ratification checks and the promotion PR body, and review the PR against the checklist in `references/promotion-review.md`, which the `spec-reviewer` agent uses. Run the overlap check (`references/changes-and-deltas.md`) and put its report in the promotion PR. With the maintainer's approval, open a promotion PR that moves the change's approved documents from `docs/product/shaping/{feature}--{change}/` into `docs/product/features/{feature}/changes/{change}/`, sets their OKF `status` to `stable`, and adds a Ratified entry to the feature log. For a new feature, the PR also creates the feature bundle: a metadata-only feature overview that claims no behavior, `log.md` and `changes/`. The first canonization writes the complete overview and the facet specs (`references/feature-bundles.md`). The maintainer reviews it and orders or combines any overlapping changes. Run the overlap check again just before the PR merges. At both points, also run the design-level open-questions check (`references/open-questions.md`): no open `design` or `none yet` question may name the change unless the maintainer approved its deferral. Merging the promotion PR ratifies the change; the merge is the approval record. Code alone never admits a spec, so a change whose code has already shipped still goes through promotion.
+**Process:** Follow `references/ratification.md` for the ratification checks and the promotion PR body, and review the PR against the checklist in `references/promotion-review.md`, which the `spec-reviewer` agent uses. Run the overlap check (`references/changes-and-deltas.md`) and put its report in the promotion PR. Before the promotion PR opens, the approved change must be on the default branch in `docs/product/shaping/{feature}--{change}/`: if its approved documents are not there yet, land them first, in a PR of its own, opened with the maintainer's approval. The promotion PR then shows the move from `shaping/` to `features/` that board mapping detects, and closing it without merging leaves the change in `shaping/` (`references/board-mapping.md`). With the maintainer's approval, open a promotion PR that moves the change's approved documents from `docs/product/shaping/{feature}--{change}/` into `docs/product/features/{feature}/changes/{change}/`, sets their OKF `status` to `stable`, and adds a Ratified entry to the feature log. For a new feature, the PR also creates the feature bundle: a metadata-only feature overview that claims no behavior, `log.md` and `changes/`. The first canonization writes the complete overview and the facet specs (`references/feature-bundles.md`). The maintainer reviews it and orders or combines any overlapping changes. Run the overlap check again just before the PR merges. At both points, also run the design-level open-questions check (`references/open-questions.md`): no open `design` or `none yet` question may name the change unless the maintainer approved its deferral. Merging the promotion PR ratifies the change; the merge is the approval record. Code alone never admits a spec, so a change whose code has already shipped still goes through promotion.
 
 The promotion PR also lists each app-local scenario file under `apps/{surface}/docs/features/{feature}/scenarios/` that it adds or changes, so the maintainer ratifies surface-specific scenarios with the rest of the change.
 
@@ -385,7 +387,7 @@ Not every feature starts at the beginning. Match the entry point to the current 
 | Missing, unapproved, or unversioned constitution or vision before first PRD | Foundation workflow |
 | Early idea nobody is shaping yet | Record it in `ideas/` |
 | Vague idea, no clarity on approach | Discovery and Design |
-| Clear requirements, needs documentation | Requirements after Foundation Gate |
+| Clear requirements, needs documentation | Discovery and Design: record them as the change's shaping document and get it approved, skipping brainstorming once the Foundation Gate passes; then Requirements |
 | PRD or TRD drafted, not yet approved | Requirements: finish its review and approval |
 | PRD and TRD approved, no stories yet | User Stories |
 | Stories drafted, not yet approved, or without acceptance criteria | User Stories: finish them |
@@ -406,7 +408,7 @@ Not every feature starts at the beginning. Match the entry point to the current 
 | A codebase whose features have no product docs, or specs only in other formats (Spec Kit, OpenSpec, design and plan files) | Retrofit (`references/retrofit.md`) |
 | Specs written with version 0.1.0 of this skill (a PRD and TRD per feature folder, changelog tables, committed plans) | Modernization (`references/modernization.md`) |
 
-Clear requirements may skip brainstorming only after Foundation Gate passes. If this is the first PRD and `docs/product/constitution.md` or `docs/product/vision.md` is missing, unapproved, or unversioned, run the Foundation workflow before Requirements.
+Clear requirements may skip brainstorming only after the Foundation Gate passes, never the approved shaping document: Requirements starts from an approved design (`references/requirements.md`), so record them as the change's shaping document and get it approved first. If this is the first PRD and `docs/product/constitution.md` or `docs/product/vision.md` is missing, unapproved, or unversioned, run the Foundation workflow before Requirements.
 
 ## Skill Delegation
 

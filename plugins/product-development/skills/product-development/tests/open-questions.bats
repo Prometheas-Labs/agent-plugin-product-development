@@ -431,6 +431,10 @@ assert_index_links_resolve() {
   cat > "$B/roadmap.md" <<'MD'
 # Delivery plan
 
+## Invitation extension
+
+Organizers extend an expired invitation.
+
 ## Broader rollout
 
 Every calendar, once invite expiry is live.
@@ -450,6 +454,81 @@ MD
   # A whole-document question holds only steps of its own document.
   run "$OQ" blocking "$B" shared-calendars/invite-expiry --level release
   [[ "$output" != *"roadmap.md#oq-"* ]]
+}
+
+@test "a Blocks target naming a delivery-plan step resolves to its heading" {
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ] || { echo "status $status: $output" >&2; return 1; }
+  # A linked target resolves from its own document, like any link.
+  sed -i.bak 's#| this change | maintainer decision |#| this change, [Broader rollout](../../roadmap.md\#broader-rollout) | maintainer decision |#' "$B/$INVITE"
+  rm "$B/$INVITE.bak"
+  grep -qF '(../../roadmap.md#broader-rollout)' "$B/$INVITE"
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ] || { echo "status $status: $output" >&2; return 1; }
+  run "$OQ" blocking "$B" roadmap.md#broader-rollout --level release
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"$INVITE#oq-"* ]]
+}
+
+@test "renaming a delivery-plan step's heading without updating its Blocks cells fails every command" {
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ] || { echo "status $status: $output" >&2; return 1; }
+  sed -i.bak 's/^## Invitation extension$/## Extend expired invitations/' "$B/roadmap.md"
+  rm "$B/roadmap.md.bak"
+  local command
+  for command in check index; do
+    run "$OQ" "$command" "$B"
+    [ "$status" -eq 1 ] || { echo "$command: status $status: $output" >&2; return 1; }
+    [[ "$output" == *"open-questions.md:"*"OQ-2"*"roadmap.md#invitation-extension"*"does not resolve"* ]]
+  done
+  # The block is not silently cleared: the check point fails instead of passing.
+  run "$OQ" blocking "$B" roadmap.md#extend-expired-invitations --level release
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"roadmap.md#invitation-extension"*"does not resolve"* ]]
+  # Updating the Blocks cell in the same change makes the check pass again.
+  sed -i.bak 's/roadmap.md#invitation-extension/roadmap.md#extend-expired-invitations/' "$B/open-questions.md"
+  rm "$B/open-questions.md.bak"
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ] || { echo "status $status: $output" >&2; return 1; }
+  run "$OQ" blocking "$B" roadmap.md#extend-expired-invitations --level release
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"open-questions.md#oq-2  release"* ]]
+}
+
+@test "a Blocks target matches GitHub's anchor for a heading with inline formatting" {
+  # GitHub drops emphasis markers and link targets from heading anchors, and
+  # keeps underscores inside words.
+  sed -i.bak 's/^## Invitation extension$/## Extend _expired_ invitations, per [policy](https:\/\/example.com\/policy) and invite_ttl/' "$B/roadmap.md"
+  sed -i.bak 's/roadmap.md#invitation-extension/roadmap.md#extend-expired-invitations-per-policy-and-invite_ttl/' "$B/open-questions.md"
+  rm "$B/roadmap.md.bak" "$B/open-questions.md.bak"
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ] || { echo "status $status: $output" >&2; return 1; }
+  run "$OQ" check "$B"
+  [ "$status" -eq 0 ] || { echo "status $status: $output" >&2; return 1; }
+  run "$OQ" blocking "$B" roadmap.md#extend-expired-invitations-per-policy-and-invite_ttl --level release
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"open-questions.md#oq-2  release"* ]]
+}
+
+@test "a Blocks target naming a missing document fails the check" {
+  sed -i.bak 's/| roadmap.md#invitation-extension |/| rollout-plan.md#invitation-extension |/' "$B/open-questions.md"
+  rm "$B/open-questions.md.bak"
+  run "$OQ" check "$B"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"OQ-2"*"rollout-plan.md#invitation-extension"*"does not resolve"* ]]
+}
+
+@test "a blocking check on a step that does not exist fails instead of passing" {
+  run "$OQ" blocking "$B" roadmap.md#no-such-step --level release
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"roadmap.md#no-such-step"*"does not resolve"* ]]
+}
+
+@test "the reference says a renamed heading updates its Blocks cells in the same PR" {
+  local text
+  text=$(joined "$REF")
+  grep -q "Renaming a heading that a Blocks cell names, or moving its document, updates those Blocks cells in the same PR" <<< "$text"
+  grep -q "a Blocks target that names a document or a step that does not resolve" <<< "$text"
 }
 
 @test "a question table with or without outer pipes holds its change" {
