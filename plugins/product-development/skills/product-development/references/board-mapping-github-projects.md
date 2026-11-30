@@ -12,7 +12,7 @@ Every `gh project` command below that writes to the board runs only after the ma
 gh auth refresh -s project
 ```
 
-Name the project, its owner and the repository once per session. `OWNER` is the organization or user that owns the project; use `@me` for a project you own. `REPO` is the repository whose `docs/product/` holds the changes.
+Name the project, its owner and the repository once per session. `OWNER` is the organization or user that owns the project; use `@me` for a project you own. `REPO` is the repository whose `docs/product/` holds the changes. Every `gh pr` command and REST call below names it, with `--repo "$REPO"` or `repos/$REPO/`, so it reads that repository whichever directory the shell is in.
 
 ```sh
 OWNER=<org-or-user>
@@ -131,9 +131,9 @@ set_spec_state() {
 # it reads fewer files than the pull request changed.
 promotion_change() {
   local total moves got
-  total=$(gh api "repos/{owner}/{repo}/pulls/$1" --jq .changed_files) || return 1
+  total=$(gh api "repos/$REPO/pulls/$1" --jq .changed_files) || return 1
   # One "file" line per file read, then one line per move out of shaping or into changes.
-  moves=$(gh api --paginate "repos/{owner}/{repo}/pulls/$1/files" --jq '.[]
+  moves=$(gh api --paginate "repos/$REPO/pulls/$1/files" --jq '.[]
     | "file",
       (select(.status == "renamed" or .status == "removed")
        | (.previous_filename // .filename)
@@ -160,16 +160,16 @@ promotion_change() {
 closing_refs() {
   local closers total commits got
   closers='def closers: [scan("(?i)\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\\s+(?:https://github\\.com/[\\w.-]+/[\\w.-]+/issues/|(?:[\\w.-]+/[\\w.-]+)?#)[0-9]+")] | .[];'
-  total=$(gh api "repos/{owner}/{repo}/pulls/$1" --jq .commits) || return 1
+  total=$(gh api "repos/$REPO/pulls/$1" --jq .commits) || return 1
   # One bare SHA line per commit read, then one line per closing keyword in it.
-  commits=$(gh api --paginate "repos/{owner}/{repo}/pulls/$1/commits" --jq "$closers"'
+  commits=$(gh api --paginate "repos/$REPO/pulls/$1/commits" --jq "$closers"'
     .[] | .sha[0:7] as $sha | $sha, (.commit.message | closers | "commit \($sha): \(.)")') || return 1
   got=$(grep -cv '^commit ' <<< "$commits")
   if [ "$got" -ne "$total" ]; then
     echo "closing_refs $1: read $got of $total commits; check the rest by hand" >&2
     return 1
   fi
-  gh pr view "$1" --json title,body,closingIssuesReferences --jq "$closers"'
+  gh pr view "$1" --repo "$REPO" --json title,body,closingIssuesReferences --jq "$closers"'
     ((.title, .body) | closers | "title or body: \(.)"),
     (.closingIssuesReferences[] | "closes on merge: \(.url)")' || return 1
   grep '^commit ' <<< "$commits" || true
@@ -178,7 +178,7 @@ closing_refs() {
 # promotion_prs: each open promotion PR and the change it promotes, tab-separated
 promotion_prs() {
   local prs pr changes
-  prs=$(gh api --paginate "repos/{owner}/{repo}/pulls?state=open&per_page=100" \
+  prs=$(gh api --paginate "repos/$REPO/pulls?state=open&per_page=100" \
     --jq '.[].number') || return 1
   while read -r pr; do
     [ -n "$pr" ] || continue
@@ -236,9 +236,9 @@ Each move follows [Board moves](board-mapping.md#board-moves). The evidence is w
 |-------|----------|-----------|
 | The maintainer asks to track an idea | The idea in `docs/product/ideas/` on the default branch | Idea |
 | The idea moves to shaping | `docs/product/shaping/{feature}--{change}/` on the default branch | Shaping |
-| The promotion PR opens or reopens | `gh pr view <n> --json state` says `OPEN`, and `closing_refs <n>` prints nothing | In review |
-| The promotion PR closes without merging | `gh pr view <n> --json state` says `CLOSED`; the change is still in `shaping/` | Shaping |
-| The promotion PR merges | `gh pr view <n> --json state` says `MERGED`; the change is in `features/{feature}/changes/{change}/` | Ratified |
+| The promotion PR opens or reopens | `gh pr view <n> --repo "$REPO" --json state` says `OPEN`, and `closing_refs <n>` prints nothing | In review |
+| The promotion PR closes without merging | `gh pr view <n> --repo "$REPO" --json state` says `CLOSED`; the change is still in `shaping/` | Shaping |
+| The promotion PR merges | `gh pr view <n> --repo "$REPO" --json state` says `MERGED`; the change is in `features/{feature}/changes/{change}/` | Ratified |
 | The Shipped entry lands | A `Shipped: {change}` entry in `features/{feature}/log.md` on the default branch | Shipped |
 | The canonization PR merges | The change is in `features/{feature}/changes/archive/YYYY-MM-DD-{change}/` | Canonized |
 | The drop lands | The change's directory is gone, and `features/log.md` has its `Dropped change` entry | Dropped |
@@ -270,7 +270,7 @@ Run a drift check when the maintainer asks, before a planning or review session,
    promotion_prs
    ```
 
-   `gh pr list --json files` gives one path per renamed file, so it can't show a move from `shaping/` to `changes/`. `promotion_change` reads the pull request's files from the REST API instead (`gh api` fills `{owner}/{repo}` from the current repository), where a renamed file carries both `previous_filename` and `filename`, and counts a pull request as a promotion only when files leave `shaping/{feature}--{change}/` and arrive in `features/{feature}/changes/{change}/` for the same change. It stops if it read fewer files than the pull request's `changed_files`, since the files endpoint lists at most 3,000.
+   `gh pr list --json files` gives one path per renamed file, so it can't show a move from `shaping/` to `changes/`. `promotion_change` reads the pull request's files from the REST API instead (at `repos/$REPO/`, the repository named in [Setup](#setup), not whichever one the current directory belongs to), where a renamed file carries both `previous_filename` and `filename`, and counts a pull request as a promotion only when files leave `shaping/{feature}--{change}/` and arrive in `features/{feature}/changes/{change}/` for the same change. It stops if it read fewer files than the pull request's `changed_files`, since the files endpoint lists at most 3,000.
 
    Check that no promotion PR would close an issue:
 
@@ -336,7 +336,7 @@ set_spec_state shared-calendars/invite-expiry "Shaping"
 The promotion PR #214 (promote invite-expiry) opens. Its body and its commit say `Refs #210`, with no closing keyword. The agent checks the evidence:
 
 ```sh
-gh pr view 214 --json state --jq .state
+gh pr view 214 --repo "$REPO" --json state --jq .state
 closing_refs 214
 ```
 
@@ -370,13 +370,13 @@ The next commit to the default branch that touches `docs/product/` adds to `feat
 The maintainer reworks the change on the promotion PR's branch, adding a per-calendar expiry window, and reopens the original promotion PR:
 
 ```sh
-gh pr reopen 214
+gh pr reopen 214 --repo "$REPO"
 ```
 
 The agent checks that #214 is open again and still closes nothing:
 
 ```sh
-gh pr view 214 --json state --jq .state
+gh pr view 214 --repo "$REPO" --json state --jq .state
 ```
 
 ```text
