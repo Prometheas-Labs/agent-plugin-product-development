@@ -40,6 +40,7 @@ setup() {
   : > "$GH_CALLS"
   GH_FAIL=""
   GH_SWAP=""
+  SINGLE_REPO_BOARD=""
 }
 
 # Prints the GitHub reference's fenced sh or bash block that contains the given text.
@@ -331,9 +332,29 @@ load_helpers() {
   run item_id shared-calendars/invite-expiry
   [ "$status" -eq 0 ]
   [ "$output" = "PVTI_expiry" ]
+  SINGLE_REPO_BOARD=yes
   run item_id shared-calendars/busy-status
   [ "$status" -eq 0 ]
   [ "$output" = "PVTI_busy" ]
+}
+
+@test "item_id matches a draft item only once the board is confirmed as single-repository" {
+  load_helpers
+  # A draft item has no repository; on a shared board it could be another's.
+  SINGLE_REPO_BOARD=""
+  run item_id shared-calendars/busy-status
+  [ "$status" -ne 0 ]
+  grep -q 'PVTI_busy' <<< "$output"
+  SINGLE_REPO_BOARD=no
+  run set_spec_state shared-calendars/busy-status Ratified
+  [ "$status" -ne 0 ]
+  [ ! -s "$GH_WRITES" ]
+  # time-zones has an issue and a draft: an unconfirmed draft still blocks.
+  run item_id shared-calendars/time-zones
+  [ "$status" -ne 0 ]
+  grep -q 'PVTI_zones_2' <<< "$output"
+  grep -q 'SINGLE_REPO_BOARD=no' "$GITHUB"
+  grep -q 'Set `SINGLE_REPO_BOARD=yes` only after the maintainer confirms' <<< "$(joined "$GITHUB")"
 }
 
 @test "item_id matches an issue only in the change's repository" {
@@ -346,6 +367,11 @@ load_helpers() {
   run item_id shared-calendars/invite-expiry
   [ "$status" -eq 0 ]
   [ "$output" = "PVTI_expiry_web" ]
+  # GitHub repository names are case-insensitive.
+  REPO=Example-Org/Calendar
+  run item_id shared-calendars/invite-expiry
+  [ "$status" -eq 0 ]
+  [ "$output" = "PVTI_expiry" ]
   local text
   text=$(joined "$GITHUB")
   grep -q 'REPO=<owner>/<repo>' "$GITHUB"
@@ -356,6 +382,7 @@ load_helpers() {
 
 @test "item_id fails unless exactly one item matches" {
   load_helpers
+  SINGLE_REPO_BOARD=yes
   run item_id shared-calendars/time-zones
   [ "$status" -ne 0 ]
   grep -q 'PVTI_zones_1' <<< "$output"

@@ -18,6 +18,7 @@ Name the project, its owner and the repository once per session. `OWNER` is the 
 OWNER=<org-or-user>
 PROJECT=<project-number>   # for a new board, set below
 REPO=<owner>/<repo>
+SINGLE_REPO_BOARD=no       # yes only once the maintainer confirms; see draft items below
 ```
 
 For a new board, create the project, keep its number in `PROJECT`, and link it to the repository. For an existing board, skip to the field. Pass the bare repository name to `--repo`: `gh` looks it up under the project's owner. With `OWNER=@me`, a full `OWNER/REPO` fails `gh`'s check that both name the same owner, because `@me` is not a login.
@@ -45,7 +46,7 @@ The listing shows only the projects the `gh` token can read. A project the token
 
 Then ask the maintainer to confirm that Auto-close issue, Sync with issue status and Auto-add sub-issues to project are off on each project that holds the issue, and on each project that holds its parent issue, if it has one: Auto-add sub-issues to project adds an issue to a project through its parent. Add no item until every check passes.
 
-Add one item per change, titled with the change's identity. Track the change with an issue, or with a draft item when it has no issue. Use a draft item only on a board dedicated to one repository: a draft item has no repository, so on a board shared by several, two repositories' changes with the same identity can't be told apart.
+Add one item per change, titled with the change's identity. Track the change with an issue, or with a draft item when it has no issue. Use a draft item only on a board dedicated to one repository: a draft item has no repository, so on a board shared by several, two repositories' changes with the same identity can't be told apart. Set `SINGLE_REPO_BOARD=yes` only after the maintainer confirms that the board holds this repository's changes and no other's. Until then, the helpers below match no draft item, and stop when a draft item carries the change's identity.
 
 ```sh
 # An issue that tracks the change
@@ -80,15 +81,23 @@ board_items() {
     end'
 }
 
-# item_id <feature>/<change>: the ID of the one item, an issue in $REPO or a
-# draft item, whose title is that identity or starts with it and a space.
-# Fails unless exactly one matches.
+# item_id <feature>/<change>: the ID of the one item whose title is that
+# identity or starts with it and a space: an issue in $REPO, with the
+# repository name compared case-insensitively, or a draft item when
+# SINGLE_REPO_BOARD=yes. Fails unless exactly one matches, and fails when a
+# draft item matches on a board not confirmed as single-repository.
 item_id() {
-  local items ids
+  local items rows ids
   items=$(board_items) || return 1
-  ids=$(printf '%s\n' "$items" | awk -F'\t' -v want="$1" -v repo="$REPO" '
-    (($2 == "Issue" && $3 == repo) || $2 == "DraftIssue") &&
-    ($5 == want || index($5, want " ") == 1) { print $1 }')
+  rows=$(printf '%s\n' "$items" | awk -F'\t' -v want="$1" -v repo="$REPO" '
+    (($2 == "Issue" && tolower($3) == tolower(repo)) || $2 == "DraftIssue") &&
+    ($5 == want || index($5, want " ") == 1) { print $2, $1 }')
+  if [ "$SINGLE_REPO_BOARD" != yes ] && grep -q '^DraftIssue ' <<< "$rows"; then
+    echo "item_id $1: draft item matches, but the board is not confirmed as $REPO's alone:" \
+      $(awk '$1 == "DraftIssue" { print $2 }' <<< "$rows") >&2
+    return 1
+  fi
+  ids=$(awk '{ print $2 }' <<< "$rows")
   if [ "$(printf '%s' "$ids" | grep -c .)" -ne 1 ]; then
     echo "item_id $1: want one issue in $REPO or draft item, found:" ${ids:-none} >&2
     return 1
@@ -192,7 +201,7 @@ promotion_pr_closers() {
 }
 ```
 
-`item_id` looks only at issues in `$REPO` and draft items, so a pull request on the board never matches, even one titled with the change's identity, and neither does another repository's issue with the same title. Propose each write with the item's repository and number, as `board_items` prints them, such as `example-org/calendar#210`, so the maintainer approves the right item. When it finds no item or more than one, `set_spec_state` stops before writing. Report that as drift: no item means the change has none; more than one means duplicates, which the maintainer resolves before any write.
+`item_id` looks only at issues in `$REPO`, comparing repository names case-insensitively as GitHub does, and at draft items once `SINGLE_REPO_BOARD=yes`. A pull request on the board never matches, even one titled with the change's identity, and neither does another repository's issue with the same title. Propose each write with the item's repository and number, as `board_items` prints them, such as `example-org/calendar#210`, so the maintainer approves the right item. When it finds no item or more than one, `set_spec_state` stops before writing. Report that as drift: no item means the change has none; more than one means duplicates, which the maintainer resolves before any write.
 
 ## Built-in workflows
 
