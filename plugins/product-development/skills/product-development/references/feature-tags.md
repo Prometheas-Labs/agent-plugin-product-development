@@ -93,7 +93,7 @@ An untagged codebase is a supported starting point. Tags are optional evidence w
 
 ## What stays out of the feature bundle
 
-The mapping lives in the code. Feature `index.md` files list documents only. They never carry generated lists of code files, and nothing under `docs/product/` lists the code that implements a feature.
+The mapping lives in the code. Feature `index.md` files list documents and bundle assets but never implementation code, as the [OKF profile](okf-profile.md) requires. They never carry generated lists of code files, and nothing under `docs/product/` lists the code that implements a feature.
 
 ## The check
 
@@ -115,7 +115,7 @@ src/assets/features/weekly-digest/schedule.json: path names features/weekly-dige
 
 Exit 0 means every tag and path names an existing feature. Exit 1 lists the problems, including a Python file that could not be parsed. Exit 2 is a usage problem, such as a source root that doesn't exist.
 
-When a feature is renamed, split, merged or dropped, the check fails until the code is updated. Update the tags and paths in the same pull request that changes the feature bundle, so the check passes when it merges.
+The check fails only when a referenced feature ID disappears: when a feature is renamed, merged into another or dropped, it fails until the code is updated. A split that keeps the old ID passes, so reviewers confirm that code moved to the new feature carries the new ID. Update the tags and paths in the same pull request that changes the feature bundle, so the check passes when it merges.
 
 ## Running the check in CI
 

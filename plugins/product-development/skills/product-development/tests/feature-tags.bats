@@ -803,7 +803,18 @@ EOF
 }
 
 @test "the reference keeps generated code listings out of feature directories" {
-  grep -qF 'list documents only' "$REF"
+  local text
+  text="$(joined "$REF")"
+  grep -qF 'list documents and bundle assets but never implementation code' <<< "$text"
+  refute_grep -F 'list documents only' "$REF"
+}
+
+@test "the reference says the check fails only when a referenced ID disappears" {
+  local text
+  text="$(joined "$REF")"
+  grep -qF 'fails only when a referenced feature ID disappears' <<< "$text"
+  grep -qF 'A split that keeps the old ID passes' <<< "$text"
+  refute_grep -F 'renamed, split, merged or dropped, the check fails' "$REF"
 }
 
 @test "SKILL.md links the feature-tags reference" {
