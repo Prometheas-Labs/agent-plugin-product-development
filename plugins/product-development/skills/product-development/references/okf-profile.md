@@ -98,7 +98,7 @@ The constitution's `Status: Approved` line is its own approval metadata, written
 
 ## Indexes
 
-Every directory in the bundle that holds anything has a generated `index.md`. Regenerate them with:
+Every directory in the bundle has a generated `index.md`; an empty directory's index lists nothing. Regenerate them with:
 
 ```bash
 python3 scripts/okf-profile.py index docs/product
@@ -109,12 +109,12 @@ Run it in every pull request that adds, moves, renames or removes a document, or
 Each index has up to three sections:
 
 - **Documents**: each concept, as its title linked to the file, then its description.
-- **Directories**: each subdirectory that holds anything, with a description from its lead document (the overview of a feature, the shaping document of a shaping directory, the PRD of a change) or, for the standard directories, a fixed one.
+- **Directories**: each subdirectory, with a description from its lead document (the overview of a feature, the shaping document of a shaping directory, the PRD of a change) or, for the standard directories, a fixed one.
 - **Other files**: `log.md`, `README.md`, `AGENTS.md`, `CONTEXT.md` and assets. A `.feature` file is described by its `Feature:` line.
 
 The generator escapes Markdown punctuation in link labels, so a title such as `Handling ] in input` reads as written, and percent-encodes file names in link destinations.
 
-When the bundle has no root `index.md`, the generator writes one that declares `okf_version: "0.3"`. When a directory empties, the generator removes its index.
+When the bundle has no root `index.md`, the generator writes one that declares `okf_version: "0.3"`. When a directory empties, its index stays, listing nothing; remove the directory to remove its index.
 
 ## Checks
 

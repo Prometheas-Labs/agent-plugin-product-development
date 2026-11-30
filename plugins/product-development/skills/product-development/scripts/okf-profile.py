@@ -170,16 +170,6 @@ def is_concept(path: Path) -> bool:
     return bool(meta) and isinstance(meta.get("type"), str) and bool(meta["type"].strip())
 
 
-def listable(directory: Path) -> bool:
-    for child in children(directory):
-        if child.is_dir():
-            if not child.is_symlink() and listable(child):
-                return True
-        elif child.name != "index.md":
-            return True
-    return False
-
-
 # --- Index generation ---
 
 STANDARD_DIRECTORIES = {
@@ -281,7 +271,7 @@ def index_body(bundle: Path, directory: Path) -> str:
     documents, subdirectories, others = [], [], []
     for child in children(directory):
         if child.is_dir():
-            if not child.is_symlink() and listable(child):
+            if not child.is_symlink():
                 subdirectories.append(
                     entry(f"{child.name}/", f"{child.name}/", directory_description(bundle, child))
                 )
@@ -311,18 +301,16 @@ def root_prefix(bundle: Path) -> str:
     return f'---\nokf_version: "{OKF_VERSION}"\n---\n'
 
 
-def plan(bundle: Path) -> dict[Path, str | None]:
-    """Map each directory's index.md to its expected content, or None when
-    the directory holds nothing to list and should have no index."""
-    expected: dict[Path, str | None] = {}
+def plan(bundle: Path) -> dict[Path, str]:
+    """Map each directory's index.md to its expected content. Every visible
+    directory has one; an empty directory's index lists nothing."""
+    expected: dict[Path, str] = {}
     for directory in directories(bundle):
         index = directory / "index.md"
         if directory == bundle:
             expected[index] = root_prefix(bundle) + "\n" + index_body(bundle, directory)
-        elif listable(directory):
+        else:
             expected[index] = index_body(bundle, directory)
-        elif index.exists():
-            expected[index] = None
     return expected
 
 
@@ -330,9 +318,7 @@ def stale_indexes(bundle: Path) -> list[str]:
     problems = []
     for index, content in plan(bundle).items():
         rel = index.relative_to(bundle).as_posix()
-        if content is None:
-            problems.append(f"{rel}: lists an empty directory; run okf-profile.py index")
-        elif not index.is_file():
+        if not index.is_file():
             problems.append(f"{rel}: missing; run okf-profile.py index")
         elif index.read_text(encoding="utf-8") != content:
             problems.append(f"{rel}: stale; run okf-profile.py index")
@@ -343,10 +329,7 @@ def write_indexes(bundle: Path) -> list[str]:
     changed = []
     for index, content in plan(bundle).items():
         rel = index.relative_to(bundle).as_posix()
-        if content is None:
-            index.unlink()
-            changed.append(f"removed {rel}")
-        elif not index.is_file() or index.read_text(encoding="utf-8") != content:
+        if not index.is_file() or index.read_text(encoding="utf-8") != content:
             index.write_text(content, encoding="utf-8")
             changed.append(f"wrote {rel}")
     return changed

@@ -296,22 +296,54 @@ EOF
   [ "$status" -eq 0 ]
 }
 
-@test "a hand-edited, missing or orphaned index fails the freshness check" {
+@test "a hand-edited or missing index fails the freshness check" {
   printf '%s\n' "* [Extra](extra.md) - added by hand" >> "$BUNDLE/research/index.md"
   rm "$BUNDLE/visions/index.md"
-  mkdir "$BUNDLE/empty"
-  printf '%s\n' "# Documents" > "$BUNDLE/empty/index.md"
   run python3 "$PROFILE" index --check "$BUNDLE"
   echo "$output"
   [ "$status" -eq 1 ]
   [[ "$output" == *"research/index.md: stale"* ]]
   [[ "$output" == *"visions/index.md: missing"* ]]
-  [[ "$output" == *"empty/index.md: lists an empty directory"* ]]
   run python3 "$PROFILE" index "$BUNDLE"
   [ "$status" -eq 0 ]
-  [ ! -e "$BUNDLE/empty/index.md" ]
   run python3 "$PROFILE" index --check "$BUNDLE"
   [ "$status" -eq 0 ]
+}
+
+@test "an empty directory gets a plain index with an empty listing, which the checks require" {
+  mkdir -p "$BUNDLE/empty" "$BUNDLE/ideas/later/nothing-yet"
+  run python3 "$PROFILE" index --check "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"empty/index.md: missing"* ]]
+  [[ "$output" == *"ideas/later/index.md: missing"* ]]
+  [[ "$output" == *"ideas/later/nothing-yet/index.md: missing"* ]]
+  run python3 "$PROFILE" check "$BUNDLE"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"empty/index.md: missing"* ]]
+
+  run python3 "$PROFILE" index "$BUNDLE"
+  [ "$status" -eq 0 ]
+  local dir
+  for dir in empty ideas/later/nothing-yet; do
+    [ "$(head -1 "$BUNDLE/$dir/index.md")" != "---" ]
+    refute_grep -q '^\* ' "$BUNDLE/$dir/index.md"
+    refute_grep -q '^# ' "$BUNDLE/$dir/index.md"
+  done
+  grep -qxF '* [empty/](empty/)' "$BUNDLE/index.md"
+  grep -qxF '* [nothing-yet/](nothing-yet/)' "$BUNDLE/ideas/later/index.md"
+  run python3 "$PROFILE" check "$BUNDLE"
+  echo "$output"
+  [ "$status" -eq 0 ]
+  upstream "$BUNDLE"
+  [ "$status" -eq 0 ]
+
+  # Emptying a directory keeps its index, regenerated with nothing listed.
+  rm "$BUNDLE/research/market-context.md"
+  run python3 "$PROFILE" index "$BUNDLE"
+  [ "$status" -eq 0 ]
+  [ -f "$BUNDLE/research/index.md" ]
+  refute_grep -q '^\* ' "$BUNDLE/research/index.md"
 }
 
 @test "index escapes link labels and destinations" {
