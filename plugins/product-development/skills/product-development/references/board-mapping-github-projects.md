@@ -12,11 +12,12 @@ Every `gh project` command below that writes to the board runs only after the ma
 gh auth refresh -s project
 ```
 
-Name the project and its owner once per session. `OWNER` is the organization or user that owns the project; use `@me` for a project you own.
+Name the project, its owner and the repository once per session. `OWNER` is the organization or user that owns the project; use `@me` for a project you own. `REPO` is the repository whose `docs/product/` holds the changes.
 
 ```sh
 OWNER=<org-or-user>
 PROJECT=<project-number>
+REPO=<owner>/<repo>
 ```
 
 For a new board, create the project and link it to the repository. For an existing board, skip to the field. Pass the bare repository name to `--repo`: `gh` looks it up under the project's owner. With `OWNER=@me`, a full `OWNER/REPO` fails `gh`'s check that both name the same owner, because `@me` is not a login.
@@ -34,7 +35,7 @@ gh project field-create "$PROJECT" --owner "$OWNER" --name "Spec state" \
   --single-select-options "Idea,Shaping,In review,Ratified,Shipped,Canonized,Dropped"
 ```
 
-Add one item per change, titled with the change's identity. Track the change with an issue, or with a draft item when it has no issue:
+Add one item per change, titled with the change's identity. Track the change with an issue, or with a draft item when it has no issue. Use a draft item only on a board dedicated to one repository: a draft item has no repository, so on a board shared by several, two repositories' changes with the same identity can't be told apart.
 
 ```sh
 # An issue that tracks the change
@@ -58,26 +59,28 @@ FIELD_ID=$(gh project field-list "$PROJECT" --owner "$OWNER" --format json \
 # incomplete. Treat that as "not checked": stop and report, and never act on
 # what it printed.
 
-# board_items: one line per item: item ID, content type, number, title, Spec state.
-# Stops if the listing holds fewer items than the board.
+# board_items: one line per item: item ID, content type, repository, number,
+# title, Spec state. Stops if the listing holds fewer items than the board.
 board_items() {
   gh project item-list "$PROJECT" --owner "$OWNER" --limit 1000 --format json --jq '
     if (.items | length) < .totalCount
     then error("board_items: listed \(.items | length) of \(.totalCount) items")
-    else .items[] | [.id, .content.type, .content.number, .content.title,
-                     (."spec state" // "none")] | @tsv
+    else .items[] | [.id, .content.type, .content.repository, .content.number,
+                     .content.title, (."spec state" // "none")] | @tsv
     end'
 }
 
-# item_id <feature>/<change>: the ID of the one issue or draft item whose title
-# is that identity or starts with it and a space. Fails unless exactly one matches.
+# item_id <feature>/<change>: the ID of the one item, an issue in $REPO or a
+# draft item, whose title is that identity or starts with it and a space.
+# Fails unless exactly one matches.
 item_id() {
   local items ids
   items=$(board_items) || return 1
-  ids=$(printf '%s\n' "$items" | awk -F'\t' -v want="$1" '
-    ($2 == "Issue" || $2 == "DraftIssue") && ($4 == want || index($4, want " ") == 1) { print $1 }')
+  ids=$(printf '%s\n' "$items" | awk -F'\t' -v want="$1" -v repo="$REPO" '
+    (($2 == "Issue" && $3 == repo) || $2 == "DraftIssue") &&
+    ($5 == want || index($5, want " ") == 1) { print $1 }')
   if [ "$(printf '%s' "$ids" | grep -c .)" -ne 1 ]; then
-    echo "item_id $1: want one issue or draft item, found:" ${ids:-none} >&2
+    echo "item_id $1: want one issue in $REPO or draft item, found:" ${ids:-none} >&2
     return 1
   fi
   printf '%s\n' "$ids"
@@ -157,7 +160,7 @@ promotion_prs() {
 }
 ```
 
-`item_id` looks only at issues and draft items, so a pull request on the board never matches, even one titled with the change's identity. When it finds no item or more than one, `set_spec_state` stops before writing. Report that as drift: no item means the change has none; more than one means duplicates, which the maintainer resolves before any write.
+`item_id` looks only at issues in `$REPO` and draft items, so a pull request on the board never matches, even one titled with the change's identity, and neither does another repository's issue with the same title. Propose each write with the item's repository and number, as `board_items` prints them, such as `example-org/calendar#210`, so the maintainer approves the right item. When it finds no item or more than one, `set_spec_state` stops before writing. Report that as drift: no item means the change has none; more than one means duplicates, which the maintainer resolves before any write.
 
 ## Built-in workflows
 
@@ -235,7 +238,7 @@ Run a drift check when the maintainer asks, before a planning or review session,
 
 3. Compare. Drift is any of: an item whose Spec state differs from the repository's state; a change with no item; an item that matches no change; a change with two items; a pull request on the board as a change's item.
 
-4. Report each drift as a table (item, board value, repository value, evidence) and propose one write per row. Run no `gh project` write until the maintainer approves. Then apply the approved rows only:
+4. Report each drift as a table (item with its repository and number, board value, repository value, evidence) and propose one write per row. Run no `gh project` write until the maintainer approves. Then apply the approved rows only:
 
    ```sh
    set_spec_state shared-calendars/decline-with-note "Ratified"
@@ -251,7 +254,7 @@ Run a drift check when the maintainer asks, before a planning or review session,
 
 ## Walkthrough
 
-The example product is a shared calendar. Its board, project 7 owned by `example-org`, holds one item per change. The walkthrough follows the change `shared-calendars/invite-expiry`, tracked by issue #210 (invitation expiry), from idea to canonization, then a dropped change and a drift check. Before it starts, the board reads:
+The example product is a shared calendar. Its board, project 7 owned by `example-org`, holds one item per change, all from the repository `example-org/calendar` (`OWNER=example-org`, `PROJECT=7`, `REPO=example-org/calendar`). The walkthrough follows the change `shared-calendars/invite-expiry`, tracked by issue #210 (invitation expiry), from idea to canonization, then a dropped change and a drift check. Before it starts, the board reads:
 
 | Item | Content | Spec state |
 |------|---------|-----------|
@@ -385,7 +388,7 @@ A teammate drags `shared-calendars/decline-with-note` to Shipped after its imple
 
 | Item | Board | Repository | Evidence |
 |------|-------|------------|----------|
-| `shared-calendars/decline-with-note` | Shipped | Ratified | `features/shared-calendars/changes/decline-with-note/`; no `Shipped: decline-with-note` entry in `features/shared-calendars/log.md` |
+| `shared-calendars/decline-with-note` (`example-org/calendar#198`) | Shipped | Ratified | `features/shared-calendars/changes/decline-with-note/`; no `Shipped: decline-with-note` entry in `features/shared-calendars/log.md` |
 
 It proposes setting the item back to Ratified, and asks whether the project's ship signal has fired. If it has, recording the Shipped entry is repository work, through the Ship Signal and Canonization workflow; the item moves to Shipped once that entry lands. The maintainer approves the correction:
 

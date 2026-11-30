@@ -58,6 +58,20 @@
       "status": "In Progress"
     },
     {
+      "id": "PVTI_expiry_web",
+      "content": {
+        "type": "Issue",
+        "body": "",
+        "title": "shared-calendars/invite-expiry",
+        "number": 57,
+        "repository": "example-org/calendar-web",
+        "url": "https://github.com/example-org/calendar-web/issues/57"
+      },
+      "title": "shared-calendars/invite-expiry",
+      "repository": "https://github.com/example-org/calendar-web",
+      "spec state": "Idea"
+    },
+    {
       "id": "PVTI_busy",
       "content": {
         "type": "DraftIssue",
@@ -92,5 +106,5 @@
       "spec state": "Idea"
     }
   ],
-  "totalCount": 7
+  "totalCount": 8
 }

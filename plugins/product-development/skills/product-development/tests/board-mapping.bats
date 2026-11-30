@@ -112,6 +112,7 @@ gh() {
 load_helpers() {
   OWNER=example-org
   PROJECT=7
+  REPO=example-org/calendar
   local helpers
   helpers=$(doc_block 'item_id() {')
   [ -n "$helpers" ] || { echo "no helpers block in $GITHUB" >&2; return 1; }
@@ -275,10 +276,10 @@ load_helpers() {
   load_helpers
   run board_items
   [ "$status" -eq 0 ]
-  grep -qxF $'PVTI_recurring\tIssue\t201\tshared-calendars/recurring-invitations\tRatified' <<< "$output"
-  grep -qxF $'PVTI_busy\tDraftIssue\t\tshared-calendars/busy-status (show busy, hide details)\tShaping' <<< "$output"
-  grep -qxF $'PVTI_expiry_pr\tPullRequest\t214\tshared-calendars/invite-expiry\tnone' <<< "$output"
-  [ "$(grep -c . <<< "$output")" -eq 7 ]
+  grep -qxF $'PVTI_recurring\tIssue\texample-org/calendar\t201\tshared-calendars/recurring-invitations\tRatified' <<< "$output"
+  grep -qxF $'PVTI_busy\tDraftIssue\t\t\tshared-calendars/busy-status (show busy, hide details)\tShaping' <<< "$output"
+  grep -qxF $'PVTI_expiry_pr\tPullRequest\texample-org/calendar\t214\tshared-calendars/invite-expiry\tnone' <<< "$output"
+  [ "$(grep -c . <<< "$output")" -eq 8 ]
   # gh lowercases only the first letter of a field's name to make its key.
   grep -q 'the "Spec state" field exports as `spec state`' <<< "$(joined "$GITHUB")"
   grep -q '^board_items$' <<< "$(sed -n '/^## Correcting drift/,/^## /p' "$GITHUB" | sed 's/^ *//')"
@@ -293,6 +294,24 @@ load_helpers() {
   run item_id shared-calendars/busy-status
   [ "$status" -eq 0 ]
   [ "$output" = "PVTI_busy" ]
+}
+
+@test "item_id matches an issue only in the change's repository" {
+  load_helpers
+  # The board also holds example-org/calendar-web#57 with the same title.
+  run item_id shared-calendars/invite-expiry
+  [ "$status" -eq 0 ]
+  [ "$output" = "PVTI_expiry" ]
+  REPO=example-org/calendar-web
+  run item_id shared-calendars/invite-expiry
+  [ "$status" -eq 0 ]
+  [ "$output" = "PVTI_expiry_web" ]
+  local text
+  text=$(joined "$GITHUB")
+  grep -q 'REPO=<owner>/<repo>' "$GITHUB"
+  grep -q 'Use a draft item only on a board dedicated to one repository' <<< "$text"
+  grep -q "with the item's repository and number" <<< "$text"
+  grep -q 'example-org/calendar#198' <<< "$(sed -n '/^### Drift/,$p' "$GITHUB")"
 }
 
 @test "item_id fails unless exactly one item matches" {
