@@ -389,10 +389,10 @@ Not every feature starts at the beginning. Match the entry point to the current 
 | PRD or TRD drafted, not yet approved | Requirements: finish its review and approval |
 | PRD and TRD approved, no stories yet | User Stories |
 | Stories drafted, not yet approved, or without acceptance criteria | User Stories: finish them |
-| Stories approved, with acceptance criteria defined | BDD Scenarios |
+| Stories approved, with acceptance criteria defined, no scenarios yet | BDD Scenarios |
 | Scenarios drafted, not yet approved | BDD Scenarios: finish their review and approval |
 | Discovery suggests the work may evolve an existing feature | Discovery and Design: classify the work first |
-| Approved change in `shaping/`, not yet ratified | Promotion |
+| Approved change in `shaping/` (PRD, TRD, stories and scenarios all approved), not yet ratified | Promotion |
 | Ratified change in `features/{feature}/changes/`, handoff not sent | Handoff |
 | Handoff sent, needs implementation | Implementation |
 | A check lists open questions that hold a change | Open-question triage |

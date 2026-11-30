@@ -313,13 +313,24 @@ drop_row() {
   grep -qxF '| PRD or TRD drafted, not yet approved | Requirements: finish its review and approval |' "$skill"
   grep -qxF '| PRD and TRD approved, no stories yet | User Stories |' "$skill"
   grep -qxF '| Stories drafted, not yet approved, or without acceptance criteria | User Stories: finish them |' "$skill"
-  grep -qxF '| Stories approved, with acceptance criteria defined | BDD Scenarios |' "$skill"
+  grep -qxF '| Stories approved, with acceptance criteria defined, no scenarios yet | BDD Scenarios |' "$skill"
+  # Approved scenarios route to Promotion only, not back to BDD.
+  grep -qxF '| Approved change in `shaping/` (PRD, TRD, stories and scenarios all approved), not yet ratified | Promotion |' "$skill"
   grep -qxF '| Scenarios drafted, not yet approved | BDD Scenarios: finish their review and approval |' "$skill"
   refute_grep -qF '| PRD exists, needs decomposition |' "$skill"
   refute_grep -qF '| Stories exist, needs testable criteria |' "$skill"
   # The rows agree with the workflows' own triggers.
   grep -qx '\*\*Trigger:\*\* PRD and TRD are reviewed and stable.' "$skill"
   grep -qx '\*\*Trigger:\*\* User stories have acceptance criteria defined.' "$skill"
+}
+
+@test "setup on a 0.1.0 upgrade generates indexes and defers the profile check to modernization's setup" {
+  local text
+  text=$(sed -n '/^## Post-initialization$/,/^## /p' "$SCRIPT_DIR/references/initialization.md" | tr -s '\n ' '  ')
+  grep -q 'On a project upgrading from 0.1.0, run only `index` here' <<< "$text"
+  grep -qF '](modernization.md#how-it-runs)' <<< "$text"
+  grep -q 'one `--pending` for each feature folder not yet converted' <<< "$text"
+  grep -q 'regenerate the indexes and then run the check' <<< "$text"
 }
 
 @test "the lifecycle map and workflow selection place the handoff before implementation" {

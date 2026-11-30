@@ -618,7 +618,7 @@ If this is the first PRD and either foundation document is missing, unapproved, 
 Run:
 
 ```bash
-rg -n "five constitutional principles|Safety Is Non-Negotiable|Privacy By Default|Local-First Core" skills/product-development/references/requirements.md
+rg -n "five constitutional principles|Principle \| Status" skills/product-development/references/requirements.md
 rg -n "PASS/RISK/FAIL/N/A|FAIL against the constitution|version metadata" skills/product-development/references/requirements.md
 ```
 
@@ -675,7 +675,7 @@ Expected output: both hashes are `cc34e8b2794ade47bb516394755561e60683150124ad21
 
 ```bash
 rg -n "references/product-constitution.md|source/product-constitution-guide.md|product-constitution-guide.md" skills/product-development/SKILL.md skills/product-development/references/product-constitution.md
-rg -n "constitution-grill|future work|five constitutional principles|Safety Is Non-Negotiable" skills/product-development/SKILL.md skills/product-development/references/requirements.md
+rg -n "constitution-grill|future work|five constitutional principles" skills/product-development/SKILL.md skills/product-development/references/requirements.md
 ```
 
 Expected output:
