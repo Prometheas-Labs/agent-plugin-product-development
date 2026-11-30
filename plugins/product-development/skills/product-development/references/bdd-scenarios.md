@@ -132,7 +132,7 @@ This makes it possible to audit which stories have scenario coverage and which d
 
 ## Quality Criteria
 
-Scenarios are ready for Promotion when the criteria below hold. Implementation Planning starts only after the promotion PR merges.
+Scenarios are ready for Promotion when the criteria below hold. Implementation starts only after the promotion PR merges and the handoff is sent.
 
 Criteria:
 - Every user story acceptance criterion has at least one corresponding scenario

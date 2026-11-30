@@ -14,7 +14,7 @@
   "interface": {
     "displayName": "Delivery Engineering",
     "shortDescription": "Execute an approved plan through review-gated delivery to merge",
-    "longDescription": "Use Delivery Engineering to turn an approved implementation plan into merged, shipped, and coordinated work. It hosts the review-gated-implementation-loop skill: plan and execute a large or high-risk change with an independent reviewer gating each step.",
+    "longDescription": "Use Delivery Engineering to turn a handed-off change into merged, shipped, and coordinated work. It hosts the review-gated-implementation-loop skill: plan and execute a large or high-risk change with an independent reviewer gating each step.",
     "developerName": "Prometheas Labs",
     "category": "Developer Tools",
     "capabilities": [

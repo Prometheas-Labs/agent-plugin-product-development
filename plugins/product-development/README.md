@@ -1,9 +1,9 @@
 # product-development
 
 The Product Development methodology as a portable agent plugin. It guides
-features through the product development lifecycle from idea to implementation
-plan, producing artifacts that feed the next workflow, and keeps each feature's
-spec true as its changes ship.
+features through the product development lifecycle from idea to the
+implementation handoff, producing artifacts that feed the next workflow, and
+keeps each feature's spec true as its changes ship.
 
 The canonical methodology lives in
 `skills/product-development/`. Marketplace manifests and adapter wrappers expose
@@ -18,7 +18,7 @@ This plugin guides agents through product artifacts in a deliberate sequence,
 with human review gates between each workflow:
 
 ```text
-Project Setup  ->  Foundation workflow  ->  Discovery and Design  ->  Requirements  ->  User Stories  ->  BDD Scenarios  ->  Promotion  ->  Handoff  ->  Implementation Planning  ->  Canonization
+Project Setup  ->  Foundation workflow  ->  Discovery and Design  ->  Requirements  ->  User Stories  ->  BDD Scenarios  ->  Promotion  ->  Handoff  ->  Implementation  ->  Canonization
                                                                    |                 |                 |                  |              |
                                                             Design Approval  PRD/TRD Approval   Story Approval    Scenario Approval Ratification
                                                            + Foundation Gate
@@ -42,9 +42,16 @@ Each feature has a feature bundle in `features/{feature}/`. Its feature spec
 describes shipped behavior only. Every PRD and TRD describes a change, including
 a feature's first version, and each change carries deltas: the spec units it
 adds, modifies or removes, with base text for each one it modifies or removes.
-When a change ships, canonization applies its deltas to the feature spec and
-archives the change. An overlap check and a base check stop two changes to one
-feature from silently overwriting each other.
+An overlap check and a base check stop two changes to one feature from
+silently overwriting each other.
+
+When the project's ship signal fires, such as a release reaching everyone, a
+Shipped entry in the feature log records the evidence; the change is Shipped and
+waits in `changes/` for canonization. Canonization accounts for each requirement
+and scenario as shipped, changed or deferred, with the maintainer's approval for
+any change in meaning, runs the base check, applies the deltas as reconciled
+with that accounting, and archives the change. The change is then Canonized.
+Deferred work becomes a new shaping item.
 
 A team that tracks changes on a board, such as GitHub Projects, gets one item
 per change with a "Spec state" field. The repository stays the authority: the
@@ -52,7 +59,10 @@ agent reports where the board has drifted and corrects it only with the
 maintainer's approval.
 
 When a change is ratified, the skill drafts its handoff to the implementation
-workflow and sends it once no implementation-level open question remains. It
+workflow and sends it once no implementation-level open question remains.
+Implementation belongs to that workflow, such as the
+[`delivery-engineering`](../delivery-engineering) plugin, or the project's own.
+The skill writes no implementation plan: execution plans stay out of Git. It
 drafts GitHub writes, such as the implementation issue and comments for
 downstream owners, and makes none without the maintainer's approval.
 
@@ -103,8 +113,8 @@ At each gate, you can:
 | BDD Scenarios | Surface scenarios | `apps/{surface}/docs/features/{feature}/scenarios/*.feature` |
 | Promotion | Ratified change | `docs/product/features/{feature}/changes/{change}/` |
 | Handoff | Handoff for the implementation workflow | Not committed; filed as the implementation issue with the maintainer's approval |
-| Implementation Planning | Implementation plan | `docs/plans/YYYY-MM-DD-<topic>.md` |
-| Ship Signal and Canonization | Feature spec, feature log, archived change | `docs/product/features/{feature}/` |
+| Ship Signal and Canonization | Shipped and Canonized log entries, feature spec, archived change | `docs/product/features/{feature}/` |
+| Ship Signal and Canonization | Shaping item for deferred work | `docs/product/shaping/{feature}--{change}/` |
 | Any workflow that adds, moves or retitles a document | Generated OKF directory listings (`scripts/okf-profile.py index`) | `docs/product/**/index.md` |
 
 Platform-level artifacts describe what the product does regardless of which app

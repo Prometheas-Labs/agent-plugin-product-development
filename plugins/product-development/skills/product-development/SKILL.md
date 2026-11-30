@@ -1,11 +1,11 @@
 ---
 name: product-development
-description: "Use when the user asks to create a feature, write a PRD or TRD, add user stories, write scenarios, create acceptance criteria, capture an idea, shape a change, run a spike, promote a change, ratify a change, review a promotion PR, triage open questions, draft or send the implementation handoff, draft downstream comments, make a tech decision, research compliance or standards, plan implementation, run the pre-ship Release Check, execute a delivery-plan step (for example a rollout), record a ship signal, canonize a shipped change, map change states to a project board, initialize product docs, set up product documentation, create, approve, amend, or validate a Product Constitution, run the Constitution Grill, create or maintain Product Vision, run a Vision Grill, or work anywhere in the product development lifecycle from project setup through implementation planning."
+description: "Use when the user asks to create a feature, write a PRD or TRD, add user stories, write scenarios, create acceptance criteria, capture an idea, shape a change, run a spike, promote a change, ratify a change, review a promotion PR, triage open questions, draft or send the implementation handoff, draft downstream comments, make a tech decision, research compliance or standards, run the pre-ship Release Check, execute a delivery-plan step (for example a rollout), record a ship signal, canonize a shipped change, hand a ratified change to implementation, map change states to a project board, initialize product docs, set up product documentation, create, approve, amend, or validate a Product Constitution, run the Constitution Grill, create or maintain Product Vision, run a Vision Grill, or work anywhere in the product development lifecycle from project setup through canonization."
 ---
 
 # Product Development Lifecycle
 
-Guide features through the product development lifecycle from idea to implementation plan, and keep each feature spec true once its changes ship. Each workflow produces specific artifacts that feed into the next. Workflow transitions are gated by human review, with optional automated review passes.
+Guide features through the product development lifecycle from idea to the implementation handoff, and keep each feature spec true once its changes ship. Implementation itself belongs to the implementation workflow, such as the `delivery-engineering` plugin. Each workflow produces specific artifacts that feed into the next. Workflow transitions are gated by human review, with optional automated review passes.
 
 The skill's glossary is [CONTEXT.md](CONTEXT.md). Use its terms exactly, in conversation and in the documents you write. A word listed under _Avoid_ must not be used as a name for that entry's concept; it stays correct when it names something else, such as the PRD or an implementation plan.
 
@@ -34,11 +34,11 @@ Promotion                             ← overlap check; promotion PR moves the 
   ↓  [maintainer merges = ratification]
 Handoff                               ← drafted at ratification; sent once no implementation-level question is open
   ↓
-Implementation Planning               ← idea discovery first; plans from the sent handoff
+Implementation                        ← delivery-engineering or the project's own workflow; no plans in Git
   ↓
 Release Check                         ← release-level open-questions check, before the ship signal
   ↓  [project's ship signal fires]    → Shipped entry in the feature log
-Canonization                          ← base check; deltas applied to the feature spec; change archived
+Canonization                          ← coverage and base checks; deltas applied to the feature spec; change archived
 ```
 
 The Foundation Gate blocks drafting a PRD, not ideas or shaping. The default order is still to establish the foundation documents first. Later PRDs must check constitution and vision alignment before proceeding.
@@ -119,7 +119,7 @@ A missing foundation document does not trigger this workflow during ideas, disco
 
 **Process:** Run idea discovery first (`references/idea-discovery-and-spikes.md`) and bring its questions to the brainstorming session. Classify the work as a new feature, an incremental amendment, an evolution or migration, or a fundamental change (`references/changes-and-deltas.md`); work on an existing feature is a change to that feature, never a competing feature directory. Then invoke the `brainstorming` skill. It handles collaborative exploration, approach proposals, and design approval. When a shaping question needs a prototype, run a spike.
 
-Override the brainstorming skill's own hand-off. It saves its design under `docs/superpowers/specs/` and then invokes `writing-plans`. Here, save the approved design as the change's shaping document in `docs/product/shaping/{feature}--{change}/`, then return control to this skill. The shaping document includes the change's provenance record (`references/changes-and-deltas.md`, Provenance). A change to an existing feature names it in the shaping document's front matter: `x-amends: {feature}`. Do not invoke `writing-plans` or plan implementation before the change is ratified.
+Override the brainstorming skill's own hand-off. It saves its design under `docs/superpowers/specs/` and then invokes `writing-plans`. Here, save the approved design as the change's shaping document in `docs/product/shaping/{feature}--{change}/`, then return control to this skill. The shaping document includes the change's provenance record (`references/changes-and-deltas.md`, Provenance). A change to an existing feature names it in the shaping document's front matter: `x-amends: {feature}`. The override ends there: this skill never invokes `writing-plans` or plans implementation, which belongs to the implementation workflow.
 
 An early idea that nobody is shaping yet goes to `docs/product/ideas/` instead, with no gate.
 
@@ -184,7 +184,7 @@ Check for collisions before moving anything: if `features/{feature}/changes/{cha
 
 **Output:** The ratified change in `docs/product/features/{feature}/changes/{change}/`.
 
-**Gate:** Do not plan implementation until the promotion PR has merged.
+**Gate:** Do not start implementation until the promotion PR has merged.
 
 ### Handoff
 
@@ -196,13 +196,17 @@ Check for collisions before moving anything: if `features/{feature}/changes/{cha
 
 **Gate:** Do not start implementation until the handoff has been sent.
 
-### Implementation Planning
+### Implementation
 
 **Trigger:** The handoff has been sent.
 
-**Process:** Run idea discovery first. Load the approved constitution and approved vision, the ratified change in `docs/product/features/{feature}/changes/{change}/` with its platform scenarios from `docs/product/features/{feature}/changes/{change}/scenarios/`, the feature spec and shipped scenarios at the feature root, and the ratified app-local scenarios under `apps/{surface}/docs/features/{feature}/scenarios/` that the merged promotion PR listed. Read each app-local scenario as it stood at that PR's merge commit, resolved from the PR (`git show <merge-sha>:<path>`), because a later change may already be editing the working copy. Then invoke the `writing-plans` skill. It creates a detailed, task-by-task implementation plan with TDD steps, file paths, and verification criteria. Plan only from a sent handoff: it passed the implementation-level open-questions check (`references/open-questions.md`) when it was sent. Stop before planning if the plan would violate `MUST NOT` language, weaken a constitutional principle, conflict with the approved vision, or exceed clear authority.
+**Process:** The skill does not plan or run implementation. The implementation workflow takes the sent handoff: the `delivery-engineering` plugin's review-gated implementation loop, or the project's own workflow. The handoff carries everything that workflow needs from this skill (`references/implementation-handoff.md`), and it passed the implementation-level open-questions check when it was sent. Before implementation starts, run idea discovery and give its report to the implementation workflow.
 
-**Output:** Implementation plan at `docs/plans/YYYY-MM-DD-<topic>.md`.
+Execution plans stay out of Git. `delivery-engineering` uses the PR body as the plan. Change-scoped design stays in the change's TRD, and ship order stays in the product's delivery plan (`roadmap.md`). Implementation findings stay with the implementation workflow; a product question it raises goes to the open-questions register (`references/open-questions.md`).
+
+If implementation would violate `MUST NOT` language, weaken a constitutional principle, conflict with the approved vision, or exceed clear authority, stop and raise it with the maintainer: a change of meaning is a revision of the ratified change (`references/changes-and-deltas.md`, Changing a ratified change).
+
+**Output:** None in this skill. The implementation workflow's output is the work that the ship signal makes live.
 
 ### Release Check
 
@@ -218,11 +222,19 @@ Release questions can also name a delivery-plan step, by path and anchor. Before
 
 **Trigger:** The project's ship signal fires for a ratified change: the event the project names as making a change live, such as the implementation PR merging, a release, or a feature flag reaching everyone.
 
-**Process:** Record a Shipped entry in the feature log with the evidence. The change stays in `docs/product/features/{feature}/changes/{change}/`; it is now Shipped. Canonization follows: account for each requirement and scenario as shipped, changed or deferred, run the base check, apply the deltas as reconciled with that accounting, move the story and scenario files the reconciled deltas list to the feature root (a deferred file stays with the archived change), archive the change to `changes/archive/YYYY-MM-DD-{change}/`, and write a Canonized entry in the feature log. Consult `references/changes-and-deltas.md` for the contract and the base check. The step-by-step canonization workflow comes with #21 (canonize shipped changes into the feature spec).
+**Process:** Record a Shipped entry in the feature log with the signal and its evidence, and land it on the default branch before canonization starts; the change stays in `docs/product/features/{feature}/changes/{change}/` and is now Shipped. If the feature log already has a Shipped entry for the change, reuse it. Then canonize it, following `references/canonization.md`:
 
-**Output:** The updated feature spec, stories and scenarios at the feature root; the archived change; feature-log entries for Shipped and Canonized.
+1. **Coverage check:** account for each requirement and scenario as shipped, changed or deferred. A change in meaning needs the maintainer's approval; each deferred item becomes a shaping item. Reconcile the deltas with the accounting; the ratified deltas stay as they were.
+2. **Base check:** rebase any delta whose base text has drifted, with the maintainer's confirmation of any change in meaning.
+3. **Apply** the reconciled deltas, and move the story and scenario files they list to the feature root.
+4. **Archive** the change to `changes/archive/YYYY-MM-DD-{change}/`. It is now Canonized.
+5. **Log** a Canonized entry in the feature log.
 
-**Gate:** The maintainer confirms any change in meaning, any deferred unit and any rebased delta before the canonization PR merges. Run the base check again just before it merges.
+`references/changes-and-deltas.md` defines the delta contract the workflow consumes.
+
+**Output:** The Shipped entry on the default branch, then the canonization PR: the updated feature spec, stories and scenarios at the feature root; the archived change; shaping items for deferred work; the Canonized feature-log entry.
+
+**Gate:** Opening the canonization PR waits for the maintainer's approval. The maintainer confirms any change in meaning, any deferred item and any rebased delta before it merges. Run the base check again just before it merges.
 
 ## Gates and Review Passes
 
@@ -360,24 +372,25 @@ Not every feature starts at the beginning. Match the entry point to the current 
 | Discovery suggests the work may evolve an existing feature | Discovery and Design: classify the work first |
 | Approved change in `shaping/`, not yet ratified | Promotion |
 | Ratified change in `features/{feature}/changes/`, handoff not sent | Handoff |
-| Handoff sent, needs implementation | Implementation Planning |
+| Handoff sent, needs implementation | Implementation |
 | A check lists open questions that hold a change | Open-question triage |
 | A TRD needs a technology choice | Tech decisions |
 | A requirement depends on a law, regulation or standard | Compliance research |
 | About to fire the ship signal for a ratified change | Release Check |
 | About to execute a step in the delivery plan | Release Check |
 | Ship signal fired for a ratified change | Ship Signal and Canonization |
+| Shipped change waiting for canonization | Ship Signal and Canonization |
 | Code exists with no spec | Discovery and Design (code alone never admits a spec) |
 
 Clear requirements may skip brainstorming only after Foundation Gate passes. If this is the first PRD and `docs/product/constitution.md` or `docs/product/vision.md` is missing, unapproved, or unversioned, run the Foundation workflow before Requirements.
 
 ## Skill Delegation
 
-This skill orchestrates the lifecycle but delegates to specialized skills for bookend workflows:
+This skill orchestrates the lifecycle but delegates the bookend workflows:
 
 - **Discovery and Design:** Delegate to `brainstorming` skill
 - **Requirements, User Stories, BDD Scenarios:** Follow the reference files in this skill
-- **Implementation Planning:** Delegate to `writing-plans` skill
+- **Implementation:** Hand off to `delivery-engineering` or the project's own workflow; this skill writes no implementation plan
 
 ## Specification Evolution
 
@@ -415,6 +428,7 @@ Detailed guidance for each workflow lives in reference files to keep context tar
 - **`references/promotion-review.md`** — The promotion-review checklist the `spec-reviewer` agent uses
 - **`references/open-question-triage.md`** — Working through open questions one at a time by blocking level, with recorded deferrals
 - **`references/implementation-handoff.md`** — The handoff: its contents, when it is drafted and sent, and an example for a feature's first change
+- **`references/canonization.md`** — Recording the ship signal, the five canonization steps, the canonization PR, and a worked example with a change in meaning, a deferral and a rebased delta
 - **`references/downstream-comments.md`** — Drafting comments for downstream owners; posting waits for the maintainer's approval
 - **`references/tech-decisions.md`** — Technology choices for a change's TRD, with an ADR when consequential
 - **`references/compliance-research.md`** — Source-cited research on laws, regulations and standards, without overclaims

@@ -262,11 +262,11 @@ joined() {
   refute_grep -q "An added story needs no entry" "$ref"
 }
 
-@test "canonization is summarized and its workflow reference is left to issue #21" {
+@test "canonization is summarized and its workflow reference is linked" {
   local text
   text=$(joined "$SCRIPT_DIR/references/changes-and-deltas.md")
   grep -q "## Shipping and canonization" "$SCRIPT_DIR/references/changes-and-deltas.md"
-  grep -q "#21 (canonize shipped changes into the feature spec)" <<< "$text"
+  grep -qF "[canonization.md](canonization.md)" <<< "$text"
   grep -q "The archive keeps the content of the ratified deltas as approved; canonization changes only their OKF \`status\`, from \`stable\` to \`deprecated\`" <<< "$text"
   refute_grep -q "The archive keeps the ratified deltas unchanged" <<< "$text"
 }
@@ -1413,7 +1413,7 @@ DELTA
   grep -q "references/changes-and-deltas.md" "$SCRIPT_DIR/SKILL.md"
   grep -q "^## Feature Bundles and Changes" "$SCRIPT_DIR/SKILL.md"
   grep -q "^### Ship Signal and Canonization" "$SCRIPT_DIR/SKILL.md"
-  grep -q "#21 (canonize shipped changes into the feature spec)" "$SCRIPT_DIR/SKILL.md"
+  grep -qF '`references/canonization.md`' "$SCRIPT_DIR/SKILL.md"
 }
 
 @test "lifecycle map ends with the ship signal and canonization" {

@@ -49,7 +49,7 @@ Sending means giving the handoff to the implementation workflow, for example by 
 
 The handoff names the project's ship signal: the event that makes the change live, such as the implementation PR merging, a release, or a feature flag reaching everyone. Whoever fires the ship signal runs the release check first: `scripts/open-questions.py blocking docs/product {feature}/{change} --level release` must exit 0 (`SKILL.md`, Release Check). If merging the implementation PR is itself the ship signal, the implementation workflow runs it before that merge.
 
-When the signal fires, a Shipped entry in the feature log records it with its evidence, and canonization follows (`SKILL.md`, Ship Signal and Canonization).
+When the signal fires, a Shipped entry in the feature log records it with its evidence, and canonization follows ([canonization.md](canonization.md)).
 
 ## Where the skill stops
 
