@@ -412,7 +412,7 @@ EOF
   run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
   [ "$status" -eq 0 ]
   grep -q "Foundation Gate" <<< "$output"
-  [[ "$output" == *"2. Run the Product Constitution workflow to create approved, versioned docs/product/constitution.md"*"3. Run the Product Vision workflow to create approved, versioned docs/product/vision.md"* ]]
+  [[ "$output" == *"3. Run the Product Constitution workflow to create approved, versioned docs/product/constitution.md"*"4. Run the Product Vision workflow to create approved, versioned docs/product/vision.md"* ]]
   refute_grep -q "Start your first feature with: docs/product/features/{feature}/PRD.md" <<< "$output"
 }
 
@@ -661,6 +661,35 @@ EOF
   for stage in ideas shaping features; do
     [ -f "$TEST_PROJECT/docs/product/$stage/AGENTS.md" ]
   done
+}
+
+@test "init prints the OKF index step, and following it leaves a bundle that passes the profile check" {
+  run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
+  [ "$status" -eq 0 ]
+  local step="python3 \"$SCRIPT_DIR/scripts/okf-profile.py\" index docs/product"
+  grep -qF "$step" <<< "$output"
+  # Scaffolding alone leaves no bundle root, so the profile check fails.
+  run bash -c 'cd "$1" && python3 "$2/scripts/okf-profile.py" check docs/product' _ "$TEST_PROJECT" "$SCRIPT_DIR"
+  [ "$status" -eq 1 ]
+  grep -qF 'there is no index.md' <<< "$output"
+  # The printed step, run from the project root, completes the bundle.
+  run bash -c 'cd "$1" && eval "$2"' _ "$TEST_PROJECT" "$step"
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+  grep -qx 'okf_version: "0.3"' "$TEST_PROJECT/docs/product/index.md"
+  run bash -c 'cd "$1" && python3 "$2/scripts/okf-profile.py" check docs/product' _ "$TEST_PROJECT" "$SCRIPT_DIR"
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+  run bash -c 'cd "$1" && python3 "$2/scripts/open-questions.py" check docs/product' _ "$TEST_PROJECT" "$SCRIPT_DIR"
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+}
+
+@test "agent and standalone setup both generate the OKF indexes before Project Setup is done" {
+  local setup post
+  setup=$(sed -n '/^### Project Setup/,/^### Foundation workflow/p' "$SCRIPT_DIR/SKILL.md")
+  grep -qF 'python3 "<skill-dir>/scripts/okf-profile.py" index docs/product' <<< "$setup"
+  grep -qF '`docs/product/index.md` — the OKF bundle root' <<< "$setup"
+  post=$(sed -n '/^## Post-initialization/,/^When running the Constitution Grill/p' "$SCRIPT_DIR/references/initialization.md")
+  grep -qF 'python3 "<skill-dir>/scripts/okf-profile.py" index docs/product' <<< "$post"
+  grep -q "both after agent orchestration and after standalone execution" <<< "$post"
 }
 
 @test "Project Setup skips only when every scaffold file exists" {

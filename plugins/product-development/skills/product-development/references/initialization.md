@@ -77,12 +77,19 @@ If the user doesn't have examples yet, the defaults are reasonable placeholders 
 
 After running the script:
 
-1. Review the generated files and adjust wording if needed
-2. Run the Product Constitution workflow before the Product Vision workflow
-3. Create and approve versioned `docs/product/constitution.md` through the Constitution Grill (use the immutable + supersede evolution strategy)
-4. Run the Product Vision workflow before the first PRD
-5. Create approved, versioned `docs/product/vision.md` through the Vision Grill (use the immutable + supersede evolution strategy)
-6. Draft the first PRD, in `docs/product/shaping/`, only after the Foundation Gate passes
+1. Generate the OKF indexes from the project root, both after agent orchestration and after standalone execution. They include the bundle root, `docs/product/index.md`, which declares `okf_version: "0.3"`; without it the profile check fails ([okf-profile.md](okf-profile.md#indexes)). The script prints this step instead of running it, because `okf-profile.py` needs PyYAML and, on a rerun over feature folders written with 0.1.0, must name them with `--pending` ([modernization.md](modernization.md)):
+
+   ```bash
+   python3 "<skill-dir>/scripts/okf-profile.py" index docs/product
+   python3 "<skill-dir>/scripts/okf-profile.py" check docs/product
+   ```
+
+2. Review the generated files and adjust wording if needed
+3. Run the Product Constitution workflow before the Product Vision workflow
+4. Create and approve versioned `docs/product/constitution.md` through the Constitution Grill (use the immutable + supersede evolution strategy)
+5. Run the Product Vision workflow before the first PRD
+6. Create approved, versioned `docs/product/vision.md` through the Vision Grill (use the immutable + supersede evolution strategy)
+7. Draft the first PRD, in `docs/product/shaping/`, only after the Foundation Gate passes
 
 When running the Constitution Grill or Vision Grill, prefer `grill-with-docs` if it is installed. If it is missing, notify the user up front, recommend installing it for doc-aware interrogation, and continue with the built-in fallback only if the user declines installation or asks to proceed.
 
