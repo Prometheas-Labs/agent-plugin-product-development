@@ -90,6 +90,32 @@ set_spec_state() {
   gh project item-edit --id "$item" --project-id "$PROJECT_ID" \
     --field-id "$FIELD_ID" --single-select-option-id "$option"
 }
+
+# promotion_change <pr-number>: the change a pull request promotes, as
+# {feature}/{change}. A file counts when it leaves shaping/{feature}--{change}/
+# (renamed away or removed) and one arrives in features/{feature}/changes/{change}/
+# (renamed in or added), for the same feature and change.
+promotion_change() {
+  gh api --paginate "repos/{owner}/{repo}/pulls/$1/files" --jq '.[]
+    | (select(.status == "renamed" or .status == "removed")
+       | (.previous_filename // .filename)
+       | capture("^docs/product/shaping/(?<dir>[^/]+)/") | "from \(.dir)"),
+      (select(.status == "renamed" or .status == "added")
+       | .filename | select(startswith("docs/product/features/") and (contains("/changes/archive/") | not))
+       | capture("^docs/product/features/(?<f>[^/]+)/changes/(?<c>[^/]+)/")
+       | "to \(.f)--\(.c) \(.f)/\(.c)")' |
+    awk '$1 == "from" { from[$2] = 1 } $1 == "to" { to[$2] = $3 }
+         END { for (dir in to) if (dir in from) print to[dir] }' | sort
+}
+
+# promotion_prs: each open promotion PR and the change it promotes, tab-separated
+promotion_prs() {
+  local pr
+  gh pr list --state open --limit 200 --json number --jq '.[].number' |
+    while read -r pr; do
+      promotion_change "$pr" | awk -v pr="$pr" '{ print pr "\t" $0 }'
+    done
+}
 ```
 
 `item_id` looks only at issues and draft items, so a pull request on the board never matches, even one titled with the change's identity. When it finds no item or more than one, `set_spec_state` stops before writing. Report that as drift: no item means the change has none; more than one means duplicates, which the maintainer resolves before any write.
@@ -141,13 +167,16 @@ Run a drift check when the maintainer asks, before a planning or review session,
    board_items
    ```
 
-2. Derive each change's state from the repository: paths under `docs/product/ideas/`, `shaping/` and each feature's `changes/` and `changes/archive/`, the Shipped entries in each feature log, and the lineage log. Find the open promotion PRs, those that add files under a feature's `changes/` and remove a `shaping/` directory, and check that none closes an issue:
+2. Derive each change's state from the repository: paths under `docs/product/ideas/`, `shaping/` and each feature's `changes/` and `changes/archive/`, the Shipped entries in each feature log, and the lineage log. List the open promotion PRs and the change each promotes:
 
    ```sh
-   gh pr list --state open --limit 200 --json number,title,files,closingIssuesReferences \
-     --jq '.[] | select(any(.files[].path; startswith("docs/product/shaping/"))
-                    and any(.files[].path; test("^docs/product/features/[^/]+/changes/")))
-               | [.number, .title, ([.closingIssuesReferences[].number] | join(","))] | @tsv'
+   promotion_prs
+   ```
+
+   `gh pr list --json files` gives one path per renamed file, so it can't show a move from `shaping/` to `changes/`. `promotion_change` reads the pull request's files from the REST API instead (`gh api` fills `{owner}/{repo}` from the current repository), where a renamed file carries both `previous_filename` and `filename`, and counts a pull request as a promotion only when files leave `shaping/{feature}--{change}/` and arrive in `features/{feature}/changes/{change}/` for the same change. For each promotion PR, check that none closes an issue:
+
+   ```sh
+   gh pr view <n> --json closingIssuesReferences --jq '.closingIssuesReferences[].number'
    ```
 
    A promotion PR with a closing reference would close the change's issue at ratification; ask the maintainer to change it to a plain reference.

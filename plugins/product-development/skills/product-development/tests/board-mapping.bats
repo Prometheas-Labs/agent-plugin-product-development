@@ -252,6 +252,18 @@ load_helpers() {
   [ ! -s "$GH_WRITES" ]
 }
 
+@test "promotion_prs finds renamed and rewritten promotions of one change" {
+  load_helpers
+  run promotion_prs
+  [ "$status" -eq 0 ]
+  # 214 moves its files with git renames; 230 is a removal plus an addition.
+  # 222 promotes nothing; 233 moves one change's files into another change.
+  [ "$output" = $'214\tshared-calendars/invite-expiry\n230\tcalendar-links/embed' ] \
+    || { echo "got: $output" >&2; return 1; }
+  grep -q 'gh api --paginate "repos/{owner}/{repo}/pulls/$1/files"' "$GITHUB"
+  refute_grep -q 'files\[\]\.path' "$GITHUB"
+}
+
 @test "GitHub Projects walkthrough covers each transition against an example board" {
   local section
   section=$(sed -n '/^## Walkthrough/,$p' "$GITHUB")
