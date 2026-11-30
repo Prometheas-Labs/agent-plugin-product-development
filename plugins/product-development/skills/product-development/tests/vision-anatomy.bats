@@ -135,18 +135,31 @@ section() {
 
 @test "the vision template carries OKF front matter for the vision" {
   [ -f "$TMPL" ]
-  [ "$(sed -n 1p "$TMPL")" = "---" ]
-  close="$(awk 'NR > 1 && $0 == "---" { print NR; exit }' "$TMPL")"
-  [ -n "$close" ] || { echo "front matter has no closing ---" >&2; return 1; }
-  sed -n "2,$((close - 1))p" "$TMPL" | python3 -c '
-import sys, yaml
-data = yaml.safe_load(sys.stdin)
-assert isinstance(data, dict), data
+  bundle="$BATS_TEST_TMPDIR/product"
+  mkdir -p "$bundle"
+  cp "$TMPL" "$bundle/vision.md"
+  # Validate with the OKF profile's own loader and checker, which reject
+  # duplicate keys and non-string values.
+  PYTHONDONTWRITEBYTECODE=1 python3 - "$SCRIPT_DIR/scripts/okf-profile.py" "$bundle" <<'PYCHECK'
+import importlib.util, sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("okf_profile", sys.argv[1])
+okf = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(okf)
+bundle = Path(sys.argv[2])
+vision = bundle / "vision.md"
+problems = okf.check_document(bundle, vision)
+assert problems == [], problems
+data = okf.front_matter(vision)
 assert data.get("type") == "vision", data
-assert data.get("status") == "stable", data
-assert data.get("title") and data.get("description"), data
 assert "companion" not in (data.get("tags") or []), data
-'
+# The checker this test relies on refuses what a bare YAML parse accepts.
+text = vision.read_text(encoding="utf-8")
+vision.write_text(text.replace("type: vision\n", "type: vision\ntype: vision\n", 1), encoding="utf-8")
+assert any("repeats the key" in p for p in okf.check_document(bundle, vision))
+vision.write_text(text.replace("description: ", "description: 42 #", 1), encoding="utf-8")
+assert any("description is not a string" in p for p in okf.check_document(bundle, vision))
+PYCHECK
 }
 
 @test "the vision template links the approved snapshot apart from what it supersedes" {
