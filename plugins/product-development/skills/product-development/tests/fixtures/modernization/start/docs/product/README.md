@@ -25,7 +25,7 @@ Step definitions (automation code that implements both platform and surface scen
 
 ### Package level (`/packages/*/`)
 
-Shared types, schemas, hooks, and domain models. Documentation at this level is code-level: READMEs, JSDoc/TSDoc, and inline documentation. Packages carry the "one domain model, many surfaces" principle into code.
+Shared types, schemas, hooks, and domain models. Documentation at this level is code-level: READMEs, JSDoc/TSDoc, and inline documentation. Packages keep one shared domain model in code, so every surface uses the same types and rules.
 
 ## Artifact flow
 
