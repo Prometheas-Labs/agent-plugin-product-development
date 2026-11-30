@@ -171,6 +171,19 @@ drop_row() {
   grep -q "overlap report" <<< "$text"
 }
 
+@test "the promotion-review checklist permits regenerated OKF indexes and a split's lineage entry" {
+  local text prep
+  text=$(joined "$REFS/promotion-review.md")
+  grep -qF "the generated OKF indexes (\`index.md\`)" <<< "$text"
+  grep -qF "the Feature split entry in the lineage log, \`features/log.md\`" <<< "$text"
+  grep -q "regenerated before this review" <<< "$text"
+  # Ratification regenerates both indexes before the promotion review runs.
+  prep=$(sed -n '/^## 1. Prepare the promotion PR/,/^Before you open the PR/p' "$REFS/ratification.md")
+  grep -q '^5\. \*\*Indexes\.\*\*' <<< "$prep"
+  grep -q '^6\. \*\*Promotion review\.\*\*' <<< "$prep"
+  grep -q "okf-profile.py\" index docs/product" <<< "$prep"
+}
+
 @test "the promotion-review checklist checks terminology against the skill's glossary" {
   local text
   text=$(joined "$REFS/promotion-review.md")

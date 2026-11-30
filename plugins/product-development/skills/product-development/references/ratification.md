@@ -24,8 +24,15 @@ Run these before the PR is opened, and put each result in its body.
    ```
 
    Here the exit code doesn't gate anything; the design-level check already passed. The list says what will hold the handoff (implementation) and the ship decision (release).
-5. **Promotion review.** Review the PR against the checklist in [promotion-review.md](promotion-review.md), with the `spec-reviewer` agent where the harness has one, and include its findings.
-6. **Index.** The PR moves documents that hold questions, so regenerate the open-questions index in it: `scripts/open-questions.py index docs/product`.
+5. **Indexes.** The PR moves documents, some of which hold questions, so regenerate both indexes in it from the project root before the review, and commit the result:
+
+   ```bash
+   python3 "<skill-dir>/scripts/open-questions.py" index docs/product
+   python3 "<skill-dir>/scripts/okf-profile.py" index docs/product
+   ```
+
+   `<skill-dir>` is the directory that holds this skill's `SKILL.md` ([okf-profile.md](okf-profile.md#indexes)).
+6. **Promotion review.** Review the PR against the checklist in [promotion-review.md](promotion-review.md), with the `spec-reviewer` agent where the harness has one, and include its findings. Regenerate the indexes again if the review leads to changes.
 
 Before you open the PR, show the maintainer the PR body and wait for their approval. Opening it is a write to GitHub and waits for the maintainer's approval (`SKILL.md`, GitHub Writes).
 
