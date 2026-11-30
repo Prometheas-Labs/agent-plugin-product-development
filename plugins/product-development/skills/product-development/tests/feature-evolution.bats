@@ -297,13 +297,19 @@ joined() {
 @test "log entries sit under OKF date headings, one event heading each" {
   local tmpl
   for tmpl in "$SCRIPT_DIR"/templates/documents/{feature,lineage}-log.md.tmpl; do
-    # OKF v0.3 requires a log.md date heading to be the date alone.
-    refute_grep -qE '^## .*[^>]$' "$tmpl"
+    # OKF v0.3 requires a log.md date heading to be the date alone, so
+    # every level-two heading is exactly the date placeholder.
     grep -qx '## <YYYY-MM-DD>' "$tmpl"
+    refute_grep -vx '## <YYYY-MM-DD>' <<< "$(grep '^## ' "$tmpl")"
     grep -qE '^### [A-Z]' "$tmpl"
   done
   grep -q 'under date headings in the `## YYYY-MM-DD` form, which OKF v0.3 requires of every `log.md`' \
     <<< "$(joined "$SCRIPT_DIR/references/feature-bundles.md")"
+  # Instructions that write log entries link the log format.
+  sed -n '/^## Feature Log Conventions$/,/^## /p' "$SCRIPT_DIR/docs/METHODOLOGY.md" \
+    | grep -q '(../references/feature-bundles.md#feature-log)'
+  grep -q '^The promotion PR moves .*adds a Ratified entry to the feature log.*(feature-bundles.md#feature-log)' \
+    "$SCRIPT_DIR/references/changes-and-deltas.md"
 }
 
 @test "feature spec templates contain no planning-tense prompts" {
