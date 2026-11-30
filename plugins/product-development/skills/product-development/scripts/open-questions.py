@@ -17,7 +17,10 @@ blocking  Lists the open questions that hold <target> at a check point: those
           relative to <docs/product>, with an optional `#anchor`.
 
 Every command first validates each open-questions table and every link to a
-question anchor (`#oq-N`), and exits 1 on any problem. The table format is in
+question anchor (`#oq-N`), and exits 1 on any problem. A table is an
+open-questions table when it sits under an Open Questions heading, starts with
+ID and Question columns, or has a row with a question ID; its header must then
+match the columns exactly. The table format is in
 the skill's references/open-questions.md. Archived changes
 (`features/{feature}/changes/archive/`) are history: they are neither indexed
 nor validated, though links into them must still resolve.
@@ -47,6 +50,8 @@ QUESTION_FRAGMENT = re.compile(r"^oq-\d+$")
 EXTERNAL = re.compile(r"^[a-z][a-z0-9+.-]*:", re.IGNORECASE)
 LINK = re.compile(r"\[([^\]]*)\]\(([^)\s]+)\)")
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+HEADING = re.compile(r"^ {0,3}#{1,6}\s+(.*?)[\s#]*$")
+QUESTION_ID = re.compile(r"\boq-\d+", re.IGNORECASE)
 
 
 class Question:
@@ -190,26 +195,51 @@ def content_lines(text):
         yield number, line
 
 
-def parse_questions(rel, text, errors):
-    questions = []
-    seen = set()
-    lines = list(content_lines(text))
+def tables(lines):
+    """Yields (heading, header line number, header cells, rows) for each table,
+    where heading is the text of the nearest heading above it."""
+    heading = ""
     i = 0
     while i < len(lines):
         number, line = lines[i]
-        if not line.lstrip().startswith("|") or "Blocking level" not in split_row(line):
-            i += 1
-            continue
-        if split_row(line) != COLUMNS:
-            errors.append(f"{rel}:{number}: open-questions table must have the columns: {' | '.join(COLUMNS)}")
         i += 1
+        match = HEADING.match(line)
+        if match:
+            heading = match.group(1)
+            continue
+        if not line.lstrip().startswith("|"):
+            continue
+        header = split_row(line)
         if i < len(lines) and is_delimiter(lines[i][1]):
             i += 1
+        rows = []
         while i < len(lines) and lines[i][1].lstrip().startswith("|"):
-            row_number, row = lines[i]
+            rows.append(lines[i])
             i += 1
-            if split_row(line) != COLUMNS:
-                continue
+        yield heading, number, header, rows
+
+
+def is_question_table(heading, header, rows):
+    """A question table sits under an Open Questions heading, starts with ID
+    and Question columns, or has a row with a question ID, whatever the rest
+    of its header says."""
+    return (
+        heading.strip().lower() == "open questions"
+        or [c.lower() for c in header[:2]] == ["id", "question"]
+        or any(QUESTION_ID.search(split_row(row)[0]) for _, row in rows)
+    )
+
+
+def parse_questions(rel, text, errors):
+    questions = []
+    seen = set()
+    for heading, number, header, rows in tables(list(content_lines(text))):
+        if not is_question_table(heading, header, rows):
+            continue
+        if header != COLUMNS:
+            errors.append(f"{rel}:{number}: open-questions table must have exactly the columns: {' | '.join(COLUMNS)}; found: {' | '.join(header)}")
+            continue
+        for row_number, row in rows:
             question = parse_row(rel, row_number, split_row(row), errors)
             if question is None:
                 continue

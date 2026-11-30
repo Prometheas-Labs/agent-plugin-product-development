@@ -462,3 +462,33 @@ expect_refused() {
   [ "$status" -eq 1 ]
   [[ "$output" == *"columns"* ]]
 }
+
+@test "a header typo fails loudly instead of dropping the table" {
+  # A table with question rows: its questions must not vanish from the check.
+  sed -i.bak 's/| Blocking level |/| Blocking Level |/' "$B/$INVITE" && rm "$B/$INVITE.bak"
+  run "$OQ" blocking "$B" shared-calendars/invite-expiry --level design
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"$INVITE:"*"columns"*"Blocking Level"* ]]
+}
+
+@test "a header typo in an empty table is caught by its ID and Question columns" {
+  sed -i.bak 's/| Resolution |/| Resolution method |/' "$B/shaping/shared-calendars--decline-with-note/PRD.md"
+  run "$OQ" index "$B"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"decline-with-note/PRD.md:"*"columns"* ]]
+}
+
+@test "any table under an Open Questions heading must use the question columns" {
+  printf '\n## Open Questions\n\n%s\n%s\n' '| Question | Owner |' '|----------|-------|' \
+    >> "$B/$EXTEND"
+  run "$OQ" index "$B"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"$EXTEND:"*"columns"* ]]
+}
+
+@test "other tables in a document are left alone" {
+  printf '\n## Constitution Alignment\n\n%s\n%s\n%s\n' '| Principle or Standard | Status | Notes |' '|---|---|---|' '| Privacy | PASS | — |' \
+    >> "$B/$INVITE"
+  run "$OQ" index "$B"
+  [ "$status" -eq 0 ]
+}
