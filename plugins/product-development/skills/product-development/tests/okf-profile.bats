@@ -10,6 +10,7 @@ PROFILE="$SCRIPT_DIR/scripts/okf-profile.py"
 REF="$SCRIPT_DIR/references/okf-profile.md"
 FIXTURE="$SCRIPT_DIR/tests/fixtures/okf-profile"
 VALIDATOR="$SCRIPT_DIR/tests/vendor/okf/validate.py"
+FRONT_MATTER_EXAMPLES="$SCRIPT_DIR/tests/helpers/front_matter_examples.py"
 PIN="527e81aff55992be21507e97004286789126f88c"
 PIN_SHA256="7f92df7d6a2118a5b7e5c388aa97de48f6ad31b942abc9e2fc7d344830661f49"
 LICENSE_SHA256="8c6db340475136df3c1201d458fa5755698eace76e510471ecc9d857d6083dac"
@@ -114,6 +115,7 @@ drop_key() {
     [ -n "$example" ] || { echo "$ref: no metadata example" >&2; return 1; }
     [ "$(head -1 <<< "$example")" = "---" ] || { echo "$ref: example opens with $(head -1 <<< "$example")" >&2; return 1; }
     grep -qx 'status: stable' <<< "$example"
+    python3 "$FRONT_MATTER_EXAMPLES" "$SCRIPT_DIR" - "$ref metadata example" <<< "$example"
     grep -q 'deprecated' <<< "$(joined "$SCRIPT_DIR/references/$ref.md")"
   done
   # The Sync Impact Report sits below the front matter, never above it.
@@ -121,6 +123,16 @@ drop_key() {
     "$SCRIPT_DIR/references/product-constitution.md")
   [ "$(head -1 <<< "$example")" = "---" ]
   [ "$(grep -n '^<!--$' <<< "$example" | cut -d: -f1)" -gt "$(grep -n '^---$' <<< "$example" | sed -n 2p | cut -d: -f1)" ]
+  python3 "$FRONT_MATTER_EXAMPLES" "$SCRIPT_DIR" - "constitution amendment example" <<< "$example"
+}
+
+@test "every front matter example in references and templates parses with the profile's YAML loader" {
+  run python3 "$FRONT_MATTER_EXAMPLES" "$SCRIPT_DIR"
+  echo "$output"
+  [ "$status" -eq 0 ]
+  # The scan finds the examples: the foundation documents and the templates.
+  [[ "${lines[-1]}" == *" front matter examples, 0 invalid" ]]
+  [ "${lines[-1]%% *}" -ge 10 ]
 }
 
 # --- Vendored upstream validator ---

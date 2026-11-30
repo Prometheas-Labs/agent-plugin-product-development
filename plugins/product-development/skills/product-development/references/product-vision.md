@@ -88,7 +88,7 @@ Every approved `docs/product/vision.md` opens with OKF front matter (see [okf-pr
 ---
 type: vision
 title: Product vision
-description: <One sentence: where the product is going and for whom.>
+description: "<One sentence: where the product is going and for whom.>"
 status: stable
 ---
 

@@ -94,7 +94,7 @@ Every approved `docs/product/constitution.md` opens with OKF front matter (see [
 ---
 type: constitution
 title: Product constitution
-description: <One sentence: the product's non-negotiable principles and standards.>
+description: "<One sentence: the product's non-negotiable principles and standards.>"
 status: stable
 ---
 
@@ -127,7 +127,7 @@ Constitution amendments require explicit user approval and a short HTML Sync Imp
 ---
 type: constitution
 title: Product constitution
-description: <One sentence: the product's non-negotiable principles and standards.>
+description: "<One sentence: the product's non-negotiable principles and standards.>"
 status: stable
 ---
 
