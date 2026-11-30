@@ -54,7 +54,9 @@ The scan knows each language's common string forms: single- and double-quoted st
 
 - C++ raw strings, `R"(…)"`;
 - C# verbatim and raw strings, `@"…"` and `"""…"""`;
-- PHP heredocs and nowdocs.
+- PHP heredocs and nowdocs;
+- a backtick inside a JavaScript or TypeScript regular-expression literal (for example `/`/`), which is read as opening a template string;
+- a YAML trailing comment indented less than its block scalar's content but more than its header, which is read as scalar content.
 
 A false tag that names a missing feature fails the check, which names its line. Move the text out of the literal, or exclude the directory if it is not source.
 

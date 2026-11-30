@@ -442,7 +442,7 @@ EOF
 @test "check rejects implementation code anywhere in the bundle" {
   local file
   for file in features/shared-calendars/sync.ts features/shared-calendars/scenarios/steps.PY \
-      shaping/prototype.rs ideas/notify.sh research/client.go; do
+      shaping/prototype.rs ideas/notify.sh research/client.go research/tool.pyw; do
     printf 'x\n' > "$BUNDLE/$file"
   done
   run python3 "$PROFILE" index "$BUNDLE"
@@ -451,11 +451,11 @@ EOF
   echo "$output"
   [ "$status" -eq 1 ]
   for file in features/shared-calendars/sync.ts features/shared-calendars/scenarios/steps.PY \
-      shaping/prototype.rs ideas/notify.sh research/client.go; do
+      shaping/prototype.rs ideas/notify.sh research/client.go research/tool.pyw; do
     [[ "$output" == *"$file: implementation code; it lives outside docs/product/"* ]] \
       || { echo "not reported: $file" >&2; return 1; }
   done
-  [[ "$output" == *"5 profile problems"* ]]
+  [[ "$output" == *"6 profile problems"* ]]
   grep -qF 'that no implementation code file sits in the bundle' <<< "$(joined "$REF")"
 }
 

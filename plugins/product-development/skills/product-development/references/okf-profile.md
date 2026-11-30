@@ -27,7 +27,7 @@ ADRs, engineering references and test code stay outside `docs/product/`. Links t
 | `README.md`, `AGENTS.md`, `CONTEXT.md` | Guidance for readers and agents, and the product glossary. Never concepts, whatever their front matter says | None; never a `type` |
 | Any other `.md` file | A product document: an OKF concept | Required |
 | `.feature` files and other non-Markdown files | Assets; a link or a delta may name them | None |
-| Implementation code, such as `.ts`, `.js`, `.py`, `.rs`, `.go`, `.swift`, `.kt`, `.java` or `.sh` files | Not allowed. Code lives outside the bundle and links to its feature with `@feature` tags ([feature-tags.md](feature-tags.md)) | — |
+| Implementation code, such as `.ts`, `.js`, `.py`, `.rs`, `.go`, `.swift`, `.kt`, `.java` or `.sh` files | Not allowed. Code lives outside the bundle. It may link to its feature with an optional `@feature` tag or the path convention ([feature-tags.md](feature-tags.md)); an untagged codebase is supported | — |
 | Names that start with `.` | Not part of the bundle | — |
 
 A symbolic link that resolves outside `docs/product/` is not part of the bundle either: OKF consumers do not follow one out of the bundle. The index generator neither reads nor lists it, and the profile check reports it. An `index.md` is always a regular file; the generator writes nothing while any `index.md` is a symbolic link. The bundle root is never a symbolic link either: the script refuses a bundle path that is one, or a relative bundle path with a symbolic link among its directories, and exits 2. It does not check the directories above an absolute bundle path.

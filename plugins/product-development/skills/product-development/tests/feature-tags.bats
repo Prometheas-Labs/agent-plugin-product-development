@@ -825,6 +825,19 @@ EOF
   [[ "$output" == *"1 feature-tag problem"* ]]
 }
 
+@test "a source directory that cannot be listed is a problem" {
+  [ "$(id -u)" -ne 0 ] || skip "root lists directories whatever their mode"
+  put src/private/job.sh <<'EOF'
+# @feature workspace-invitations
+EOF
+  chmod 000 src/private
+  check src
+  chmod 755 src/private
+  echo "$output"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"src/private: cannot read directory"* ]]
+}
+
 @test "a binary file is skipped without a problem" {
   printf '# @feature weekly-digest\n\0\001\002' > src/blob.sh
   check src

@@ -519,7 +519,10 @@ def run_check(roots: list[str], exclusions: list[str], product: str) -> int:
             print(f"feature-tags.py: source root {normalize(root)} is skipped: {reason}",
                   file=sys.stderr)
             continue
-        for directory, dirnames, filenames in os.walk(root):
+        def walk_error(error: OSError) -> None:
+            check.problems.append(f"{normalize(error.filename or root)}: cannot read directory ({error.strerror})")
+
+        for directory, dirnames, filenames in os.walk(root, onerror=walk_error):
             dirnames[:] = sorted(
                 name for name in dirnames
                 if not skip_reason(os.path.join(directory, name)))
