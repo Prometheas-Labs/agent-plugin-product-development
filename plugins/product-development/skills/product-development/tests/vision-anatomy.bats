@@ -170,6 +170,12 @@ assert "companion" not in (data.get("tags") or []), data
   grep -qiF 'rebase' "$SCRIPT_DIR/references/product-constitution.md"
 }
 
+@test "a snapshot is marked deprecated, as the OKF profile requires for history" {
+  versioning="$(section "Versioning and approval")"
+  grep -qF '`status` to `deprecated`' <<< "$versioning"
+  grep -qF '`status` to `deprecated`' "$SCRIPT_DIR/references/product-constitution.md"
+}
+
 @test "splitting a vision redirects live question links to the register and regenerates the index" {
   split="$(section "Splitting an existing vision")"
   grep -qF 'vision.md#oq-' <<< "$split"
