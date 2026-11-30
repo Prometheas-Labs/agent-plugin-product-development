@@ -6,6 +6,10 @@
 # result. The conversion is the maintainer's work, so the fixture's expected
 # state is written by hand; these tests check it against the start state.
 
+# The suite imports tests/helpers/deltas.py; never leave a bytecode cache
+# beside it.
+export PYTHONDONTWRITEBYTECODE=1
+
 SCRIPT_DIR="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
 REF="$SCRIPT_DIR/references/modernization.md"
@@ -65,7 +69,7 @@ changelog_rows() {
 # Prints the entries of a delta, as the delta helper parses them, one per
 # line: SECTION|UNIT|KIND.
 delta_entries() {
-  python3 - "$SCRIPT_DIR/tests/helpers" "$1" <<'EOF'
+  python3 -B - "$SCRIPT_DIR/tests/helpers" "$1" <<'EOF'
 import sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
@@ -78,7 +82,7 @@ EOF
 # Prints one field of one delta entry, as the delta helper parses it:
 # delta_field DELTA SECTION UNIT FIELD. Fails when there is no such entry.
 delta_field() {
-  python3 - "$SCRIPT_DIR/tests/helpers" "$@" <<'EOF'
+  python3 -B - "$SCRIPT_DIR/tests/helpers" "$@" <<'EOF'
 import sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
