@@ -503,6 +503,42 @@ expect_refused() {
   [[ "$output" == *"$EXTEND#oq-1"* ]]
 }
 
+@test "a question deferred to its own row is refused, and clears no check" {
+  # Without OQ-1 the design check would pass if the self-deferral counted.
+  sed -i.bak '/name="oq-1"/d' "$B/$INVITE"
+  sed -i.bak 's@\[extend-invitations OQ-1\]([^)]*)@[invite-expiry OQ-2](#oq-2)@; s@expired? | design |@expired? Deferred from [invite-expiry OQ-2](#oq-2). | design |@' "$B/$INVITE"
+  rm "$B/$INVITE.bak"
+  run "$OQ" blocking "$B" shared-calendars/invite-expiry --level design
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"$INVITE"*"OQ-2"*"cycle"*"$INVITE#oq-2 -> $INVITE#oq-2"* ]]
+}
+
+@test "two questions deferred to each other are refused, and clear no check" {
+  # extend-invitations OQ-1 is deferred back to invite-expiry OQ-2, and
+  # each row links back to the other.
+  sed -i.bak 's@| design | this change | maintainer decision | — | — |$@| design | this change | maintainer decision | [invite-expiry OQ-2](../shared-calendars--invite-expiry/PRD.md#oq-2) | 2026-11-19, #12 |@' "$B/$EXTEND"
+  sed -i.bak 's@expired? | design |@expired? Deferred from [extend-invitations OQ-1](../shared-calendars--extend-invitations/shaping.md#oq-1). | design |@' "$B/$INVITE"
+  rm "$B/$EXTEND.bak" "$B/$INVITE.bak"
+  run "$OQ" blocking "$B" shared-calendars/extend-invitations --level design
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"$EXTEND"*"OQ-1"*"cycle"* ]]
+  [[ "$output" == *"$INVITE"*"OQ-2"*"cycle"* ]]
+}
+
+@test "a deferral chain that ends in an open question counts" {
+  # extend-invitations OQ-1 is deferred onward to a row in decline-with-note.
+  local decline="shaping/shared-calendars--decline-with-note/PRD.md"
+  printf '%s\n' '| <a name="oq-1"></a>OQ-1 | Can an organizer extend an invitation that has expired? Deferred from [extend-invitations OQ-1](../shared-calendars--extend-invitations/shaping.md#oq-1). | design | this change | maintainer decision | — | — |' \
+    >> "$B/$decline"
+  sed -i.bak 's@| design | this change | maintainer decision | — | — |$@| design | this change | maintainer decision | [decline-with-note OQ-1](../shared-calendars--decline-with-note/PRD.md#oq-1) | 2026-11-19, #12 |@' "$B/$EXTEND"
+  rm "$B/$EXTEND.bak"
+  run "$OQ" blocking "$B" shared-calendars/extend-invitations --level design
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+  run "$OQ" blocking "$B" shared-calendars/decline-with-note --level design
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"$decline#oq-1"* ]]
+}
+
 @test "an unknown blocking level is refused" {
   expect_refused '| <a name="oq-1"></a>OQ-1 | Can a note be edited? | urgent | this change | maintainer decision | — | — |' \
     "blocking level"

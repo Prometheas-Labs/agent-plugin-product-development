@@ -398,7 +398,8 @@ def scan(bundle):
 
 
 def check_deferrals(questions, errors):
-    """A deferral counts only when its target row is open and links back."""
+    """A deferral counts only when its target row is open and links back, and
+    the chain of deferrals it starts ends in an open row without looping."""
     live = {q.ref: q for q in questions}
     for q in questions:
         if not q.deferred_ref:
@@ -407,8 +408,16 @@ def check_deferrals(questions, errors):
         target = live.get(q.deferred_ref)
         if target is None:
             errors.append(f"{where} is deferred to {q.deferred_ref}, which is not an open question outside the change archive")
-        elif q.ref not in target.text_links:
+            continue
+        if q.ref not in target.text_links:
             errors.append(f"{where} is deferred to {target.ref}, which does not link back; end its Question cell with \"Deferred from [<label>](<path to {q.ref}>).\"")
+        chain = [q.ref]
+        step = target
+        while step is not None and step.deferred_ref and step.ref not in chain:
+            chain.append(step.ref)
+            step = live.get(step.deferred_ref)
+        if step is not None and step.ref in chain:
+            errors.append(f"{where} is deferred in a cycle, {' -> '.join(chain + [step.ref])}; a chain of deferrals must end in a question that is still open")
 
 
 def deferred_cell(question):
