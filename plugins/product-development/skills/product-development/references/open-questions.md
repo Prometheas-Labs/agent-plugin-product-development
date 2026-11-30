@@ -68,9 +68,9 @@ The PRD and TRD templates in `references/requirements.md` use this table.
 
 ## Deferral
 
-Deferring a question means recording it, getting maintainer approval, and naming the target: a shaping item, a later change, or a step in the delivery plan. The question's row records the target in **Deferred to**, as a link to the target's row, and the approval date and where the approval was given in **Approval**, such as `2026-11-18, promotion PR review comment` or `2026-11-18, issue comment`. An approved deferral satisfies the current check.
+Deferring a question means recording it, getting maintainer approval, and naming the target: a shaping item, a later change, or a step in the delivery plan. The question's row records the target in **Deferred to**, as a link to the target's row (`[<label>](<path>#oq-N)`), and the approval in **Approval**: the date as `YYYY-MM-DD`, a comma, and where the approval was given, as a link to the comment or review or as an issue or PR number, such as `2026-11-18, [promotion PR review](https://github.com/example/shared-calendars/pull/12#pullrequestreview-101)`. An approved deferral satisfies the current check.
 
-The target gets its own row that links back to the original: its Question cell ends with `Deferred from [<label>](<path to the original>#oq-N).`. A target that doesn't exist yet is created then, such as a new shaping document or the delivery plan step.
+The target gets its own row that links back to the original: its Question cell ends with `Deferred from [<label>](<path to the original>#oq-N).`. A target that doesn't exist yet is created then, such as a new shaping document or the delivery plan step. A deferral counts only while its target row exists outside the change archive and links back; otherwise every command refuses to run.
 
 ## Homes
 
@@ -96,7 +96,7 @@ scripts/open-questions.py check docs/product
 scripts/open-questions.py blocking docs/product shared-calendars/invite-expiry --level design
 ```
 
-Every command first validates the tables and refuses to continue on any of these: a table with other columns, an ID without its matching anchor, a duplicate ID in one document, an unknown blocking level or resolution method, a deferral without an approval that gives a date and where it was given, `this change` outside a change directory, a question answered by measurement after shipping that blocks ratification, the handoff or its own change's ship decision, and a link to a question anchor that does not resolve.
+Every command first validates the tables and refuses to continue on any of these: a table with other columns, an ID without its matching anchor, a duplicate ID in one document, an unknown blocking level or resolution method, a deferral whose target is not a link to an open question row that links back, an approval without a real date and a link or issue or PR number for where it was given, `this change` outside a change directory, a question answered by measurement after shipping that blocks ratification, the handoff or its own change's ship decision, and a link to a question anchor that does not resolve.
 
 The index sits between two marker comments in `docs/product/open-questions.md`. Regeneration replaces everything between them, so running it twice changes nothing. A register without the markers gains an `## Index` section at its end. Regenerate the index in the same PR that adds, defers, answers or moves a question.
 
@@ -121,7 +121,7 @@ One question on the change `invite-expiry` to the `shared-calendars` feature, fr
 and records the deferral on the original:
 
 ```markdown
-| <a name="oq-2"></a>OQ-2 | Can an organizer extend an invitation that has expired? | design | this change | maintainer decision | [extend-invitations OQ-1](../shared-calendars--extend-invitations/shaping.md#oq-1) | 2026-11-18, promotion PR review comment |
+| <a name="oq-2"></a>OQ-2 | Can an organizer extend an invitation that has expired? | design | this change | maintainer decision | [extend-invitations OQ-1](../shared-calendars--extend-invitations/shaping.md#oq-1) | 2026-11-18, [promotion PR review](https://github.com/example/shared-calendars/pull/12#pullrequestreview-101) |
 ```
 
 The check passes again just before the merge. The promotion PR moves the PRD to `features/shared-calendars/changes/invite-expiry/PRD.md`, so it updates both links: the back-link in the shaping document becomes `../../features/shared-calendars/changes/invite-expiry/PRD.md#oq-2`, and the PRD's link becomes `../../../../shaping/shared-calendars--extend-invitations/shaping.md#oq-1`. Had it missed one, the regeneration in the same PR would have refused to run and named the broken link. The index now lists both rows: the original as deferred, the target as open.

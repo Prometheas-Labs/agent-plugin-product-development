@@ -308,6 +308,50 @@ expect_refused() {
     "approval"
 }
 
+@test "a deferral target that is not a question link is refused, and clears no check" {
+  expect_refused '| <a name="oq-1"></a>OQ-1 | Can a note be edited? | design | this change | maintainer decision | later | 2026-11-18, https://example.com/review/1 |' \
+    "link to the target question's row"
+
+  # The same gap on the fixture's approved deferral holds the design check.
+  sed -i.bak 's#\[extend-invitations OQ-1\]([^)]*)#later#' "$B/$INVITE" && rm "$B/$INVITE.bak"
+  run "$OQ" blocking "$B" shared-calendars/invite-expiry --level design
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"$INVITE"*"link to the target question's row"* ]]
+}
+
+@test "an approval with an impossible date is refused" {
+  sed -i.bak 's#2026-11-18, \[#2026-99-99, [#' "$B/$INVITE" && rm "$B/$INVITE.bak"
+  cp "$B/open-questions.md" "$WORK/before.md"
+  run "$OQ" index "$B"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"2026-99-99 is not a real date"* ]]
+  cmp "$WORK/before.md" "$B/open-questions.md"
+}
+
+@test "an approval that doesn't link to where it was given is refused" {
+  sed -i.bak 's#2026-11-18, \[[^|]*|#2026-11-18, approved in a meeting |#' "$B/$INVITE" && rm "$B/$INVITE.bak"
+  run "$OQ" index "$B"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"where it was given"* ]]
+}
+
+@test "a deferral whose target row does not link back is refused" {
+  expect_refused '| <a name="oq-1"></a>OQ-1 | Can a note be edited? | design | this change | maintainer decision | [extend-invitations OQ-1](../shared-calendars--extend-invitations/shaping.md#oq-1) | 2026-11-18, https://example.com/review/1 |' \
+    "does not link back"
+}
+
+@test "a deferral to a row in the change archive is refused" {
+  expect_refused '| <a name="oq-1"></a>OQ-1 | Should invitations carry a reply deadline? | design | this change | maintainer decision | [event-invitations OQ-4](../../features/shared-calendars/changes/archive/2026-10-01-event-invitations/PRD.md#oq-4) | 2026-11-18, https://example.com/review/1 |' \
+    "not an open question"
+}
+
+@test "a deferral whose target row was removed is refused" {
+  sed -i.bak '/name="oq-1"/d' "$B/$EXTEND" && rm "$B/$EXTEND.bak"
+  run "$OQ" blocking "$B" shared-calendars/invite-expiry --level design
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"$EXTEND#oq-1"* ]]
+}
+
 @test "an unknown blocking level is refused" {
   expect_refused '| <a name="oq-1"></a>OQ-1 | Can a note be edited? | urgent | this change | maintainer decision | — | — |' \
     "blocking level"

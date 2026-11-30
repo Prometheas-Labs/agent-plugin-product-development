@@ -23,6 +23,7 @@ nor validated, though links into them must still resolve.
 """
 
 import argparse
+import datetime
 import os
 import re
 import sys
@@ -39,13 +40,17 @@ BEGIN_PREFIX = "<!-- open-questions index: begin"
 EMPTY = {"", "—", "–", "-"}
 
 ID_CELL = re.compile(r'^<a name="(oq-\d+)"></a>(OQ-(\d+))$')
-APPROVAL = re.compile(r"^\d{4}-\d{2}-\d{2}, \S")
+APPROVAL = re.compile(r"^(\d{4}-\d{2}-\d{2}), (.+)$")
+APPROVAL_WHERE = re.compile(r"https?://\S|#\d+")
+QUESTION_FRAGMENT = re.compile(r"^oq-\d+$")
+EXTERNAL = re.compile(r"^[a-z][a-z0-9+.-]*:", re.IGNORECASE)
 LINK = re.compile(r"\[([^\]]*)\]\(([^)\s]+)\)")
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 
 
 class Question:
-    def __init__(self, path, line, qid, anchor, text, level, targets, resolution, deferred, approval):
+    def __init__(self, path, line, qid, anchor, text, level, targets, resolution, deferred, approval,
+                 deferred_ref, text_links):
         self.path = path
         self.line = line
         self.qid = qid
@@ -56,6 +61,8 @@ class Question:
         self.resolution = resolution
         self.deferred = deferred
         self.approval = approval
+        self.deferred_ref = deferred_ref
+        self.text_links = text_links
 
     @property
     def ref(self):
@@ -190,9 +197,28 @@ def parse_row(rel, number, cells, errors):
         ok = False
     deferred = "" if deferred in EMPTY else deferred
     approval = "" if approval in EMPTY else approval
-    if deferred and not APPROVAL.match(approval):
-        errors.append(f"{where}: {qid} is deferred, so its approval must give the date and where it was given, like \"2026-11-18, PR #123\"")
-        ok = False
+    deferred_ref = None
+    if deferred:
+        link = LINK.fullmatch(deferred)
+        href = link.group(2) if link else ""
+        if EXTERNAL.match(href) or not QUESTION_FRAGMENT.match(href.partition("#")[2]):
+            errors.append(f"{where}: {qid} Deferred to must be a link to the target question's row, like [label](path/to/doc.md#oq-1); found \"{deferred}\"")
+            ok = False
+        else:
+            deferred_ref = bundle_relative(rel, href)
+        match = APPROVAL.match(approval)
+        if not match:
+            errors.append(f"{where}: {qid} is deferred, so its approval must give the date and where it was given, like \"2026-11-18, https://github.com/org/repo/pull/12#pullrequestreview-1\"")
+            ok = False
+        else:
+            try:
+                datetime.date.fromisoformat(match.group(1))
+            except ValueError:
+                errors.append(f"{where}: {qid} approval date {match.group(1)} is not a real date")
+                ok = False
+            if not APPROVAL_WHERE.search(match.group(2)):
+                errors.append(f"{where}: {qid} approval must say where it was given with a link to the comment or review, or an issue or PR number such as #123; found \"{match.group(2)}\"")
+                ok = False
     if approval and not deferred:
         errors.append(f"{where}: {qid} records an approval but no deferral target")
         ok = False
@@ -224,14 +250,16 @@ def parse_row(rel, number, cells, errors):
             ok = False
     if not ok:
         return None
-    return Question(rel, number, qid, anchor, text, level, targets, resolution, deferred, approval)
+    text_links = [bundle_relative(rel, m.group(2)) for m in LINK.finditer(text) if not EXTERNAL.match(m.group(2))]
+    return Question(rel, number, qid, anchor, text, level, targets, resolution, deferred, approval,
+                    deferred_ref, text_links)
 
 
 def check_links(bundle, rel, text, errors):
     for number, line in content_lines(text):
         for match in LINK.finditer(line):
             href = match.group(2)
-            if "#oq-" not in href or re.match(r"^[a-z][a-z0-9+.-]*:", href):
+            if "#oq-" not in href or EXTERNAL.match(href):
                 continue
             path, _, fragment = href.partition("#")
             target = (bundle / rel).parent / path if path else bundle / rel
@@ -250,7 +278,22 @@ def scan(bundle):
         questions.extend(parse_questions(rel, text, errors))
         check_links(bundle, rel, text, errors)
     questions.sort(key=lambda q: (q.path, q.number))
+    check_deferrals(questions, errors)
     return questions, errors
+
+
+def check_deferrals(questions, errors):
+    """A deferral counts only when its target row is open and links back."""
+    live = {q.ref: q for q in questions}
+    for q in questions:
+        if not q.deferred_ref:
+            continue
+        where = f"{q.path}:{q.line}: {q.qid}"
+        target = live.get(q.deferred_ref)
+        if target is None:
+            errors.append(f"{where} is deferred to {q.deferred_ref}, which is not an open question outside the change archive")
+        elif q.ref not in target.text_links:
+            errors.append(f"{where} is deferred to {target.ref}, which does not link back; end its Question cell with \"Deferred from [<label>](<path to {q.ref}>).\"")
 
 
 def deferred_cell(question):
