@@ -88,7 +88,7 @@ Questions in the change archive, `features/{feature}/changes/archive/`, are hist
 
 `scripts/open-questions.py` reads every product document in `docs/product/` except the reserved files (`index.md`, `log.md`, `README.md`, `AGENTS.md`). It skips the tables in the change archive but checks the question links there, except in the archived originals, identified as the profile identifies them ([okf-profile.md](okf-profile.md#files-in-the-bundle)). It skips the foundation snapshots entirely: no command reads their tables or follows their links.
 
-While a project is being modernized, the feature folders written with 0.1.0 that are not yet converted hold 0.1.0 tables, which fail every command. Each command takes `--pending {feature}` for each of them, as the profile check does. Every other folder is validated in full, the features converted earlier included. Tables in a pending folder are not validated, but a valid one is still indexed. Question links are checked everywhere except between pending folders. The commands refuse a `--pending` that names a folder not in the 0.1.0 layout. After the last conversion, run the commands without `--pending` ([modernization.md](modernization.md#finishing-the-modernization-pr)).
+While a project is being modernized, every command takes `--pending` for the feature folders not yet converted ([While modernization is in progress](#while-modernization-is-in-progress)).
 
 ```bash
 # Rewrite the index in docs/product/open-questions.md.
@@ -104,6 +104,18 @@ scripts/open-questions.py blocking docs/product shared-calendars/invite-expiry -
 Every command first validates the tables and refuses to continue on any of these: a table with other columns, an ID without its matching anchor, a duplicate ID in one document, an unknown blocking level or resolution method, a deferral whose target is not a link to an open question row that links back, a chain of deferrals that loops, an approval without a real date and a link or issue or PR number for where it was given, `this change` outside a change directory, a question answered by measurement after shipping that blocks ratification or the handoff, or that is release-level and names anything but a delivery-plan step, and a link to a question anchor that does not resolve, in any document. Links may be inline, with or without a title (`[OQ-2](PRD.md#oq-2 "Expiry decision")`), or reference-style (`[label][ref]` with a `[ref]: path#oq-N` definition).
 
 The index sits between two marker comments in `docs/product/open-questions.md`. Regeneration replaces everything between them, so running it twice changes nothing. The index copies each question's text, with its relative links rewritten to resolve from the register; the generator refuses to run if a link in the index would not resolve, to its file or to the heading or HTML anchor it names. A register without the markers gains an `## Index` section at its end. Regenerate the index in the same PR that adds, defers, answers or moves a question.
+
+## While modernization is in progress
+
+Until the last feature folder written with 0.1.0 is converted ([modernization.md](modernization.md)), the folders still in that layout hold 0.1.0 question tables, which fail every command. Every command, the gates' `blocking` checks included, then runs with one `--pending` for every feature folder still in the 0.1.0 layout:
+
+```bash
+scripts/open-questions.py blocking --pending {unconverted} docs/product {feature}/{change} --level design
+```
+
+Every converted folder is still validated: its tables, its question links and its place in the index, so an error there fails the command as it would without `--pending`. In a pending folder, the tables are not validated, and a valid one is still indexed; a question link from it to a document outside the pending folders is checked, and so is a link into it from anywhere else. The commands refuse, with exit status 2, a `--pending` that names a folder not in the 0.1.0 layout: one with a feature spec overview, `{feature}-spec.md`, or a `changes/` directory, one with no `PRD.md`, or one whose `PRD.md` or `TRD.md` has front matter. `scripts/okf-profile.py` takes the same `--pending` ([okf-profile.md](okf-profile.md#checks)).
+
+A pending folder's 0.1.0 questions are invisible to `blocking`, so a pass doesn't cover them. Before accepting a pass at ratification, the handoff or the release check, the maintainer triages the questions in the pending folders that might hold the target ([open-question-triage.md](open-question-triage.md)); the gate passes only when the check exits 0 and that triage finds none that holds it. After the last conversion, the commands run without `--pending`.
 
 ## Worked example
 

@@ -474,6 +474,36 @@ EOF
   grep -qF 'index --pending {unconverted} docs/product' <<< "$text"
 }
 
+@test "one note covers the gates while modernization is in progress, and each gate links it next to its check" {
+  local refs="$SCRIPT_DIR/references" note
+  note=$(awk '/^## / { on = ($0 == "## While modernization is in progress") } on' "$refs/open-questions.md" | tr -s '\n ' '  ')
+  [ -n "$note" ]
+  grep -qF 'blocking --pending {unconverted} docs/product {feature}/{change}' <<< "$note"
+  grep -q "one \`--pending\` for every feature folder still in the 0.1.0 layout" <<< "$note"
+  grep -q "Every converted folder is still validated" <<< "$note"
+  grep -q "the maintainer triages the questions in the pending folders" <<< "$note"
+  grep -q "Before accepting a pass" <<< "$note"
+  # It has one home; the others link it.
+  refute_grep -rq "^#* While modernization is in progress" "$refs" --exclude=open-questions.md
+  refute_grep -q "^#* While modernization is in progress" "$SCRIPT_DIR/SKILL.md"
+  local link='open-questions.md#while-modernization-is-in-progress' section
+  grep -qF "]($link)" "$REF"
+  # Ratification: the design-level check, step 3.
+  section=$(awk '/^[0-9]+\. / { on = /^3\. / } on' "$refs/ratification.md")
+  grep -qF 'open-questions.py blocking' <<< "$section"
+  grep -qF "]($link)" <<< "$section"
+  # The handoff: when it is sent, and the release check.
+  for heading in "## When it is sent" "## The ship signal and the release check"; do
+    section=$(awk -v h="$heading" '/^## / { on = ($0 == h) } on' "$refs/implementation-handoff.md")
+    grep -qF 'open-questions.py blocking' <<< "$section" || { echo "$heading: no check" >&2; return 1; }
+    grep -qF "]($link)" <<< "$section" || { echo "$heading: no link" >&2; return 1; }
+  done
+  # SKILL.md's release check.
+  section=$(awk '/^##/ { on = ($0 == "### Release Check") } on' "$SCRIPT_DIR/SKILL.md")
+  grep -qF 'open-questions.py blocking' <<< "$section"
+  grep -qF "\`references/$link\`" <<< "$section"
+}
+
 @test "docs/development.md runs this suite" {
   grep -qF 'nix develop -c bats plugins/product-development/skills/product-development/tests/modernization.bats' "$REPO_ROOT/docs/development.md"
 }
