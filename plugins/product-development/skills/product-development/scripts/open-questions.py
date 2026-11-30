@@ -319,8 +319,13 @@ def rebase_text(rel, text, refs):
 
 
 def slug(heading):
-    """A heading's anchor as GitHub generates it."""
-    return re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
+    """A heading's anchor as GitHub generates it: from the rendered text, so
+    link targets, HTML tags and emphasis markers drop out, while underscores
+    inside words stay."""
+    text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", heading.strip())
+    text = re.sub(r"<[^>]+>", "", text)
+    text = re.sub(r"(?<![\w_])(_{1,2})(?=\S)(.+?)(?<=\S)\1(?![\w_])", r"\2", text)
+    return re.sub(r"[^\w\- ]", "", text.lower()).replace(" ", "-")
 
 
 def anchors(text):
