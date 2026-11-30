@@ -127,7 +127,7 @@ stage_fixture() {
 @test "the coverage check records each scenario's outcome but applies the file as a whole-file unit" {
   local text
   text=$(joined "$REF")
-  grep -q "each scenario in each story and scenario file, with its own outcome" <<< "$text"
+  grep -q "each scenario in each scenario file, with its own outcome" <<< "$text"
   grep -q "the file is still applied as one whole-file unit" <<< "$text"
 }
 

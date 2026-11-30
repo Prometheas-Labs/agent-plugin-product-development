@@ -32,7 +32,8 @@ Canonization starts once the Shipped entry is on the default branch. The agent d
 Account for each item in the change as shipped, changed or deferred:
 
 - each spec unit in its deltas: the `ADDED`, `MODIFIED` and `REMOVED` entries;
-- each story and scenario file, which is a whole-file unit;
+- each story file;
+- each scenario in each scenario file, with its own outcome. However a file's scenarios fare, the file is still applied as one whole-file unit, carrying the text its shipped scenarios reconcile to;
 - each `DOCUMENT` entry;
 - each app-local scenario file the deltas list.
 
@@ -113,10 +114,11 @@ The overlap check at `working-hours`' promotion PR reported `FR-02`, and the mai
 |------|---------|--------------------|
 | FR-02 | shipped | Release 4.4 |
 | FR-03 | changed | Time outside working hours shows as outside working hours, apart from busy blocks. Shown as busy, a member looked booked every evening. |
-| `scenarios/working-hours.feature` | partly shipped, changed | The first scenario ships with FR-03's approved meaning; the time-zone scenario did not ship |
+| `scenarios/working-hours.feature`: Time outside working hours shows as busy | changed | Ships with FR-03's approved meaning |
 | `stories/US-002-set-working-hours.md` | shipped | Release 4.4 |
 | FR-04 | deferred | Not in release 4.4 |
 | `stories/US-003-working-hours-while-travelling.md` | deferred | Not in release 4.4 |
+| `scenarios/working-hours.feature`: Working hours follow a time-zone change | deferred | Not in release 4.4 |
 
 The maintainer approves the new meaning of `FR-03` and of the first scenario. The reconciled delta carries the approved `FR-03`:
 
@@ -126,7 +128,7 @@ The maintainer approves the new meaning of `FR-03` and of the first scenario. Th
 A member sets the hours of their working day. Others see the time outside those hours as outside working hours, shown apart from busy blocks.
 ```
 
-Its entry for `scenarios/working-hours.feature` carries `Text:` with the first scenario only, rewritten to the approved meaning. `FR-04`, `US-003` and the time-zone scenario are left out, and they start the shaping item `shaping/availability--travel-time-zones/`: a shaping document with `x-amends: availability` that quotes `FR-04` and the time-zone scenario, a copy of `US-003`, and a link to the archived change.
+The file is partly shipped, so its entry for `scenarios/working-hours.feature`, still one whole-file unit, carries `Text:` with the first scenario only, rewritten to the approved meaning. `FR-04`, `US-003` and the time-zone scenario are left out, and they start the shaping item `shaping/availability--travel-time-zones/`: a shaping document with `x-amends: availability` that quotes `FR-04` and the time-zone scenario, a copy of `US-003`, and a link to the archived change.
 
 **2. Base check.** It fails on `FR-02`: the recorded base text lacks the sentence `tentative-events` added. Applying the delta as ratified would drop that sentence. The reconciled delta is rebased:
 
