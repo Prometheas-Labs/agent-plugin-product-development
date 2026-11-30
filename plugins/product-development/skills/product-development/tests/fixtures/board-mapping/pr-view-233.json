@@ -1,0 +1,19 @@
+{
+  "title": "docs(product): promote shared-calendars/busy-status",
+  "body": "Fixes example-org/calendar#305",
+  "closingIssuesReferences": [
+    {
+      "id": "I_kwDOexample305",
+      "number": 305,
+      "repository": {
+        "id": "R_example",
+        "name": "calendar",
+        "owner": {
+          "id": "O_example",
+          "login": "example-org"
+        }
+      },
+      "url": "https://github.com/example-org/calendar/issues/305"
+    }
+  ]
+}

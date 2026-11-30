@@ -1,0 +1,6 @@
+[
+  {
+    "sha": "1f3e5a7c9b2d4e6f8a0b1c2d3e4f5a6b7c8d9e0f",
+    "commit": { "message": "docs(product): promote shared-calendars/invite-expiry\n\nMoves the shaping documents and adds the sharing delta.\n\nRefs #210" }
+  }
+]

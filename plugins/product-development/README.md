@@ -46,6 +46,11 @@ When a change ships, canonization applies its deltas to the feature spec and
 archives the change. An overlap check and a base check stop two changes to one
 feature from silently overwriting each other.
 
+A team that tracks changes on a board, such as GitHub Projects, gets one item
+per change with a "Spec state" field. The repository stays the authority: the
+agent reports where the board has drifted and corrects it only with the
+maintainer's approval.
+
 ## Start A Product Workflow
 
 After installing the plugin, ask your agent to initialize product docs in the
