@@ -41,7 +41,9 @@ Before adding any item, turn off automation. On this project, turn off every wor
 gh issue view <n> --repo "$REPO" --json projectItems --jq '.projectItems[].title'
 ```
 
-Ask the maintainer to confirm that Auto-close issue and Sync with issue status are off on each project listed. Add no item until every check passes.
+The listing shows only the projects the `gh` token can read. A project the token can't see, such as one owned by another organization, is left out, so an empty listing does not prove the issue is on no other project. Unless the maintainer confirms that the token can read every project that could hold the issue, ask the maintainer to confirm which projects hold it.
+
+Then ask the maintainer to confirm that Auto-close issue, Sync with issue status and Auto-add sub-issues to project are off on each project that holds the issue, and on each project that holds its parent issue, if it has one: Auto-add sub-issues to project adds an issue to a project through its parent. Add no item until every check passes.
 
 Add one item per change, titled with the change's identity. Track the change with an issue, or with a draft item when it has no issue. Use a draft item only on a board dedicated to one repository: a draft item has no repository, so on a board shared by several, two repositories' changes with the same identity can't be told apart.
 
@@ -200,6 +202,7 @@ Writing only **Status** does not make them safe. Each one still changes a change
 | Code review approved | Sets **Status** on pull request items | Off |
 | Auto-close issue | Closes an issue when its item's **Status** reaches the trigger value, so moving a card closes the change's issue | Off |
 | Auto-add to project | Adds matching issues and pull requests to the board | Off |
+| Auto-add sub-issues to project | Adds an issue's sub-issues to the board when the issue is on it, so a change's issue can arrive through its parent | Off |
 | Auto-archive items | Archives matching items | Off |
 | Sync with issue status | Keeps an issue's status and its items' **Status** in step: closing the issue moves its card, and moving a card to a matching option can close or reopen the issue | Off |
 
@@ -294,7 +297,7 @@ The maintainer records `docs/product/ideas/invite-expiry.md` and asks to track i
 gh issue view 210 --repo example-org/calendar --json projectItems --jq '.projectItems[].title'
 ```
 
-It prints nothing: no other project can close #210. Every built-in workflow and Sync with issue status are already off on project 7, so the agent proposes adding the issue to the board at Idea:
+It prints nothing. The token can't read every project that could hold #210, so the empty listing proves nothing on its own: the agent asks, and the maintainer confirms that #210 is on no other project and has no parent issue. Every built-in workflow and Sync with issue status are already off on project 7, so the agent proposes adding the issue to the board at Idea:
 
 ```sh
 gh project item-add 7 --owner example-org --url https://github.com/example-org/calendar/issues/210

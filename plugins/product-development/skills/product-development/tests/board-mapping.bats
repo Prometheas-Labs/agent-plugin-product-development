@@ -242,8 +242,8 @@ load_helpers() {
   grep -q 'give changes a project of their own' <<< "$text"
   for workflow in "Item closed" "Item reopened" "Item added to project" "Pull request merged" \
       "Code changes requested" "Code review approved" "Auto-close issue" \
-      "Auto-add to project" "Auto-archive items" "Pull request linked to issue" \
-      "Sync with issue status"; do
+      "Auto-add to project" "Auto-add sub-issues to project" "Auto-archive items" \
+      "Pull request linked to issue" "Sync with issue status"; do
     grep -qE "^\| $workflow \|.*\| Off" <<< "$section" \
       || { echo "workflow table does not turn off $workflow" >&2; return 1; }
   done
@@ -276,6 +276,19 @@ load_helpers() {
   grep -q 'Auto-close issue or Sync with issue status would close the issue' <<< "$(joined "$GITHUB")"
   grep -q 'gh issue view 210 --repo example-org/calendar --json projectItems' \
     <<< "$(sed -n '/^### Idea/,/^### /p' "$GITHUB")"
+}
+
+@test "GitHub Projects setup checks sub-issue auto-add and never trusts an empty project listing" {
+  local text idea
+  text=$(joined "$GITHUB")
+  # Auto-add sub-issues on the parent's project can add the change's issue there.
+  grep -q 'confirm that Auto-close issue, Sync with issue status and Auto-add sub-issues to project are off on each project that holds the issue, and on each project that holds its parent issue' <<< "$text"
+  # gh lists only the projects its token can read.
+  grep -q 'an empty listing does not prove the issue is on no other project' <<< "$text"
+  grep -q 'ask the maintainer to confirm which projects hold it' <<< "$text"
+  idea=$(tr -s '\n ' '  ' <<< "$(sed -n '/^### Idea/,/^### /p' "$GITHUB")")
+  grep -q 'the maintainer confirms that #210 is on no other project and has no parent issue' <<< "$idea"
+  refute_grep -q 'no other project can close #210' "$GITHUB"
 }
 
 @test "GitHub Projects reference maps forge and repository events to states" {
