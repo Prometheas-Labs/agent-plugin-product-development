@@ -181,7 +181,7 @@ assert_index_links_resolve() {
   ship=$(sed -n '/^### Ship Signal and Canonization/,/^## /p' "$skill")
   grep -q '^\*\*Trigger:\*\* .*about to fire the ship signal' <<< "$release"
   grep -q "release-level" <<< "$release"
-  grep -q "open-questions.py blocking" <<< "$release"
+  grep -qF 'open-questions.py" blocking' <<< "$release"
   grep -q '^\*\*Gate:\*\* Do not fire the ship signal until' <<< "$release"
   grep -q "^\*\*Trigger:\*\* The project's ship signal fires" <<< "$ship"
   refute_grep -qi "before the ship signal fires" <<< "$ship"
@@ -193,7 +193,7 @@ assert_index_links_resolve() {
   local skill="$SCRIPT_DIR/SKILL.md" release
   release=$(sed -n '/^### Release Check/,/^### Ship Signal and Canonization/p' "$skill")
   grep -q "delivery-plan step" <<< "$release"
-  grep -qF 'scripts/open-questions.py blocking docs/product roadmap.md#broader-rollout --level release' <<< "$release"
+  grep -qF 'python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product roadmap.md#broader-rollout --level release' <<< "$release"
   grep -q "run both checks" <<< "$release"
   grep -q "questions that block the whole delivery plan" <<< "$release"
   grep -q "blocks every step in it" <<< "$(joined "$REF")"

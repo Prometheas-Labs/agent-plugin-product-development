@@ -708,7 +708,7 @@ def main(argv=None):
         return fail([str(error)])
     if args.command == "check":
         if updated != current:
-            return fail([f"{register}: index is stale; run scripts/open-questions.py index {bundle}"])
+            return fail([f"{register}: index is stale; run open-questions.py index {bundle} from the installed skill"])
         return 0
     if updated != current:
         register.write_text(updated, encoding="utf-8")

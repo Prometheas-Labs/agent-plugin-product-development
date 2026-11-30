@@ -65,6 +65,17 @@ drop_key() {
 
 # --- Reference ---
 
+@test "every script invocation in SKILL.md and the references uses the installed skill's path" {
+  local bare
+  # A command line names the script, then a subcommand, path or flag. The
+  # scripts stay in the installed skill; init.sh copies none of them.
+  bare=$(grep -nE '(^|[^>/[:alnum:]_-])(\./)?scripts/(open-questions|okf-profile|feature-tags)\.py"? [a-z./-]|(^|[^>/[:alnum:]_-])(\./)?scripts/init\.sh"? [a-z./-]' \
+    "$SCRIPT_DIR/SKILL.md" "$SCRIPT_DIR"/references/*.md || true)
+  [ -z "$bare" ] || { echo "$bare" >&2; return 1; }
+  grep -qF 'python3 "<skill-dir>/scripts/open-questions.py" check docs/product' "$SCRIPT_DIR/SKILL.md"
+  grep -qF '`scripts/init.sh` does not copy them into the project' "$SCRIPT_DIR/SKILL.md"
+}
+
 @test "profile reference names the closed type list and links the status tables it reuses" {
   [ -f "$REF" ]
   local type

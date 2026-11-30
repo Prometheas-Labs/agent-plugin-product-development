@@ -19,7 +19,7 @@ Each stage directory gets its own `AGENTS.md` that says when agents read the sta
 
 ## Running the script
 
-The initialization script lives at `scripts/init.sh` relative to this skill's root directory.
+The initialization script lives at `<skill-dir>/scripts/init.sh`, where `<skill-dir>` is the directory that holds this skill's `SKILL.md`, wherever the plugin is installed. It takes the project root as its argument. It copies no scripts into the project: the other scripts also run from the installed skill, with the project root as the working directory.
 
 ### Via agent orchestration
 
@@ -29,7 +29,7 @@ The initialization script lives at `scripts/init.sh` relative to this skill's ro
 4. Run the script with the collected values:
 
 ```bash
-scripts/init.sh /path/to/project \
+"<skill-dir>/scripts/init.sh" /path/to/project \
   --project-name "MyProject" \
   --surfaces "mobile,web" \
   --platform-scenario-example "Every invitee sees the event's current time." \
@@ -39,7 +39,7 @@ scripts/init.sh /path/to/project \
 ### Via standalone execution
 
 ```bash
-./scripts/init.sh /path/to/project
+"<skill-dir>/scripts/init.sh" /path/to/project
 ```
 
 The script prompts interactively for any values not provided as arguments.
@@ -47,7 +47,7 @@ The script prompts interactively for any values not provided as arguments.
 ### Non-interactive mode
 
 ```bash
-./scripts/init.sh /path/to/project --non-interactive
+"<skill-dir>/scripts/init.sh" /path/to/project --non-interactive
 ```
 
 Uses auto-detected and default values without prompting.

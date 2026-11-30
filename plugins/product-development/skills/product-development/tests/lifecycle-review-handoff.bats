@@ -125,9 +125,9 @@ drop_row() {
   local text
   text=$(joined "$REFS/ratification.md")
   grep -q "overlap check" <<< "$text"
-  grep -qF "scripts/open-questions.py blocking docs/product {feature}/{change} --level design" <<< "$text"
+  grep -qF 'python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product {feature}/{change} --level design' <<< "$text"
   grep -q "reports anything else that is still open" <<< "$text"
-  grep -qF "scripts/open-questions.py blocking docs/product {feature}/{change} --level release" <<< "$text"
+  grep -qF 'python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product {feature}/{change} --level release' <<< "$text"
   grep -q "references/changes-and-deltas.md\|changes-and-deltas.md" <<< "$text"
   grep -q "open-questions.md" <<< "$text"
 }
@@ -238,7 +238,7 @@ drop_row() {
   grep -qi "a deferral is recorded, needs maintainer approval, and names where the question went" <<< "$text"
   grep -q "Deferred to" <<< "$text"
   grep -q "Approval" <<< "$text"
-  grep -qF "scripts/open-questions.py index docs/product" <<< "$text"
+  grep -qF 'python3 "<skill-dir>/scripts/open-questions.py" index docs/product' <<< "$text"
 }
 
 @test "triage leaves the register and the levels to the open-questions reference" {
@@ -263,7 +263,7 @@ drop_row() {
   text=$(joined "$REFS/implementation-handoff.md")
   grep -q "drafted at ratification" <<< "$text"
   grep -q "sent once no implementation-level question remains open" <<< "$text"
-  grep -qF "scripts/open-questions.py blocking docs/product {feature}/{change} --level implementation" <<< "$text"
+  grep -qF 'python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product {feature}/{change} --level implementation' <<< "$text"
 }
 
 @test "the handoff carries the release check to whoever fires the ship signal" {

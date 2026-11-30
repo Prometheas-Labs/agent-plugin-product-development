@@ -491,17 +491,17 @@ EOF
   grep -qF "]($link)" "$REF"
   # Ratification: the design-level check, step 3.
   section=$(awk '/^[0-9]+\. / { on = /^3\. / } on' "$refs/ratification.md")
-  grep -qF 'open-questions.py blocking' <<< "$section"
+  grep -qF 'open-questions.py" blocking' <<< "$section"
   grep -qF "]($link)" <<< "$section"
   # The handoff: when it is sent, and the release check.
   for heading in "## When it is sent" "## The ship signal and the release check"; do
     section=$(awk -v h="$heading" '/^## / { on = ($0 == h) } on' "$refs/implementation-handoff.md")
-    grep -qF 'open-questions.py blocking' <<< "$section" || { echo "$heading: no check" >&2; return 1; }
+    grep -qF 'open-questions.py" blocking' <<< "$section" || { echo "$heading: no check" >&2; return 1; }
     grep -qF "]($link)" <<< "$section" || { echo "$heading: no link" >&2; return 1; }
   done
   # SKILL.md's release check.
   section=$(awk '/^##/ { on = ($0 == "### Release Check") } on' "$SCRIPT_DIR/SKILL.md")
-  grep -qF 'open-questions.py blocking' <<< "$section"
+  grep -qF 'open-questions.py" blocking' <<< "$section"
   grep -qF "\`references/$link\`" <<< "$section"
 }
 

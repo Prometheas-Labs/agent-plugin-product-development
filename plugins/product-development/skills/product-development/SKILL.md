@@ -83,7 +83,7 @@ When the project tracks changes on a board, such as GitHub Projects, consult `re
 
 **Trigger:** The project does not yet have a `docs/product/` directory or is missing one of the scaffold files listed under Output, or the user asks to "initialize product docs" or "set up product documentation."
 
-**Process:** Run the initialization script (`scripts/init.sh`) to scaffold the documentation structure, including the three stage directories. The script uses templates with placeholders, auto-detects project context (name, surfaces), and prompts the user for domain-specific values. Consult `references/initialization.md` for the full workflow.
+**Process:** Run the initialization script (`"<skill-dir>/scripts/init.sh" <project-root>`) to scaffold the documentation structure, including the three stage directories. The script uses templates with placeholders, auto-detects project context (name, surfaces), and prompts the user for domain-specific values. Consult `references/initialization.md` for the full workflow.
 
 **Output:**
 - `docs/product/README.md` — documentation hierarchy and boundary rules
@@ -91,7 +91,7 @@ When the project tracks changes on a board, such as GitHub Projects, consult `re
 - `docs/product/ideas/AGENTS.md`, `docs/product/shaping/AGENTS.md`, `docs/product/features/AGENTS.md` — the three stage directories, each with its agent guidance
 - `docs/product/open-questions.md` — the register of product-wide open questions and the generated open-questions index
 
-**This workflow runs once per project.** Skip only when every scaffold file exists: `docs/product/README.md`, `docs/product/AGENTS.md`, `docs/product/ideas/AGENTS.md`, `docs/product/shaping/AGENTS.md`, `docs/product/features/AGENTS.md` and `docs/product/open-questions.md`. If any is missing, for example after an interrupted run, re-run `scripts/init.sh`. It never overwrites, so it fills only the gaps.
+**This workflow runs once per project.** Skip only when every scaffold file exists: `docs/product/README.md`, `docs/product/AGENTS.md`, `docs/product/ideas/AGENTS.md`, `docs/product/shaping/AGENTS.md`, `docs/product/features/AGENTS.md` and `docs/product/open-questions.md`. If any is missing, for example after an interrupted run, re-run `"<skill-dir>/scripts/init.sh" .` from the project root. It never overwrites, so it fills only the gaps.
 
 ### Foundation workflow
 
@@ -190,7 +190,7 @@ Check for collisions before moving anything: if `features/{feature}/changes/{cha
 
 **Trigger:** The change's promotion PR has merged.
 
-**Process:** Draft the handoff from the promotion PR's merge commit: the ratified change (its PRD, TRD and every delta, feature-qualified ones included), its stories and scenarios, every document a delta targets, the foundation documents, the project's ship signal and any open release-level questions. For a feature's first change, the change's deltas describe the spec to be. The ratified documents stay pinned to the merge commit; answers the maintainer approves later are linked at the commits that recorded them, and the release-level questions are listed as of the commit the handoff is sent from. Send it once no implementation-level question remains open: `scripts/open-questions.py blocking docs/product {feature}/{change} --level implementation` exits 0. If it lists questions, triage them with the maintainer (`references/open-question-triage.md`) and run it again. Filing the handoff as the implementation issue waits for the maintainer's approval. Consult `references/implementation-handoff.md` for its contents, the send condition and an example. The skill drafts the handoff and stops there; the implementation workflow, such as the `delivery-engineering` plugin, takes it from there.
+**Process:** Draft the handoff from the promotion PR's merge commit: the ratified change (its PRD, TRD and every delta, feature-qualified ones included), its stories and scenarios, every document a delta targets, the foundation documents, the project's ship signal and any open release-level questions. For a feature's first change, the change's deltas describe the spec to be. The ratified documents stay pinned to the merge commit; answers the maintainer approves later are linked at the commits that recorded them, and the release-level questions are listed as of the commit the handoff is sent from. Send it once no implementation-level question remains open: `python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product {feature}/{change} --level implementation` exits 0. If it lists questions, triage them with the maintainer (`references/open-question-triage.md`) and run it again. Filing the handoff as the implementation issue waits for the maintainer's approval. Consult `references/implementation-handoff.md` for its contents, the send condition and an example. The skill drafts the handoff and stops there; the implementation workflow, such as the `delivery-engineering` plugin, takes it from there.
 
 **Output:** The handoff, sent to the implementation workflow.
 
@@ -212,9 +212,9 @@ If implementation would violate `MUST NOT` language, weaken a constitutional pri
 
 **Trigger:** Someone is about to fire the ship signal for a ratified change (merge the implementation PR, cut the release, or widen the feature flag to everyone, whichever the project names), or to execute a step in the delivery plan.
 
-**Process:** Whoever will fire the ship signal runs the release-level open-questions check (`references/open-questions.md`), `scripts/open-questions.py blocking docs/product {feature}/{change} --level release`: no open `design`, `implementation`, `release` or `none yet` question may name the change unless its deferral is approved. When merging the implementation PR is the ship signal, the implementation workflow runs this check before that merge. While feature folders written with 0.1.0 await modernization, the check runs with `--pending` and the maintainer triages their questions too (`references/open-questions.md#while-modernization-is-in-progress`).
+**Process:** Whoever will fire the ship signal runs the release-level open-questions check (`references/open-questions.md`), `python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product {feature}/{change} --level release`: no open `design`, `implementation`, `release` or `none yet` question may name the change unless its deferral is approved. When merging the implementation PR is the ship signal, the implementation workflow runs this check before that merge. While feature folders written with 0.1.0 await modernization, the check runs with `--pending` and the maintainer triages their questions too (`references/open-questions.md#while-modernization-is-in-progress`).
 
-Release questions can also name a delivery-plan step, by path and anchor. Before executing a delivery-plan step, run the same check on the step: `scripts/open-questions.py blocking docs/product roadmap.md#broader-rollout --level release`. The step's check also lists the questions that block the whole delivery plan, scoped to `this document` in `roadmap.md`. When that step fires a change's ship signal, run both checks, the change's and the step's.
+Release questions can also name a delivery-plan step, by path and anchor. Before executing a delivery-plan step, run the same check on the step: `python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product roadmap.md#broader-rollout --level release`. The step's check also lists the questions that block the whole delivery plan, scoped to `this document` in `roadmap.md`. When that step fires a change's ship signal, run both checks, the change's and the step's.
 
 **Gate:** Do not fire the ship signal until its checks pass, and do not execute a delivery-plan step until its check passes.
 
@@ -282,7 +282,7 @@ These workflows run inside the lifecycle when their trigger arises. None of them
 - **Downstream comments** (`references/downstream-comments.md`): a decision affects work someone else owns later. The skill drafts the comments; posting waits for the maintainer's approval.
 - **Tech decisions** (`references/tech-decisions.md`): a TRD needs a technology choice. The decision lands in the change's TRD, with an ADR when it is consequential.
 - **Compliance research** (`references/compliance-research.md`): a requirement or decision depends on a law, regulation, standard or platform policy. Claims that land in a spec, TRD or ADR cite primary sources there.
-- **Feature tags** (`references/feature-tags.md`): code is written or reviewed for a ratified change, a feature is renamed, split, merged or dropped, or a project sets up the check. Code names its feature in an `@feature <feature-id>` tag or by a `features/<feature-id>/` path; `scripts/feature-tags.py check` fails on any tag or path that names a missing feature.
+- **Feature tags** (`references/feature-tags.md`): code is written or reviewed for a ratified change, a feature is renamed, split, merged or dropped, or a project sets up the check. Code names its feature in an `@feature <feature-id>` tag or by a `features/<feature-id>/` path; `python3 "<skill-dir>/scripts/feature-tags.py" check` fails on any tag or path that names a missing feature.
 
 ## GitHub Writes
 
@@ -464,6 +464,8 @@ Detailed guidance for each workflow lives in reference files to keep context tar
 Load `references/source/product-constitution-guide.md` only through `references/product-constitution.md` when exact source detail is needed. Load `references/source/vision-document-guide.md` only through `references/product-vision.md` when exact source detail is needed.
 
 ## Scripts
+
+The scripts ship with the installed skill; `scripts/init.sh` does not copy them into the project. Run each one from the project root by its installed path, such as `python3 "<skill-dir>/scripts/open-questions.py" check docs/product`, where `<skill-dir>` is the directory that holds this skill's `SKILL.md`, wherever the plugin is installed. Bundle paths such as `docs/product` resolve from the project root.
 
 - **`scripts/init.sh`** — Project initialization script. Scaffolds `docs/product/` from templates with placeholder substitution. Supports interactive prompts, CLI arguments, and `--dry-run`.
 - **`scripts/open-questions.py`** — Generates the open-questions index in `docs/product/open-questions.md`, checks it in CI, and lists the open questions that hold a change at a check point. `--pending` names each feature folder still in the 0.1.0 layout while it awaits modernization, as the profile check does: the rows of tables still in the 0.1.0 format are skipped, and valid rows there still count. See `references/open-questions.md`.

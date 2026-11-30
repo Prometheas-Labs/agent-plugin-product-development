@@ -667,7 +667,7 @@ EOF
   local setup
   setup=$(sed -n '/^### Project Setup/,/^### Foundation workflow/p' "$SCRIPT_DIR/SKILL.md")
   grep -q "Skip only when every scaffold file exists" <<< "$setup"
-  grep -q 're-run `scripts/init.sh`' <<< "$setup"
+  grep -qF 're-run `"<skill-dir>/scripts/init.sh" .` from the project root' <<< "$setup"
   refute_grep -q 'Skip if `docs/product/README.md` already exists' <<< "$setup"
   grep -qE '^\| No `docs/product/` directory, or any scaffold file missing .*\| Project Setup \|$' "$SCRIPT_DIR/SKILL.md"
   for file in README.md AGENTS.md ideas/AGENTS.md shaping/AGENTS.md features/AGENTS.md; do

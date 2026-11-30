@@ -34,22 +34,24 @@ Draft the handoff when the promotion PR merges, from the merge commit. The draft
 Send the handoff once no implementation-level question remains open. Run the implementation-level check just before sending, since questions can be added after the draft was written:
 
 ```bash
-scripts/open-questions.py blocking docs/product {feature}/{change} --level implementation
+python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product {feature}/{change} --level implementation
 ```
+
+Run it from the project root. `<skill-dir>` is the directory that holds this skill's `SKILL.md`, wherever the plugin is installed. The handoff's own commands use the same form, so whoever fires the ship signal runs the script from the installed skill.
 
 Exit 0 means it can be sent. The check fails on any open `design`, `implementation` or `none yet` question that names the change without an approved deferral ([open-questions.md](open-questions.md#blocking-level)). On exit 1, work through the listed questions with the maintainer ([open-question-triage.md](open-question-triage.md)), then run the check again. While feature folders written with 0.1.0 await modernization, the check runs with `--pending` and the maintainer triages their questions too ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)).
 
 Before sending, add the answers approved since the draft. Then list the open release-level questions in the handoff, from the check run on the commit the handoff is sent from, and record that commit. They don't hold the handoff; they hold the ship decision:
 
 ```bash
-scripts/open-questions.py blocking docs/product {feature}/{change} --level release
+python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product {feature}/{change} --level release
 ```
 
 Sending means giving the handoff to the implementation workflow, for example by filing it as the implementation issue. Filing the implementation issue, posting downstream comments and moving board cards each need the maintainer's approval, whichever workflow does them (`SKILL.md`, GitHub Writes).
 
 ## The ship signal and the release check
 
-The handoff names the project's ship signal: the event that makes the change live, such as the implementation PR merging, a release, or a feature flag reaching everyone. Whoever fires the ship signal runs the release check first: `scripts/open-questions.py blocking docs/product {feature}/{change} --level release` must exit 0 (`SKILL.md`, Release Check). If merging the implementation PR is itself the ship signal, the implementation workflow runs it before that merge. While feature folders written with 0.1.0 await modernization, it runs with `--pending` and the maintainer triages their questions too ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)).
+The handoff names the project's ship signal: the event that makes the change live, such as the implementation PR merging, a release, or a feature flag reaching everyone. Whoever fires the ship signal runs the release check first: `python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product {feature}/{change} --level release` must exit 0 (`SKILL.md`, Release Check). If merging the implementation PR is itself the ship signal, the implementation workflow runs it before that merge. While feature folders written with 0.1.0 await modernization, it runs with `--pending` and the maintainer triages their questions too ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)).
 
 When the signal fires, a Shipped entry in the feature log records it with its evidence, and canonization follows ([canonization.md](canonization.md)).
 
@@ -114,7 +116,7 @@ New code for this change carries `@feature {feature}`, or sits under `features/{
 
 ## Ship signal
 
-<The project's ship signal.> Before firing it, run `scripts/open-questions.py blocking docs/product {feature}/{change} --level release`; it must exit 0. If merging the implementation PR is the ship signal, run it before that merge.
+<The project's ship signal.> Before firing it, run `python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product {feature}/{change} --level release`; it must exit 0. If merging the implementation PR is the ship signal, run it before that merge.
 
 Open release-level questions, as of `<sha>`, the commit this handoff was sent from:
 
@@ -174,7 +176,7 @@ New code for this change carries `@feature shared-calendars`, or sits under `fea
 
 ## Ship signal
 
-Release 3.0 reaching all users. Before widening the release to everyone, run `scripts/open-questions.py blocking docs/product shared-calendars/event-invitations --level release`; it must exit 0.
+Release 3.0 reaching all users. Before widening the release to everyone, run `python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product shared-calendars/event-invitations --level release`; it must exit 0.
 
 Open release-level questions, as of `9b1e07d`, the commit this handoff was sent from:
 

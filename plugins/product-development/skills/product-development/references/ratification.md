@@ -6,21 +6,21 @@ Ratification is the maintainer's approval of a change, recorded by merging its p
 
 ## 1. Prepare the promotion PR
 
-Run these before the PR is opened, and put each result in its body.
+Run these before the PR is opened, and put each result in its body. Run the scripts from the project root; `<skill-dir>` is the directory that holds this skill's `SKILL.md`, wherever the plugin is installed ([okf-profile.md](okf-profile.md#indexes)).
 
 1. **Collision check.** If `features/{feature}/changes/{change}/` already exists, the change name is used in the change archive, or a new feature's bundle already exists, stop and ask the maintainer.
 2. **Overlap check.** Compare the change's deltas with every other change in flight that touches the same features ([changes-and-deltas.md](changes-and-deltas.md#overlap-check)). Put its report table in the PR body, or one line saying no overlap was found.
 3. **Design-level check.** No open `design` or `none yet` question may name the change unless its deferral is approved ([open-questions.md](open-questions.md)):
 
    ```bash
-   scripts/open-questions.py blocking docs/product {feature}/{change} --level design
+   python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product {feature}/{change} --level design
    ```
 
    Exit 0 passes. On exit 1, work through the listed questions with the maintainer in [open-question-triage.md](open-question-triage.md) before the PR is opened. While feature folders written with 0.1.0 await modernization, the check runs with `--pending` and the maintainer triages their questions too ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)).
 4. **Everything else still open.** Preparation also reports anything else that is still open, so the maintainer ratifies knowing what remains. List the change's open implementation-level and release-level questions in the PR body:
 
    ```bash
-   scripts/open-questions.py blocking docs/product {feature}/{change} --level release
+   python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product {feature}/{change} --level release
    ```
 
    Here the exit code doesn't gate anything; the design-level check already passed. The list says what will hold the handoff (implementation) and the ship decision (release).
@@ -31,7 +31,6 @@ Run these before the PR is opened, and put each result in its body.
    python3 "<skill-dir>/scripts/okf-profile.py" index docs/product
    ```
 
-   `<skill-dir>` is the directory that holds this skill's `SKILL.md` ([okf-profile.md](okf-profile.md#indexes)).
 6. **Promotion review.** Review the PR against the checklist in [promotion-review.md](promotion-review.md), with the `spec-reviewer` agent where the harness has one, and include its findings. Regenerate the indexes again if the review leads to changes.
 
 Before you open the PR, show the maintainer the PR body and wait for their approval. Opening it is a write to GitHub and waits for the maintainer's approval (`SKILL.md`, GitHub Writes).
