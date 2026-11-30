@@ -18,9 +18,10 @@ Exit status:
     2  usage problem
 
 The script needs Python 3.9 or later and PyYAML, which the upstream OKF
-validator also needs. It reads front matter as YAML and applies the profile's
-rules to the typed values: a null or empty value is missing, and a tag list
-is a YAML list of strings. Keys the profile does not use are ignored.
+validator also needs. It reads front matter as YAML 1.2 with the core schema,
+as OKF v0.3 section 4 requires, and applies the profile's rules to the typed
+values: a null or empty value is missing, and a tag list is a YAML list of
+strings. Keys the profile does not use are ignored.
 
 BUNDLE must not be a symbolic link, and neither may any directory named in a
 relative BUNDLE path: the script checks and writes the bundle where it is.
@@ -79,8 +80,60 @@ class UnsafeIndex(Exception):
     """An index.md the generator must not write: it is a symbolic link."""
 
 
-class UniqueKeyLoader(yaml.SafeLoader):
-    """A safe YAML loader that rejects a repeated mapping key, as OKF does."""
+class CoreResolver(yaml.resolver.BaseResolver):
+    """Plain-scalar resolution by the YAML 1.2 core schema (OKF v0.3 section
+    4). PyYAML resolves by YAML 1.1, which reads On and no as booleans,
+    2026-12-01 as a date and 1:30 as a sexagesimal number. Here only the
+    core schema's nulls, booleans, integers and floats are typed; every other
+    plain scalar is a string."""
+
+
+for _tag, _pattern, _first in (
+    ("tag:yaml.org,2002:null", r"~|null|Null|NULL|", ["~", "n", "N", ""]),
+    ("tag:yaml.org,2002:bool", r"true|True|TRUE|false|False|FALSE", list("tTfF")),
+    ("tag:yaml.org,2002:int", r"[-+]?[0-9]+|0o[0-7]+|0x[0-9a-fA-F]+", list("-+0123456789")),
+    (
+        "tag:yaml.org,2002:float",
+        r"[-+]?(\.[0-9]+|[0-9]+(\.[0-9]*)?)([eE][-+]?[0-9]+)?|[-+]?\.(inf|Inf|INF)|\.(nan|NaN|NAN)",
+        list("-+.0123456789"),
+    ),
+):
+    CoreResolver.add_implicit_resolver(_tag, re.compile(rf"^(?:{_pattern})$"), _first)
+
+
+class CoreConstructor(yaml.constructor.SafeConstructor):
+    """Builds core-schema integers: 017 is decimal, 0o17 octal, 0x1F hex."""
+
+    def construct_yaml_int(self, node):
+        value = self.construct_scalar(node)
+        if value.startswith("0o"):
+            return int(value[2:], 8)
+        if value.startswith("0x"):
+            return int(value[2:], 16)
+        return int(value, 10)
+
+
+CoreConstructor.add_constructor("tag:yaml.org,2002:int", CoreConstructor.construct_yaml_int)
+
+
+class UniqueKeyLoader(
+    yaml.reader.Reader,
+    yaml.scanner.Scanner,
+    yaml.parser.Parser,
+    yaml.composer.Composer,
+    CoreConstructor,
+    CoreResolver,
+):
+    """A safe YAML 1.2 core-schema loader that rejects a repeated mapping
+    key, as OKF does."""
+
+    def __init__(self, stream):
+        yaml.reader.Reader.__init__(self, stream)
+        yaml.scanner.Scanner.__init__(self)
+        yaml.parser.Parser.__init__(self)
+        yaml.composer.Composer.__init__(self)
+        CoreConstructor.__init__(self)
+        CoreResolver.__init__(self)
 
 
 def construct_unique_mapping(loader, node, deep=False):

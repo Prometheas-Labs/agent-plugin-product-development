@@ -636,6 +636,39 @@ EOF
   refute_grep -q Traceback <<< "$output"
 }
 
+@test "front matter is read with the YAML 1.2 core schema: no YAML 1.1 booleans, dates or sexagesimals" {
+  local file="$BUNDLE/research/market-context.md" value
+  for value in On off yes No y 2026-12-01 "2026-12-01 10:00:00" 1:30 0b101; do
+    rm -rf "$BUNDLE" && cp -R "$FIXTURE" "$BUNDLE"
+    set_key "$file" title "$value"
+    run python3 "$PROFILE" index "$BUNDLE"
+    [ "$status" -eq 0 ] || { echo "index, title $value: $output" >&2; return 1; }
+    grep -qxF "* [$value](market-context.md) - $(sed -n 's/^description: //p' "$file")" "$BUNDLE/research/index.md" \
+      || { echo "title $value not listed as written" >&2; cat "$BUNDLE/research/index.md" >&2; return 1; }
+    run python3 "$PROFILE" check "$BUNDLE"
+    [ "$status" -eq 0 ] || { echo "check, title $value: $output" >&2; return 1; }
+  done
+  # The core schema's own booleans, integers, floats and nulls keep their types.
+  for value in true FALSE 2026 0x1F 0o17 1.5 .inf; do
+    rm -rf "$BUNDLE" && cp -R "$FIXTURE" "$BUNDLE"
+    set_key "$file" title "$value"
+    run python3 "$PROFILE" check "$BUNDLE"
+    [ "$status" -eq 1 ] || { echo "title $value passed as a string" >&2; return 1; }
+    [[ "$output" == *"research/market-context.md: title is not a string"* ]] || { echo "$output" >&2; return 1; }
+  done
+  for value in '~' Null; do
+    rm -rf "$BUNDLE" && cp -R "$FIXTURE" "$BUNDLE"
+    set_key "$file" title "$value"
+    run python3 "$PROFILE" check "$BUNDLE"
+    [[ "$output" == *"research/market-context.md: title is missing"* ]] || { echo "title $value: $output" >&2; return 1; }
+  done
+  # Repeated keys are still refused.
+  rm -rf "$BUNDLE" && cp -R "$FIXTURE" "$BUNDLE"
+  printf '%s\n' '---' 'type: idea' 'title: On' 'description: Twice.' 'title: Off' 'status: draft' '---' > "$BUNDLE/ideas/twice.md"
+  run python3 "$PROFILE" check "$BUNDLE"
+  [[ "$output" == *"ideas/twice.md: front matter repeats the key 'title'"* ]]
+}
+
 @test "the bundle root must declare okf_version \"0.3\"" {
   local value
   for value in '"0.2"' '0.3' ''; do

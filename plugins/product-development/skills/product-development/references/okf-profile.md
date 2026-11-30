@@ -57,6 +57,8 @@ tags:
 
 Quote a value that contains `: `, such as `title: "PRD: invite-expiry"`, or it does not parse as YAML.
 
+Front matter is read as YAML 1.2 with the core schema, as OKF v0.3 requires. Only `true` and `false` (in any of their core-schema spellings) are booleans, and there are no dates: `title: On` and `title: 2026-12-01` are strings. A plain `2026`, `1.5` or `null` is still a number or a null, so quote a title that looks like one.
+
 Spec units carry stable IDs in the body, such as `FR-12`, not in front matter, so a unit keeps its identity when files move. Typed relationships between documents wait for upstream OKF; until then documents link to each other with ordinary links.
 
 ## Types
@@ -133,7 +135,7 @@ python3 /tmp/okf-validate.py docs/product
 
 The validator warns that `README.md`, `AGENTS.md` and `CONTEXT.md` are not concepts; that is expected. A bundle can pass the upstream validator and still fail the profile: a document with `type: roadmap` is conformant OKF but is not on the closed list. Run both in CI, and treat a profile failure or a validator error as a failed build.
 
-Both scripts exit 0 on success and 1 on a failure; the profile script exits 2 on a usage problem, such as a bundle path that is or passes through a symbolic link. Both need PyYAML. The profile script reads front matter as YAML, so a `null` value counts as missing and a quoted comma stays inside its tag.
+Both scripts exit 0 on success and 1 on a failure; the profile script exits 2 on a usage problem, such as a bundle path that is or passes through a symbolic link. Both need PyYAML. The profile script reads front matter as YAML 1.2 core, so a `null` value counts as missing and a quoted comma stays inside its tag.
 
 ## Consumers
 
