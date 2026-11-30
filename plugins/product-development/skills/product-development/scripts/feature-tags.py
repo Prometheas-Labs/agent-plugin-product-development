@@ -24,8 +24,9 @@ Recognized tag forms, by file:
                         .m .mm .cs .go .php .dart .rs
     /// and //!         .rs .swift
     docstrings          .py .pyi (module, class and function docstrings)
-    # on its own line   .sh .bash .zsh .ksh, files with a sh, bash, zsh, ksh
-                        or dash shebang, and .yml .yaml
+    # comments          .sh .bash .zsh .ksh, files with a sh, bash, zsh, ksh
+                        or dash shebang, and .yml .yaml; on their own line
+                        or after code, outside quotes
 
 A tag anywhere else is ignored: in a string literal, a YAML block scalar, a
 shell heredoc, an ordinary comment, or a file of any other kind, Markdown
@@ -71,10 +72,18 @@ YAML = {"yml", "yaml"}
 RUST_CHAR = re.compile(r"'(?:\\(?:u\{[0-9a-fA-F]{1,6}\}|x[0-9a-fA-F]{2}|.)|[^'\\\n])'")
 SHEBANG = re.compile(r"^#!\S*(?:/|\benv\s+)(?:sh|bash|zsh|ksh|dash)\b")
 
-HEREDOC = re.compile(r"(?<!<)<<(?!<)(-?)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
+# A Rust raw string opens with r, br or cr, any number of #, and a quote.
+RUST_RAW = re.compile(r'[bc]?r(#*)"')
+# Group 1 is the indentation and any `- ` entry markers; group 2 the key.
 BLOCK_SCALAR = re.compile(
-    r"""^(\s*(?:-\s+)*)(?:(?:"[^"]*"|'[^']*'|[^\s#'"][^#]*?)\s*:\s+)?[|>][-+1-9]{0,2}\s*(?:\#.*)?$"""
+    r"""^(\s*(?:-\s+)*)((?:"[^"]*"|'[^']*'|[^\s#'"][^#]*?)\s*:\s+)?[|>][-+1-9]{0,2}\s*(?:\#.*)?$"""
 )
+# What may precede a YAML quote that opens a quoted scalar: the line start,
+# or a `:`, `-`, `?`, `[`, `{` or `,` indicator, then any tags or anchors.
+YAML_QUOTE_CONTEXT = re.compile(r"(?:^|[:\-?\[{,])(?:\s+[!&]\S*)*\s*$")
+# Characters that end a word in shell, so a `#` after them opens a comment.
+SHELL_WORD_END = " \t;&|()"
+SHELL_DELIMITER_END = " \t;&|<>()"
 
 
 def plural(count: int, word: str) -> str:
@@ -105,8 +114,9 @@ def c_doc_comments(src: Source, ext: str):
 
     Strings are skipped so that comment markers inside them don't count. A
     single- or double-quoted string ends at a newline even when unclosed,
-    which keeps a stray quote, such as a Rust lifetime, from hiding the rest
-    of the file.
+    which keeps a stray quote from hiding the rest of the file. Rust's
+    strings, raw strings included, span lines, as do backtick and triple-
+    quoted strings where the language has them.
     """
     text = src.text
     n = len(text)
@@ -117,6 +127,13 @@ def c_doc_comments(src: Source, ext: str):
     i = 0
     while i < n:
         c = text[i]
+        if rust and c in "bcr" and (i == 0 or not (text[i - 1].isalnum() or text[i - 1] == "_")):
+            raw = RUST_RAW.match(text, i)
+            if raw:
+                close = '"' + raw.group(1)
+                end = text.find(close, raw.end())
+                i = n if end < 0 else end + len(close)
+                continue
         if c == "/" and text.startswith("//", i):
             end = text.find("\n", i)
             end = n if end < 0 else end
@@ -140,8 +157,9 @@ def c_doc_comments(src: Source, ext: str):
             char = RUST_CHAR.match(text, i)
             i = char.end() if char else i + 1
         elif c in "\"'" or (backtick and c == "`"):
+            multiline = c == "`" or (rust and c == '"')
             i += 1
-            while i < n and text[i] != c and (c == "`" or text[i] != "\n"):
+            while i < n and text[i] != c and (multiline or text[i] != "\n"):
                 i += 2 if text[i] == "\\" else 1
             i += 1
         else:
@@ -181,41 +199,119 @@ def python_docstrings(src: Source, path: str, problems: list[str]):
         yield start + body_start, literal[body_start:len(literal) - len(quote)]
 
 
-def hash_comments(src: Source, yaml_file: bool):
-    """Yields (offset, content) for each `#` comment on its own line.
+def heredoc_delimiter(line: str, i: int) -> tuple[tuple[str, bool] | None, int]:
+    """Reads the heredoc operator at line[i] (`<<`, or `<<-`, which strips
+    leading tabs) and its delimiter word. Returns ((delimiter, strip_tabs),
+    end), with the word's quotes and backslashes removed, or (None, i + 2)
+    when no word follows."""
+    n = len(line)
+    j = i + 2
+    strip_tabs = j < n and line[j] == "-"
+    j += strip_tabs
+    while j < n and line[j] in " \t":
+        j += 1
+    word = []
+    while j < n and line[j] not in SHELL_DELIMITER_END:
+        c = line[j]
+        if c in "'\"":
+            end = line.find(c, j + 1)
+            end = n if end < 0 else end
+            word.append(line[j + 1:end])
+            j = end + 1
+        elif c == "\\" and j + 1 < n:
+            word.append(line[j + 1])
+            j += 2
+        else:
+            word.append(c)
+            j += 1
+    delimiter = "".join(word)
+    if not delimiter or not (delimiter[0].isalpha() or delimiter[0] == "_"):
+        return None, i + 2
+    return (delimiter, strip_tabs), j
 
-    Lines inside a YAML block scalar or a shell heredoc are string content
-    and are skipped.
+
+def block_scalar_indent(line: str) -> int | None:
+    """The indentation a YAML block scalar opened on line must exceed, or
+    None when the line opens none. With a key it is the key's column; under
+    a bare `- ` entry it is the column of that `-`."""
+    match = BLOCK_SCALAR.match(line)
+    if not match:
+        return None
+    prefix = match.group(1)
+    if match.group(2) or "-" not in prefix:
+        return len(prefix)
+    return prefix.rindex("-")
+
+
+def hash_comments(src: Source, yaml_file: bool):
+    """Yields (offset, content) for each `#` comment in shell or YAML.
+
+    A `#` opens a comment at the start of a line or after whitespace, and in
+    shell also after `;`, `&`, `|`, `(` or `)`, unless it is inside quotes.
+    Quoted strings may span lines. Lines inside a YAML block scalar or a
+    shell heredoc are string content and are skipped.
     """
-    lines = src.text.split("\n")
+    shell = not yaml_file
+    quote = None  # the open quote, carried across lines: ', " or $'
     block_indent = None  # YAML block scalar: content is indented past this
-    heredoc = None  # shell heredoc: (delimiter, strip_tabs)
-    for number, line in enumerate(lines):
+    pending: list[tuple[str, bool]] = []  # heredocs whose bodies follow this line
+    heredocs: list[tuple[str, bool]] = []  # heredoc bodies being read
+    for number, line in enumerate(src.text.split("\n")):
         offset = src.starts[number]
-        if heredoc is not None:
-            delimiter, strip_tabs = heredoc
+        if heredocs:
+            delimiter, strip_tabs = heredocs[0]
             if (line.lstrip("\t") if strip_tabs else line) == delimiter:
-                heredoc = None
+                heredocs.pop(0)
             continue
         if block_indent is not None:
             if not line.strip() or len(line) - len(line.lstrip(" ")) > block_indent:
                 continue
             block_indent = None
-        stripped = line.lstrip()
-        if stripped.startswith("#"):
-            if number == 0 and stripped.startswith("#!"):
-                continue
-            hash_at = len(line) - len(stripped)
-            yield offset + hash_at + 1, line[hash_at + 1:]
+        if number == 0 and shell and line.startswith("#!"):
             continue
-        if yaml_file:
-            match = BLOCK_SCALAR.match(line)
-            if match:
-                block_indent = len(match.group(1))
-        else:
-            match = HEREDOC.search(line)
-            if match:
-                heredoc = (match.group(3), match.group(1) == "-")
+        started_quoted = quote is not None
+        n = len(line)
+        i = 0
+        while i < n:
+            c = line[i]
+            if quote is not None:
+                if c == "\\" and quote != "'":
+                    i += 2
+                    continue
+                if quote == "'" and yaml_file and line.startswith("''", i):
+                    i += 2
+                    continue
+                if c == quote[-1]:
+                    quote = None
+                i += 1
+                continue
+            if c == "#" and (i == 0 or line[i - 1] in (SHELL_WORD_END if shell else " \t")):
+                yield offset + i + 1, line[i + 1:]
+                break
+            if shell:
+                if c == "\\":
+                    i += 2
+                    continue
+                if c == "'":
+                    quote = "$'" if i > 0 and line[i - 1] == "$" else "'"
+                elif c == '"':
+                    quote = '"'
+                elif (line.startswith("<<", i) and not line.startswith("<<<", i)
+                      and line.count("((", 0, i) <= line.count("))", 0, i)):
+                    heredoc, i = heredoc_delimiter(line, i)
+                    if heredoc:
+                        pending.append(heredoc)
+                    continue
+            elif c in "'\"" and (i == 0 or line[i - 1] in " \t[{,") \
+                    and YAML_QUOTE_CONTEXT.search(line, 0, i):
+                quote = c
+            i += 1
+        if quote is not None:
+            continue
+        if pending:
+            heredocs, pending = pending, []
+        elif yaml_file and not started_quoted:
+            block_indent = block_scalar_indent(line)
 
 
 def comment_kind(path: str, head: str) -> str | None:

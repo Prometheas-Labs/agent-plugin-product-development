@@ -44,9 +44,19 @@ The check recognizes these forms:
 | `/** … */` block comments | JavaScript, TypeScript, Java, Kotlin, Swift, Scala, Groovy, C, C++, Objective-C, C#, Go, PHP, Dart, Rust |
 | `///` and `//!` doc comments | Rust, Swift |
 | Docstrings of modules, classes and functions | Python (`.py`, `.pyi`) |
-| `#` comments on their own line | Shell scripts (`.sh`, `.bash`, `.zsh`, `.ksh`, or a `sh`, `bash`, `zsh`, `ksh` or `dash` shebang), YAML (`.yml`, `.yaml`) |
+| `#` comments, on their own line or after code outside quotes | Shell scripts (`.sh`, `.bash`, `.zsh`, `.ksh`, or a `sh`, `bash`, `zsh`, `ksh` or `dash` shebang), YAML (`.yml`, `.yaml`) |
 
 `@feature` anywhere else is not a tag, and the check ignores it: in a string literal, a YAML block scalar, a shell heredoc, an ordinary comment such as `//`, `/* */` or a Python `#` comment, or a file of any other kind, Markdown included. A tag written in one of these places is never checked, so it can go stale: use a recognized form. The scan is lexical, not a full parser for each language, so keep tags in plain doc comments.
+
+## Known limits
+
+The scan knows each language's common string forms: single- and double-quoted strings, backtick strings in JavaScript, TypeScript and Go, triple-quoted strings, Rust strings and raw strings across lines, shell and YAML quoted strings across lines, YAML block scalars and shell heredocs. Some rarer forms are read as code, so a doc-comment-shaped line inside one counts as a tag:
+
+- C++ raw strings, `R"(…)"`;
+- C# verbatim and raw strings, `@"…"` and `"""…"""`;
+- PHP heredocs and nowdocs.
+
+A false tag that names a missing feature fails the check, which names its line. Move the text out of the literal, or exclude the directory if it is not source.
 
 ## Path convention
 

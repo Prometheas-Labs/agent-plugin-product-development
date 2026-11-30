@@ -199,6 +199,35 @@ EOF
   [[ "$output" == *"src/jobs/digest.yml:1: @feature weekly-digest"* ]]
 }
 
+@test "a # comment after shell code, outside quotes, is recognized" {
+  put src/send.sh <<'EOF'
+echo sending # @feature weekly-digest
+echo "not # @feature weekly-digest" 'nor # @feature weekly-digest'
+echo don\'t # @feature shared-calendars
+echo a#@feature weekly-digest ${#feature} $# @feature
+EOF
+  check src
+  echo "$output"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"src/send.sh:1: @feature weekly-digest"* ]]
+  [[ "$output" == *"1 feature-tag problem (2 tags"* ]]
+}
+
+@test "a # comment after YAML content, outside quotes, is recognized" {
+  put src/jobs/digest.yaml <<'EOF'
+schedule: weekly # @feature weekly-digest
+title: "not # @feature weekly-digest"
+label: 'nor # @feature weekly-digest'
+url: https://example.test/#@feature
+note: don't panic # @feature shared-calendars
+EOF
+  check src
+  echo "$output"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"src/jobs/digest.yaml:1: @feature weekly-digest"* ]]
+  [[ "$output" == *"1 feature-tag problem (2 tags"* ]]
+}
+
 @test "a file can carry more than one tag" {
   put src/sync.ts <<'EOF'
 /**
@@ -235,9 +264,18 @@ EOF
 const a = "@feature weekly-digest";
 const b = '/** @feature weekly-digest */';
 const c = `
- * @feature weekly-digest
+/** @feature weekly-digest */
 `;
 export { a, b, c };
+EOF
+  put src/after-template.ts <<'EOF'
+const help = `
+/**
+ * @feature weekly-digest
+ */
+`;
+/** @feature shared-calendars */
+export { help };
 EOF
   put src/strings.py <<'EOF'
 """Strings."""
@@ -253,7 +291,55 @@ EOF
   check src
   echo "$output"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"0 tags"* ]]
+  [[ "$output" == *"1 tag"* ]]
+}
+
+@test "@feature inside a Rust string spanning lines is not a tag" {
+  put src/help.rs <<'EOF'
+const HELP: &str = r#"
+/** @feature weekly-digest */
+"#;
+const RAW: &[u8] = br##"
+/// @feature weekly-digest "# still inside
+"##;
+const PLAIN: &str = "
+//! @feature weekly-digest
+";
+/// @feature shared-calendars
+pub fn help() {}
+EOF
+  check src
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"1 tag"* ]]
+}
+
+@test "@feature inside a shell or YAML quoted string spanning lines is not a tag" {
+  put src/notify.sh <<'EOF'
+echo "first line
+# @feature weekly-digest
+"
+MESSAGE='
+# @feature weekly-digest
+'
+ANSI=$'it\'s
+# @feature weekly-digest
+'
+# @feature shared-calendars
+EOF
+  put src/notify.yaml <<'EOF'
+title: "first
+  # @feature weekly-digest
+  end"
+note: 'it''s
+  # @feature weekly-digest
+  done'
+# @feature shared-calendars
+EOF
+  check src
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"2 tags"* ]]
 }
 
 @test "@feature in a YAML block scalar or a shell heredoc is not a tag" {
@@ -271,6 +357,52 @@ EOF
   check src
   echo "$output"
   [ "$status" -eq 0 ]
+}
+
+@test "a YAML block scalar under a bare - entry hides its content, and ends at the entry's indentation" {
+  put src/steps.yaml <<'EOF'
+- |
+  # @feature weekly-digest
+  echo done
+- >-
+  # @feature weekly-digest
+steps:
+  - |
+    # @feature weekly-digest
+  # @feature shared-calendars
+EOF
+  check src
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"1 tag"* ]]
+}
+
+@test "a shell heredoc with a quoted or dashed delimiter hides its body up to the full delimiter" {
+  put src/heredocs.sh <<'SCRIPT'
+cat <<'END-OF-TEXT'
+# @feature weekly-digest
+END
+# @feature weekly-digest
+END-OF-TEXT
+cat <<"EOF"
+# @feature weekly-digest
+EOF
+cat << \DONE
+# @feature weekly-digest
+DONE
+cat <<A <<'B-2'
+# @feature weekly-digest
+A
+# @feature weekly-digest
+B-2
+echo $((1 << 2))
+# @feature shared-calendars
+SCRIPT
+  printf 'cat <<-EOF\n\t# @feature weekly-digest\n\tEOF\n# @feature workspace-invitations\n' > src/dashed.sh
+  check src
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"2 tags"* ]]
 }
 
 @test "@feature in a Markdown file is not a tag" {
@@ -542,7 +674,7 @@ EOF
 @test "the reference documents the tag, path convention, roots, exclusions, unmapped cases and check" {
   [ -f "$REF" ]
   for heading in "## Tags in code" "## Path convention" "## Source roots and exclusions" \
-                 "## Unmapped files" "## The check" "## Running the check in CI"; do
+                 "## Unmapped files" "## The check" "## Running the check in CI" "## Known limits"; do
     grep -qxF "$heading" "$REF" || { echo "missing heading: $heading" >&2; return 1; }
   done
   grep -qF '@feature <feature-id>' "$REF"
