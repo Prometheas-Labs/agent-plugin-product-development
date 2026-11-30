@@ -389,6 +389,10 @@ def index_body(bundle: Path, directory: Path) -> str:
     for heading, lines in (("Documents", documents), ("Directories", subdirectories), ("Other files", others)):
         if lines:
             sections.append(f"# {heading}\n\n" + "\n".join(lines))
+    if len(sections) == 1:
+        # OKF v0.3 section 8: an index body has one or more headed sections,
+        # so an empty directory's listing keeps one, with nothing under it.
+        sections.append("# Documents")
     return "\n\n".join(sections) + "\n"
 
 

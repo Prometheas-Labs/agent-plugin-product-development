@@ -102,7 +102,7 @@ The constitution's `Status: Approved` line is its own approval metadata, written
 
 ## Indexes
 
-Every directory in the bundle has a generated `index.md`; an empty directory's index lists nothing. Regenerate them with:
+Every directory in the bundle has a generated `index.md`; an empty directory's index has one empty heading and lists nothing. Regenerate them with:
 
 ```bash
 python3 scripts/okf-profile.py index docs/product
@@ -118,7 +118,7 @@ Each index has up to three sections:
 
 The generator escapes Markdown punctuation in link labels, so a title such as `Handling ] in input` reads as written, and percent-encodes file names in link destinations.
 
-When the bundle has no root `index.md`, the generator writes one that declares `okf_version: "0.3"`. When a directory empties, its index stays, listing nothing; remove the directory to remove its index.
+When the bundle has no root `index.md`, the generator writes one that declares `okf_version: "0.3"`. When a directory empties, its index stays, with one empty `# Documents` heading, because OKF v0.3 gives every index body at least one headed section; remove the directory to remove its index.
 
 ## Checks
 

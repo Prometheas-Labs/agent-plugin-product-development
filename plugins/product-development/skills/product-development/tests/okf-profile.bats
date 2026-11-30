@@ -330,7 +330,7 @@ EOF
   [ "$status" -eq 0 ]
 }
 
-@test "an empty directory gets a plain index with an empty listing, which the checks require" {
+@test "an empty directory gets an index with one empty headed section, which the checks require" {
   mkdir -p "$BUNDLE/empty" "$BUNDLE/ideas/later/nothing-yet"
   run python3 "$PROFILE" index --check "$BUNDLE"
   echo "$output"
@@ -348,7 +348,9 @@ EOF
   for dir in empty ideas/later/nothing-yet; do
     [ "$(head -1 "$BUNDLE/$dir/index.md")" != "---" ]
     refute_grep -q '^\* ' "$BUNDLE/$dir/index.md"
-    refute_grep -q '^# ' "$BUNDLE/$dir/index.md"
+    # OKF v0.3 section 8: an index body has at least one headed section.
+    [ "$(grep -c '^# ' "$BUNDLE/$dir/index.md")" -eq 1 ]
+    grep -qx '# Documents' "$BUNDLE/$dir/index.md"
   done
   grep -qxF '* [empty/](empty/)' "$BUNDLE/index.md"
   grep -qxF '* [nothing-yet/](nothing-yet/)' "$BUNDLE/ideas/later/index.md"
@@ -364,6 +366,7 @@ EOF
   [ "$status" -eq 0 ]
   [ -f "$BUNDLE/research/index.md" ]
   refute_grep -q '^\* ' "$BUNDLE/research/index.md"
+  grep -qx '# Documents' "$BUNDLE/research/index.md"
 }
 
 @test "index escapes link labels and destinations" {
