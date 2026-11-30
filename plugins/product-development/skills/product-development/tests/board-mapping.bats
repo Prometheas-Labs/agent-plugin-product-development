@@ -508,6 +508,15 @@ Promotion PR #230 (calendar-links/embed): commit 2a4c6e8: Closes #301" ] \
   grep -q '#214 merges, and the change is in' <<< "$walkthrough"
 }
 
+@test "GitHub Projects walkthrough writes Shipped on approval before Canonized" {
+  local shipped
+  shipped=$(sed -n '/^### Shipped/,/^### /p' "$GITHUB")
+  grep -q 'set_spec_state shared-calendars/invite-expiry "Shipped"' <<< "$shipped"
+  grep -qi 'approv' <<< "$shipped"
+  [ "$(grep -n 'set_spec_state shared-calendars/invite-expiry "Shipped"' "$GITHUB" | cut -d: -f1)" -lt \
+    "$(grep -n 'set_spec_state shared-calendars/invite-expiry "Canonized"' "$GITHUB" | cut -d: -f1)" ]
+}
+
 @test "GitHub Projects walkthrough labels the closed promotion PR in its lineage entry" {
   grep -qxF -- '- PR: #214 (promotion PR for invitation expiry)' "$GITHUB"
 }

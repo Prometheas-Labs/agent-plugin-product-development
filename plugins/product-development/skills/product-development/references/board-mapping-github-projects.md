@@ -391,7 +391,13 @@ The project's ship signal is a release reaching all users. Release 2.4.0 does, w
 - Evidence: https://github.com/example-org/calendar/releases/tag/v2.4.0
 ```
 
-Once #236 merges, the agent proposes Shipped. Canonization is now due.
+Once #236 merges, the agent proposes Shipped, citing the entry, and once the maintainer approves:
+
+```sh
+set_spec_state shared-calendars/invite-expiry "Shipped"
+```
+
+Canonization is now due.
 
 ### Canonized
 
