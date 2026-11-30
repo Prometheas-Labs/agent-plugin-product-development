@@ -225,7 +225,7 @@ load_helpers() {
   grep -q 'gh project item-edit --id' "$GITHUB"
   grep -q 'set_spec_state shared-calendars/' <<< "$section"
   grep -q 'gh pr list' <<< "$section"
-  grep -q 'closingIssuesReferences' <<< "$section"
+  grep -q 'closingIssuesReferences' "$GITHUB"
   grep -q "Run no \`gh project\` write until the maintainer approves" <<< "$text"
 }
 
@@ -290,6 +290,33 @@ load_helpers() {
     || { echo "got: $output" >&2; return 1; }
   grep -q 'gh api --paginate "repos/{owner}/{repo}/pulls/$1/files"' "$GITHUB"
   refute_grep -q 'files\[\]\.path' "$GITHUB"
+}
+
+@test "closing_refs passes plain references and flags every way a merge closes an issue" {
+  load_helpers
+  run closing_refs 214
+  [ "$status" -eq 0 ]
+  [ -z "$output" ] || { echo "got: $output" >&2; return 1; }
+  # 230: a closing keyword in a commit message and a Development-sidebar link.
+  run closing_refs 230
+  grep -qxF 'commit 2a4c6e8: Closes #301' <<< "$output"
+  grep -qxF 'closes on merge: #301' <<< "$output"
+  # 233: a closing keyword in the PR body, with a cross-repository reference.
+  run closing_refs 233
+  grep -qxF 'title or body: Fixes example-org/calendar#305' <<< "$output"
+}
+
+@test "promotion PRs are checked for closing references before they merge" {
+  local model github events
+  model=$(joined "$MODEL")
+  github=$(joined "$GITHUB")
+  grep -q "in the PR body and in every commit message" <<< "$model"
+  grep -q "no closing link set on the forge, such as GitHub's Development sidebar" <<< "$model"
+  grep -q "Check this before the promotion PR merges" <<< "$model"
+  events=$(sed -n '/^## Event moves/,/^## /p' "$GITHUB")
+  grep -q '`closing_refs <n>` prints nothing' <<< "$events"
+  grep -q 'run `closing_refs` again just before the maintainer merges' <<< "$github"
+  grep -q 'closing_refs "$pr"' <<< "$(sed -n '/^## Correcting drift/,/^## /p' "$GITHUB")"
 }
 
 @test "GitHub Projects walkthrough covers each transition against an example board" {

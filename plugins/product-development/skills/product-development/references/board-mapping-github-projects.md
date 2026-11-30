@@ -108,6 +108,19 @@ promotion_change() {
          END { for (dir in to) if (dir in from) print to[dir] }' | sort
 }
 
+# closing_refs <pr-number>: everything that would close an issue when the pull
+# request merges: closing keywords in its title, body or commit messages, and the
+# issues GitHub links to close (keywords and Development-sidebar links).
+# Prints nothing when the pull request uses plain references only.
+closing_refs() {
+  gh pr view "$1" --json title,body,commits,closingIssuesReferences --jq '
+    def closers: [scan("(?i)\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\\s+(?:https://github\\.com/[\\w.-]+/[\\w.-]+/issues/|(?:[\\w.-]+/[\\w.-]+)?#)[0-9]+")] | .[];
+    ((.title, .body) | closers | "title or body: \(.)"),
+    (.commits[] | .oid[0:7] as $oid
+       | (.messageHeadline + "\n" + .messageBody) | closers | "commit \($oid): \(.)"),
+    (.closingIssuesReferences[] | "closes on merge: #\(.number)")'
+}
+
 # promotion_prs: each open promotion PR and the change it promotes, tab-separated
 promotion_prs() {
   local pr
@@ -148,12 +161,14 @@ Each move follows [Board moves](board-mapping.md#board-moves). The evidence is w
 |-------|----------|-----------|
 | The maintainer asks to track an idea | The idea in `docs/product/ideas/` on the default branch | Idea |
 | The idea moves to shaping | `docs/product/shaping/{feature}--{change}/` on the default branch | Shaping |
-| The promotion PR opens or reopens | `gh pr view <n> --json state` says `OPEN` | In review |
+| The promotion PR opens or reopens | `gh pr view <n> --json state` says `OPEN`, and `closing_refs <n>` prints nothing | In review |
 | The promotion PR closes without merging | `gh pr view <n> --json state` says `CLOSED`; the change is still in `shaping/` | Shaping |
 | The promotion PR merges | `gh pr view <n> --json state` says `MERGED`; the change is in `features/{feature}/changes/{change}/` | Ratified |
 | The Shipped entry lands | A `Shipped: {change}` entry in `features/{feature}/log.md` on the default branch | Shipped |
 | The canonization PR merges | The change is in `features/{feature}/changes/archive/YYYY-MM-DD-{change}/` | Canonized |
 | The drop lands | The change's directory is gone, and `features/log.md` has its `Dropped change` entry | Dropped |
+
+A promotion PR must not close the change's issue when it merges ([One item per change](board-mapping.md#one-item-per-change)). GitHub closes an issue on merge for a closing keyword in the PR body, for a closing keyword in a commit message that lands on the default branch, and for an issue linked in the PR's Development sidebar. `closing_refs <n>` reports all three. Run it when the promotion PR opens or reopens, and run `closing_refs` again just before the maintainer merges, since commits and links can change in between. If it prints anything, ask the maintainer to fix it before merging: change the keyword to a plain reference in the body, reword the commit, or remove the issue from the Development sidebar. A squash merge writes a new commit message, edited in the merge dialog; it must hold no closing keyword either.
 
 Then propose the write, and on approval run, for example:
 
@@ -177,13 +192,15 @@ Run a drift check when the maintainer asks, before a planning or review session,
    promotion_prs
    ```
 
-   `gh pr list --json files` gives one path per renamed file, so it can't show a move from `shaping/` to `changes/`. `promotion_change` reads the pull request's files from the REST API instead (`gh api` fills `{owner}/{repo}` from the current repository), where a renamed file carries both `previous_filename` and `filename`, and counts a pull request as a promotion only when files leave `shaping/{feature}--{change}/` and arrive in `features/{feature}/changes/{change}/` for the same change. For each promotion PR, check that none closes an issue:
+   `gh pr list --json files` gives one path per renamed file, so it can't show a move from `shaping/` to `changes/`. `promotion_change` reads the pull request's files from the REST API instead (`gh api` fills `{owner}/{repo}` from the current repository), where a renamed file carries both `previous_filename` and `filename`, and counts a pull request as a promotion only when files leave `shaping/{feature}--{change}/` and arrive in `features/{feature}/changes/{change}/` for the same change.
+
+   Check that no promotion PR would close an issue:
 
    ```sh
-   gh pr view <n> --json closingIssuesReferences --jq '.closingIssuesReferences[].number'
+   promotion_prs | while IFS=$'\t' read -r pr change; do closing_refs "$pr"; done
    ```
 
-   A promotion PR with a closing reference would close the change's issue at ratification; ask the maintainer to change it to a plain reference.
+   A promotion PR with a closing reference would close the change's issue at ratification; report it as in [Event moves](#event-moves).
 
 3. Compare. Drift is any of: an item whose Spec state differs from the repository's state; a change with no item; an item that matches no change; a change with two items; a pull request on the board as a change's item.
 

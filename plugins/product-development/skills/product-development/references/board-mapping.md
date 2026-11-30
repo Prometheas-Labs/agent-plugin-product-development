@@ -64,7 +64,7 @@ Each change has one board item, an issue or a draft item, never its promotion PR
 
 - **Title.** The item's title starts with the change's identity, `{feature}/{change}` ([changes-and-deltas.md](changes-and-deltas.md#naming)), such as `shared-calendars/invite-expiry`, so a drift check can match items to changes. An idea's item starts with the idea's ID; when the idea becomes a change, the item is retitled.
 - **Field.** A single-select field, "Spec state", holds the state. Its options are the seven states, in the order of [The model](#the-model).
-- **Linking PRs.** A promotion PR links the change's issue with a plain reference, such as `Refs #<n>`, never a closing keyword (`Closes`, `Fixes`, `Resolves`). A merged promotion PR means Ratified, not done: closing the issue at ratification would tell the board the work is finished. The issue stays open until the change is Canonized or Dropped.
+- **Linking PRs.** A promotion PR links the change's issue with plain references, such as `Refs #<n>`, in the PR body and in every commit message, never a closing keyword (`Closes`, `Fixes`, `Resolves`), and with no closing link set on the forge, such as GitHub's Development sidebar. A merged promotion PR means Ratified, not done: closing the issue at ratification would tell the board the work is finished. Check this before the promotion PR merges: when it opens or reopens, and again just before the merge, since commits and links can change in between. A squash merge's commit message counts too. The issue stays open until the change is Canonized or Dropped.
 
 ## Spec states only
 
