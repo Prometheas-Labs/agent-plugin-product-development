@@ -114,8 +114,21 @@ assert_index_links_resolve() {
   grep -q "Deferred" <<< "$example"
   grep -q "Canonized" <<< "$example"
   grep -q "Answered" <<< "$example"
-  grep -qF "Answered: [shared-calendars log, 2027-02-10 Decision](../../../log.md#2027-02-10-decision-extend-expired-invitations)" <<< "$example"
+  # The archived row keeps its original destination and links the answer's
+  # one home, the follow-up change's PRD.
+  grep -qF "| extend-invitations OQ-1; answered in [extend-invitations PRD, FR-04](../../../../../shaping/shared-calendars--extend-invitations/PRD.md) |" <<< "$example"
+  refute_grep -q "log.md#" <<< "$example"
   grep -q "scripts/open-questions.py" <<< "$example"
+}
+
+@test "an answer has one home, and links to it follow the document when it moves" {
+  local homes
+  homes=$(sed -n '/^## Homes/,/^## /p' "$REF" | tr -s '\n ' '  ')
+  grep -q "only when no change record holds it" <<< "$homes"
+  grep -q "keeps the original destination" <<< "$homes"
+  refute_grep -q "never moves" <<< "$homes"
+  grep -q "a feature merge can delete a feature bundle" <<< "$homes"
+  grep -q "lineage-log entry" <<< "$homes"
 }
 
 @test "SKILL.md links the reference and lists the script and the register template" {
@@ -299,14 +312,20 @@ assert_index_links_resolve() {
   assert_index_links_resolve
 
   # 4. The answer removes the target row; the archived row would point at a
-  # removed anchor until it links to the decision record instead.
+  # removed anchor until it keeps the destination as text and links the
+  # answer's one home, the follow-up change's PRD.
   sed -i.bak '/name="oq-1"/d' "$B/$EXTEND" && rm "$B/$EXTEND.bak"
   run "$OQ" index "$B"
   [ "$status" -eq 1 ]
   [[ "$output" == *"$archived"*"shaping.md#oq-1 does not resolve"* ]]
-  printf '%s\n' '## 2027-02-10 Decision: extend expired invitations' > "$B/features/shared-calendars/log.md"
-  sed -i.bak 's#\[extend-invitations OQ-1\]([^)]*)#Answered: [shared-calendars log, 2027-02-10 Decision](../../../log.md\#2027-02-10-decision-extend-expired-invitations)#' "$B/$archived"
+  printf '%s\n' '# PRD: extend expired invitations' '' '| ID | Requirement |' '|----|-------------|' \
+    '| FR-04 | An organizer can extend an expired invitation once, by 7 days. |' \
+    > "$B/shaping/shared-calendars--extend-invitations/PRD.md"
+  sed -i.bak 's#\[extend-invitations OQ-1\]([^)]*)#extend-invitations OQ-1; answered in [extend-invitations PRD, FR-04](../../../../../shaping/shared-calendars--extend-invitations/PRD.md)#' "$B/$archived"
   rm "$B/$archived.bak"
+  local home
+  home=$(grep -oE 'answered in \[[^]]*\]\([^)]*\)' "$B/$archived" | sed -E 's/.*\]\((.*)\)/\1/')
+  [ -f "$B/$(dirname "$archived")/$home" ]
   run "$OQ" index "$B"
   [ "$status" -eq 0 ]
   refute_grep -qF "invite-expiry/PRD.md" "$B/open-questions.md"
