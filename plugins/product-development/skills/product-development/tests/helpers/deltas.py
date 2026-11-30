@@ -44,7 +44,8 @@ APP_LOCAL = re.compile(r"^apps/[^/\s]+/docs/features/[^/\s]+/scenarios/[^/\s]+\.
 APP_SECTION = "App-local scenario files"
 FENCE_OPEN = re.compile(r"^(~{3,}|`{3,})[^`~]*$")
 SECTIONS = ("ADDED", "MODIFIED", "REMOVED")
-NOT_SPEC = {"log.md", "index.md", "README.md", "AGENTS.md"}
+RESERVED = {"index.md", "log.md"}  # OKF reserved files: never a unit
+NOT_SPEC = RESERVED | {"README.md", "AGENTS.md"}
 
 
 class InputError(Exception):
@@ -127,6 +128,11 @@ def parse_delta(path):
             elif re.fullmatch(UNIT_ID, unit):
                 kind = "id"
             elif FILE_UNIT.match(unit):
+                if unit.split("/", 1)[1] in RESERVED:
+                    raise InputError(
+                        f"{path}: entry '{unit}' is a reserved OKF file, not a file unit; "
+                        "list the story or scenario files themselves"
+                    )
                 kind = "file"
             else:
                 raise InputError(f"{path}: entry '{unit}' is neither a unit ID nor a file unit")

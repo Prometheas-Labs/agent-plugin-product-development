@@ -1055,6 +1055,24 @@ overview_linking() {
   rm -rf "$work"
 }
 
+@test "helper: a reserved index.md or log.md is never a file unit" {
+  local work feature name
+  for name in stories/index.md scenarios/index.md stories/log.md; do
+    work="$(mktemp -d)"
+    feature="$work/f"
+    mkdir -p "$feature/changes/c/deltas" "$feature/changes/c/stories" "$feature/changes/c/scenarios"
+    printf '%s\n' '# A' '' '## Requirements' '' '### FR-01 One' '' 'One.' > "$feature/a.md"
+    printf '%s\n' '* listing' > "$feature/changes/c/$name"
+    printf '%s\n' '# Delta: extra.md' '' '## ADDED' '' "### $name" > "$feature/changes/c/deltas/extra.delta.md"
+    run python3 "$DELTAS" canonize "$feature" c --date 2026-12-01
+    echo "$output"
+    [ "$status" -ne 0 ] || { echo "$name accepted as a unit" >&2; rm -rf "$work"; return 1; }
+    [[ "$output" == *"entry '$name' is a reserved OKF file, not a file unit"* ]] || { rm -rf "$work"; return 1; }
+    [ ! -e "$feature/$name" ]
+    rm -rf "$work"
+  done
+}
+
 @test "helper: editing one unit keeps blank lines inside another" {
   local work feature before
   work="$(mktemp -d)"
