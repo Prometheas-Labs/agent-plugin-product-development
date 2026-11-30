@@ -132,6 +132,21 @@ drop_row() {
   grep -q "open-questions.md" <<< "$text"
 }
 
+@test "the promotion PR opens only once the approved change is in shaping/ on the default branch" {
+  local skill promotion prep model
+  skill=$(sed -n '/^### Promotion$/,/^### Handoff$/p' "$SCRIPT_DIR/SKILL.md" | tr -s '\n ' '  ')
+  grep -qF 'Before the promotion PR opens, the approved change must be on the default branch in `docs/product/shaping/{feature}--{change}/`' <<< "$skill"
+  grep -q "in a PR of its own, opened with the maintainer's approval" <<< "$skill"
+  # The prerequisite comes before the step that opens the promotion PR.
+  [[ "$skill" == *"Before the promotion PR opens"*"open a promotion PR that moves"* ]]
+  prep=$(sed -n '/^## 1\. Prepare the promotion PR$/,/^## 2\./p' "$REFS/ratification.md" | tr -s '\n ' '  ')
+  grep -qF '**Shaping on the default branch.**' <<< "$prep"
+  [[ "$prep" == *"**Shaping on the default branch.**"*"**Collision check.**"* ]]
+  grep -q "the move from \`shaping/\` to \`features/\`" <<< "$prep"
+  model=$(joined "$REFS/board-mapping.md")
+  grep -qF 'opens only once the change is in `shaping/` on the default branch ([ratification.md](ratification.md#1-prepare-the-promotion-pr))' <<< "$model"
+}
+
 @test "ratification runs both checks again against the PR's final head and the current features tree" {
   local text
   text=$(joined "$REFS/ratification.md")
@@ -273,6 +288,28 @@ drop_row() {
   grep -q "the implementation workflow runs it before that merge" <<< "$text"
 }
 
+@test "the handoff carries both release checks when a delivery-plan step fires the ship signal" {
+  local text template ship
+  text=$(joined "$REFS/implementation-handoff.md")
+  grep -q "When a delivery-plan step fires the ship signal, the handoff carries both checks, the change's and the step's" <<< "$text"
+  template=$(section "$REFS/implementation-handoff.md" "Template")
+  ship=$(sed -n '/^## Ship signal$/,$p' <<< "$template" | tr -s '\n ' '  ')
+  grep -qF 'blocking docs/product {feature}/{change} --level release' <<< "$ship"
+  grep -qF 'blocking docs/product roadmap.md#<step> --level release' <<< "$ship"
+  grep -q "run both checks" <<< "$ship"
+  # The step comes from the ship signal the handoff names.
+  grep -qF '<If a delivery-plan step fires the ship signal: roadmap.md#<step>' <<< "$ship"
+}
+
+@test "the handoff template links the rules for a check run while modernization is in progress" {
+  local ship
+  ship=$(sed -n '/^## Ship signal$/,$p' <<< "$(section "$REFS/implementation-handoff.md" "Template")" | tr -s '\n ' '  ')
+  grep -qF -- 'one `--pending` for each feature folder written with 0.1.0' <<< "$ship"
+  grep -q "the maintainer reads the 0.1.0 question tables in those folders by hand" <<< "$ship"
+  grep -qF '`references/open-questions.md#while-modernization-is-in-progress`' <<< "$ship"
+  grep -qF '## While modernization is in progress' "$REFS/open-questions.md"
+}
+
 @test "the handoff stops at the boundary and leaves implementation to its own workflow" {
   local text
   text=$(joined "$REFS/implementation-handoff.md")
@@ -319,6 +356,10 @@ drop_row() {
   grep -qxF '| Scenarios drafted, not yet approved | BDD Scenarios: finish their review and approval |' "$skill"
   refute_grep -qF '| PRD exists, needs decomposition |' "$skill"
   refute_grep -qF '| Stories exist, needs testable criteria |' "$skill"
+  # Clear requirements still get an approved shaping design before Requirements.
+  grep -qxF '| Clear requirements, needs documentation | Discovery and Design: record them as the change'"'"'s shaping document and get it approved, skipping brainstorming once the Foundation Gate passes; then Requirements |' "$skill"
+  refute_grep -qF '| Requirements after Foundation Gate |' "$skill"
+  grep -q 'Clear requirements may skip brainstorming only after the Foundation Gate passes, never the approved shaping document' "$skill"
   # The rows agree with the workflows' own triggers.
   grep -qx '\*\*Trigger:\*\* PRD and TRD are reviewed and stable.' "$skill"
   grep -qx '\*\*Trigger:\*\* User stories have acceptance criteria defined.' "$skill"
@@ -650,4 +691,10 @@ drop_row() {
 
 @test "docs/development.md lists this suite" {
   grep -qF "nix develop -c bats plugins/product-development/skills/product-development/tests/lifecycle-review-handoff.bats" "$REPO_ROOT/docs/development.md"
+}
+
+@test "the handoff lists open release questions from hand-reviewed 0.1.0 tables" {
+  local ref="$SCRIPT_DIR/references/implementation-handoff.md"
+  grep -qF 'before sending, to list any open release question that applies below, and again before firing' "$ref"
+  grep -qF 'and from the 0.1.0 question tables the maintainer reviewed by hand in the folders still awaiting modernization' "$ref"
 }

@@ -17,6 +17,8 @@ Before step 1, if `docs/product/` lacks the 0.2.0 scaffold, run `"<skill-dir>/sc
 
 A project can mix 0.1.0 feature folders with undocumented features. Version 0.1.0 also installed `docs/product/AGENTS.md` and `docs/product/README.md`, which `scripts/init.sh` keeps, and their instructions still tell agents to edit PRDs in place under `features/`. When they are present, reconcile them before seeding, as modernization's setup describes ([modernization.md](modernization.md#how-it-runs)), in the retrofit PR or a PR of its own before it.
 
+A 0.1.0 constitution and vision have no front matter until the modernization guide's setup adds it, so the profile check fails on them. When the project has them, prepare them as that setup does ([modernization.md](modernization.md#how-it-runs)) before the retrofit PR's profile check: give both front matter as [okf-profile.md](okf-profile.md#front-matter) describes, and split a 0.1.0 vision as [product-vision.md](product-vision.md#splitting-an-existing-vision) describes, in its own PR. Then regenerate the indexes, since the front matter moves both into the root index.
+
 ## The four steps
 
 ### 1. Maintainer braindump
@@ -188,7 +190,7 @@ Return candidate features with evidence: each scope or pull request, its commit 
 
 The retrofit PR writes the seeded ideas, shaping documents and research notes, and lists each feature routed to modernization. Opening it waits for the maintainer's approval, like every write to GitHub (`SKILL.md`, GitHub Writes), and the maintainer merges it. Its body lists each approved feature with its destination and records the maintainer's approval of the inventory; the inventory itself is deleted.
 
-Regenerate both indexes, the bundle's and the open-questions index ([open-questions.md](open-questions.md#the-index-generator)), then run the checks from the project root, the profile check and the pinned upstream validator ([okf-profile.md](okf-profile.md#checks)), with one `--pending` for each 0.1.0 feature folder awaiting modernization, as [modernization.md](modernization.md#how-it-runs) describes. A question recorded during the retrofit leaves the open-questions index stale until it is regenerated:
+Regenerate both indexes, the bundle's and the open-questions index ([open-questions.md](open-questions.md#the-index-generator)), then run the checks from the project root, the profile check and the pinned upstream validator ([okf-profile.md](okf-profile.md#checks)), with one `--pending` for each 0.1.0 feature folder awaiting modernization, as [modernization.md](modernization.md#how-it-runs) describes. The profile check fails on foundation documents without front matter, so a 0.1.0 constitution and vision are prepared first ([How it runs](#how-it-runs)). A question recorded during the retrofit leaves the open-questions index stale until it is regenerated:
 
 ```bash
 python3 "<skill-dir>/scripts/okf-profile.py" index --pending {unconverted} docs/product

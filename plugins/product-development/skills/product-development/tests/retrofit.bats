@@ -254,6 +254,20 @@ example_inventory() {
   grep -q "reconcile" <<< "$(section '^## Worked example')"
 }
 
+@test "a mixed retrofit prepares a 0.1.0 constitution and vision before its profile check" {
+  local text finish
+  text=$(section '^## How it runs')
+  grep -q "A 0.1.0 constitution and vision have no front matter until the modernization guide's setup adds it" <<< "$text"
+  grep -qF '](okf-profile.md#front-matter)' <<< "$text"
+  grep -qF '](product-vision.md#splitting-an-existing-vision)' <<< "$text"
+  grep -q "before the retrofit PR's profile check" <<< "$text"
+  # The same wording as Setup's note on a 0.1.0 upgrade.
+  grep -q "constitution and vision have no front matter until the modernization guide's setup adds it" \
+    <<< "$(joined "$SCRIPT_DIR/references/initialization.md")"
+  finish=$(section '^## Finishing the retrofit PR')
+  grep -qF 'a 0.1.0 constitution and vision are prepared first ([How it runs](#how-it-runs))' <<< "$finish"
+}
+
 @test "an already-live change stops at its promotion PR and gets no invented ship signal" {
   local text
   text=$(section '^### 4\. ')
