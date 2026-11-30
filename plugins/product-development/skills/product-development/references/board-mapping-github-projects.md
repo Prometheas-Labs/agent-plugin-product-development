@@ -2,7 +2,7 @@
 
 Load this reference with [board-mapping.md](board-mapping.md) when the project's board is a GitHub project. The model, the closed-PR rule and the repository-wins rule are in that file; this one says how to apply them with GitHub Projects and the `gh` CLI. Terms follow the skill's glossary, [CONTEXT.md](../CONTEXT.md).
 
-Every `gh project` command below that writes to the board runs only after the maintainer approves that write. Read-only commands (`view`, `field-list`, `item-list`, `gh pr list`) need no approval.
+Every `gh project` command below that writes to the board runs only after the maintainer approves that write. Read-only commands (`gh project view`, `field-list` and `item-list`, `gh pr list`, `gh pr view` and the `gh api` reads below) need no approval.
 
 ## Setup
 
@@ -47,7 +47,7 @@ gh project item-create "$PROJECT" --owner "$OWNER" \
 
 Never add a promotion PR to the board.
 
-These helpers list the board and look up the IDs that `gh project item-edit` takes. They were checked against `gh` 2.100. In `gh project item-list --format json`, each field's value sits under a key made from the field's name with only its first letter lowercased, so the "Spec state" field exports as `spec state` (a field named "Spec State" would export as `spec State`).
+These helpers list the board, look up the IDs that `gh project item-edit` takes, find promotion PRs and check them for closing references. They were checked against `gh` 2.100. In `gh project item-list --format json`, each field's value sits under a key made from the field's name with only its first letter lowercased, so the "Spec state" field exports as `spec state` (a field named "Spec State" would export as `spec State`).
 
 ```sh
 PROJECT_ID=$(gh project view "$PROJECT" --owner "$OWNER" --format json --jq .id)
@@ -198,7 +198,9 @@ Run a drift check when the maintainer asks, before a planning or review session,
    Check that no promotion PR would close an issue:
 
    ```sh
-   promotion_prs | while IFS=$'\t' read -r pr change; do closing_refs "$pr"; done
+   promotion_prs | while IFS=$'\t' read -r pr change; do
+     closing_refs "$pr" | awk -v pr="$pr" '{ print "#" pr " " $0 }'
+   done
    ```
 
    A promotion PR with a closing reference would close the change's issue at ratification; report it as in [Event moves](#event-moves).
@@ -211,7 +213,7 @@ Run a drift check when the maintainer asks, before a planning or review session,
    set_spec_state shared-calendars/decline-with-note "Ratified"
    ```
 
-   To take a pull request off the board, after approval:
+   To take a pull request off the board, after approval, delete its item; `board_items` prints the item ID:
 
    ```sh
    gh project item-delete "$PROJECT" --owner "$OWNER" --id <item-id>
