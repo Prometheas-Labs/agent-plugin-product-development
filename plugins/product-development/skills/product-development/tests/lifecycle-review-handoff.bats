@@ -475,6 +475,23 @@ drop_row() {
   [[ "$output" == *"OQ-1 Deferred to must be a link to the target question's row"* ]]
 }
 
+@test "the promotion-review checklist allows a new section heading and new app-local files without base text" {
+  local text
+  text=$(joined "$REFS/promotion-review.md")
+  refute_grep -qF 'Each `Section:` names exactly one heading.' <<< "$text"
+  grep -q "A plain title that matches no heading starts a new section" <<< "$text"
+  refute_grep -q "every app-local scenario file the change adds or changes is listed with its base text" <<< "$text"
+  grep -q "an app-local scenario file the change adds has no base text" <<< "$text"
+}
+
+@test "the final ratification checks update from the PR's base branch and run on the resulting head" {
+  local check
+  check=$(section "$REFS/ratification.md" "2. Check again before the merge" | tr -s '\n ' '  ')
+  refute_grep -q "default branch" <<< "$check"
+  grep -q "Update the PR branch from the PR's base branch" <<< "$check"
+  grep -q "run both checks on the resulting final head" <<< "$check"
+}
+
 # --- Handoff fixture: a feature's first change ---
 
 @test "fixture: the bundle is valid and the change passed its design-level check" {

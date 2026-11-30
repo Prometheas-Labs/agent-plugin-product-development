@@ -56,7 +56,7 @@ A promotion PR body carries:
 
 ## 2. Check again before the merge
 
-Run both checks again, the overlap check and the design-level check, just before the maintainer merges, against the PR's final head and the current `features/` tree. Update the PR branch from the latest default branch first, so changes ratified while this PR was open are counted, and run both checks on that head. Record the commit and both results in the PR.
+Run both checks again, the overlap check and the design-level check, just before the maintainer merges, against the PR's final head and the current `features/` tree. Update the PR branch from the PR's base branch first, the branch it merges into, so changes ratified there while this PR was open are counted, and run both checks on the resulting final head. If the branch moves again before the merge, update and run both again. Record the commit and both results in the PR.
 
 A new overlap or a newly open design-level question goes back to the maintainer, who orders or combines the changes, or settles or defers the question, before the merge.
 

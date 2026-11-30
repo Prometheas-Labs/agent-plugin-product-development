@@ -29,9 +29,9 @@ Say "No findings" for a section with none. Do not edit the PR.
 ### Deltas
 
 - [ ] Each `MODIFIED` and `REMOVED` entry targets a real spec unit: its ID or whole-file path exists in the target feature spec, and its recorded base text matches the unit there, ignoring trailing whitespace.
-- [ ] Each `ADDED` ID is free in the target feature, across its spec, its change archive and the changes in flight, unless the same change removes it there ([a move](changes-and-deltas.md#moving-a-unit)). Each `Section:` names exactly one heading.
+- [ ] Each `ADDED` ID is free in the target feature, across its spec, its change archive and the changes in flight, unless the same change removes it there ([a move](changes-and-deltas.md#moving-a-unit)). Each `Section:` names at most one heading in the target document. A plain title that matches no heading starts a new section at the end of the document, as an added unit in a facet spec the change writes does; a title or heading path that matches more than one heading is refused ([changes-and-deltas.md](changes-and-deltas.md#format)).
 - [ ] Every requirement the PRD adds, revises or removes has a delta entry with the same ID, and every delta entry traces to the PRD.
-- [ ] Every story and scenario file in the change is a whole-file unit in a delta, and every app-local scenario file the change adds or changes is listed with its base text.
+- [ ] Every story and scenario file in the change is a whole-file unit in a delta, and every app-local scenario file the change adds or changes is listed. A revised app-local file's recorded base text matches the file on the PR's base branch; an app-local scenario file the change adds has no base text and is absent there ([changes-and-deltas.md](changes-and-deltas.md#app-local-scenario-files)).
 - [ ] A delta that writes a new facet spec opens with a `DOCUMENT` entry. A delta against another feature uses the feature-qualified target, `deltas/{feature-id}/{facet}.delta.md`.
 - [ ] `Text:` and `New text:` read in durable tense ([feature-bundles.md](feature-bundles.md#durable-tense)): no "will", "now", "no longer" or "new".
 
