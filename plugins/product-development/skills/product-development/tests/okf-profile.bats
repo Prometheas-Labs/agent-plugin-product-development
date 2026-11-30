@@ -12,6 +12,7 @@ FIXTURE="$SCRIPT_DIR/tests/fixtures/okf-profile"
 VALIDATOR="$SCRIPT_DIR/tests/vendor/okf/validate.py"
 PIN="527e81aff55992be21507e97004286789126f88c"
 PIN_SHA256="7f92df7d6a2118a5b7e5c388aa97de48f6ad31b942abc9e2fc7d344830661f49"
+LICENSE_SHA256="8c6db340475136df3c1201d458fa5755698eace76e510471ecc9d857d6083dac"
 
 setup() {
   WORK="$(mktemp -d)"
@@ -100,6 +101,14 @@ drop_key() {
   grep -q "$PIN" "$SCRIPT_DIR/tests/vendor/okf/README.md"
   grep -q "$PIN_SHA256" "$SCRIPT_DIR/tests/vendor/okf/README.md"
   grep -q "Apache License" "$SCRIPT_DIR/tests/vendor/okf/LICENSE.md"
+}
+
+@test "vendored licence is the upstream LICENSE.md at the pinned commit, byte for byte" {
+  [ "$(shasum -a 256 "$SCRIPT_DIR/tests/vendor/okf/LICENSE.md" | cut -d' ' -f1)" = "$LICENSE_SHA256" ]
+  grep -q "$LICENSE_SHA256" "$SCRIPT_DIR/tests/vendor/okf/README.md"
+  # Vendored files keep upstream whitespace; git diff --check skips them.
+  git -C "$REPO_ROOT" check-attr whitespace -- \
+    plugins/product-development/skills/product-development/tests/vendor/okf/LICENSE.md | grep -q ': whitespace: unset$'
 }
 
 # --- The fixture and both consumers ---

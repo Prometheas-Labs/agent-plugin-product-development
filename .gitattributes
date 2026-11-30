@@ -1,0 +1,2 @@
+# Vendored upstream files keep their whitespace byte for byte.
+plugins/product-development/skills/product-development/tests/vendor/okf/** -whitespace
