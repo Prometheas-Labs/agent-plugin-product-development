@@ -105,6 +105,24 @@ drop_key() {
   grep -q '`<skill-dir>` is the directory that holds this skill' <<< "$(joined "$REF")"
 }
 
+@test "foundation document examples open with OKF front matter and give status by path" {
+  local ref example
+  for ref in product-constitution product-vision; do
+    # Every fenced example that shows the metadata block opens with front matter.
+    example=$(awk '/^```md$/{f=1; buf=""; next} f && /^```$/{f=0; if (buf ~ /Version: /) print buf; next} f{buf=buf $0 "\n"}' \
+      "$SCRIPT_DIR/references/$ref.md")
+    [ -n "$example" ] || { echo "$ref: no metadata example" >&2; return 1; }
+    [ "$(head -1 <<< "$example")" = "---" ] || { echo "$ref: example opens with $(head -1 <<< "$example")" >&2; return 1; }
+    grep -qx 'status: stable' <<< "$example"
+    grep -q 'deprecated' <<< "$(joined "$SCRIPT_DIR/references/$ref.md")"
+  done
+  # The Sync Impact Report sits below the front matter, never above it.
+  example=$(awk '/^```md$/{f=1; buf=""; next} f && /^```$/{f=0; if (buf ~ /Sync Impact Report/) print buf; next} f{buf=buf $0 "\n"}' \
+    "$SCRIPT_DIR/references/product-constitution.md")
+  [ "$(head -1 <<< "$example")" = "---" ]
+  [ "$(grep -n '^<!--$' <<< "$example" | cut -d: -f1)" -gt "$(grep -n '^---$' <<< "$example" | sed -n 2p | cut -d: -f1)" ]
+}
+
 # --- Vendored upstream validator ---
 
 @test "vendored validator is the upstream file at the pinned commit" {

@@ -82,9 +82,16 @@ Keep these as prompts. Do not paste long guide explanations into the operational
 
 ## Versioning and approval
 
-Use explicit metadata at the top of every approved `docs/product/vision.md`:
+Every approved `docs/product/vision.md` opens with OKF front matter (see [okf-profile.md](okf-profile.md#front-matter)), then the title and explicit approval metadata:
 
 ```md
+---
+type: vision
+title: Product vision
+description: <One sentence: where the product is going and for whom.>
+status: stable
+---
+
 # Product Vision
 
 Version: 1.0.0
@@ -92,6 +99,8 @@ Status: Approved
 Approved: YYYY-MM-DD
 Supersedes: None
 ```
+
+OKF `status` follows the path, not the approval: the current `docs/product/vision.md` is `stable`, and every immutable copy in `docs/product/visions/` is `deprecated`, the copy of the current version included. Write each copy with `status: deprecated`; the body's `Status: Approved` line still records its approval.
 
 Version rules:
 
