@@ -214,6 +214,97 @@ example_inventory() {
   grep -q "not installed" <<< "$text"
 }
 
+@test "wayfinder's issues on a GitHub tracker are GitHub writes the maintainer approves" {
+  local text
+  text=$(section '^## Large codebases')
+  grep -q "GitHub Writes" <<< "$text"
+  grep -q "map and child issues" <<< "$text"
+  grep -q "invoking it starts it" <<< "$text"
+  grep -q "approve each GitHub write" <<< "$text"
+  grep -q "helper workflow" <<< "$text"
+  grep -qi "local Markdown tracker" <<< "$text"
+}
+
+@test "one subagent per lens, which covers each package, the shared root files and the whole history" {
+  local step2 large preamble
+  step2=$(section '^### 2\. ')
+  large=$(section '^## Large codebases')
+  grep -q "one subagent per lens" <<< "$step2"
+  grep -q "one subagent per lens" <<< "$large"
+  grep -q "package by package" <<< "$large"
+  grep -q "shared root files" <<< "$large"
+  grep -q "whole repository's history" <<< "$large"
+  # No per-package split that would multiply subagents or miss the root.
+  refute_grep -qiE "one subagent per (part|app|package)|split each lens" <<< "$large"
+  preamble=$(awk '/^Every lens subagent gets this preamble/{on=1} on && /^```/{n++; if (n==2) exit; next} on && n==1' "$REF")
+  grep -q "shared root files" <<< "$preamble"
+  grep -q "whole repository's history" <<< "$preamble"
+  # The worked example runs eight subagents and reads the root-level openspec/.
+  grep -q "Eight subagents" <<< "$(section '^## Worked example')"
+  grep -q "root-level \`openspec/\`" <<< "$(section '^## Worked example')"
+}
+
+@test "a project with 0.1.0 scaffolding reconciles it before seeding, as modernization does" {
+  local text
+  text=$(section '^## How it runs')
+  grep -qF "(modernization.md#how-it-runs)" <<< "$text"
+  grep -q "docs/product/AGENTS.md" <<< "$text"
+  grep -q "before seeding" <<< "$text"
+  # The worked example has 0.1.0 scaffolding and reconciles it.
+  grep -q "reconcile" <<< "$(section '^## Worked example')"
+}
+
+@test "an already-live change stops at its promotion PR and gets no invented ship signal" {
+  local text
+  text=$(section '^### 4\. ')
+  grep -q "stops at the promotion PR" <<< "$text"
+  grep -q "no Shipped entry" <<< "$text"
+  grep -q "stays Ratified" <<< "$text"
+}
+
+@test "the finish commands regenerate both indexes before their checks" {
+  local block
+  block=$(awk '
+    !fence && /^## / { on = ($0 == "## Finishing the retrofit PR") }
+    on && /^```/ { if (fence) exit; fence = 1; next }
+    on && fence' "$REF")
+  [ -n "$block" ]
+  local oq_index oq_check
+  oq_index=$(grep -n 'open-questions.py" index --pending {unconverted} docs/product$' <<< "$block" | cut -d: -f1)
+  oq_check=$(grep -n 'open-questions.py" check --pending {unconverted} docs/product$' <<< "$block" | cut -d: -f1)
+  [ -n "$oq_index" ] && [ -n "$oq_check" ] && [ "$oq_index" -lt "$oq_check" ]
+}
+
+@test "the finish commands run as written on the freshly seeded bundle" {
+  local bundle="$WORK/product" block line
+  cp -R "$FIXTURE" "$bundle"
+  # A freshly seeded bundle: the question is recorded, the index not yet regenerated.
+  python3 -I - "$bundle/open-questions.md" <<'EOF'
+import re, sys
+p = sys.argv[1]
+t = open(p).read()
+t = re.sub(r"(index: begin[^\n]*\n).*?(<!-- open-questions index: end)",
+           r"\1No open or deferred questions.\n\2", t, flags=re.S)
+open(p, "w").write(t)
+EOF
+  run python3 "$SCRIPT_DIR/scripts/open-questions.py" check --pending due-date-reminders "$bundle"
+  [ "$status" -ne 0 ] || { echo "the seeded index should start stale" >&2; return 1; }
+  block=$(awk '
+    !fence && /^## / { on = ($0 == "## Finishing the retrofit PR") }
+    on && /^```/ { if (fence) exit; fence = 1; next }
+    on && fence' "$REF")
+  local skill_dir='<skill-dir>' validator='/tmp/okf-validate.py' pending='{unconverted}' docs='docs/product'
+  while IFS= read -r line; do
+    # <skill-dir> is already quoted in the reference.
+    line=${line//"$skill_dir"/$SCRIPT_DIR}
+    line=${line//"$validator"/\"$VALIDATOR\"}
+    line=${line//"$pending"/due-date-reminders}
+    line=${line//"$docs"/\"$bundle\"}
+    run bash -c "$line"
+    [ "$status" -eq 0 ] || { echo "$line: $output" >&2; return 1; }
+  done <<< "$block"
+}
+
 @test "the reference uses the glossary's terms and names no real project" {
   local text named
   text=$(joined "$REF")

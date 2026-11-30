@@ -15,6 +15,8 @@ Two rules hold throughout:
 
 Before step 1, if `docs/product/` lacks the 0.2.0 scaffold, run `scripts/init.sh`; it never overwrites. The Foundation Gate blocks drafting a PRD, not ideas or shaping, so a retrofit can run before the constitution and vision exist.
 
+A project can mix 0.1.0 feature folders with undocumented features. Version 0.1.0 also installed `docs/product/AGENTS.md` and `docs/product/README.md`, which `scripts/init.sh` keeps, and their instructions still tell agents to edit PRDs in place under `features/`. When they are present, reconcile them before seeding, as modernization's setup describes ([modernization.md](modernization.md#how-it-runs)), in the retrofit PR or a PR of its own before it.
+
 ## The four steps
 
 ### 1. Maintainer braindump
@@ -38,7 +40,7 @@ A feature lens is one discovery strategy, run by its own subagent. Each lens rep
 - **Prior specs**: Spec Kit, OpenSpec, design and plan files, wikis, and 0.1.0 feature folders.
 - **History**: pull requests, conventional-commit scopes and `git blame`.
 
-Dispatch one subagent per lens, in parallel where the harness allows. Give each the shared preamble, the braindump summary, the scope to read, its lens template and the report format. The main context reads the eight reports, not the code. Where the harness has no subagents, run the lenses one at a time in the main context and keep only each report.
+Dispatch one subagent per lens, in parallel where the harness allows. Give each the shared preamble, the braindump summary, the scope to read, its lens template and the report format. The scope covers every app and package in the retrofit, plus the shared root files and the whole repository's history. The main context reads the eight reports, not the code. Where the harness has no subagents, run the lenses one at a time in the main context and keep only each report.
 
 An `@feature` tag or a `features/<feature-id>/` path in code is evidence for any lens ([feature-tags.md](feature-tags.md)). Tags are optional: an untagged codebase is a supported starting point.
 
@@ -58,6 +60,8 @@ Each approved feature goes to one of three places:
 - **`shaping/`**, when its behavior needs to be written up and ratified. Start `shaping/{feature}--{change}/` with a shaping document that writes up the behavior as the feature's first change, named for what it delivers ([changes-and-deltas.md](changes-and-deltas.md#naming)). Its provenance record ([changes-and-deltas.md](changes-and-deltas.md#provenance)) carries the lens evidence: the packages and API surfaces the behavior spans under Current artifacts, and the tests, pull requests and prior specs under Evidence, each linked. It names no list of code files. A prior spec in another format is quoted or linked as evidence; it is not a requirement. From there the change follows the lifecycle: PRD, TRD, stories and scenarios drafted and approved in `shaping/`, then its promotion PR.
 - **`ideas/`**, when it is only a direction: half-built work behind a flag that is off, or an intent the maintainer has not committed to. Write `ideas/{idea}.md` with the evidence found.
 
+A change in `shaping/` whose behavior was already live when the retrofit found it has no settled path past ratification: the skill does not yet say what evidence establishes Shipped for it, or which release check comes before recording that historical signal. For such a change this guide stops at the promotion PR. Once it merges, the change stays Ratified: record no Shipped entry in the feature log, and fire no ship signal for behavior that is already live. Because canonization starts only from Shipped, a prior spec of that behavior stays too.
+
 Questions the maintainer can't answer yet go to the shaping document they concern, or to the register, `docs/product/open-questions.md`, with a blocking level and a resolution method ([open-questions.md](open-questions.md#homes)).
 
 Retiring any existing document, such as a Spec Kit spec, an OpenSpec change or a design file, needs the maintainer's approval, under the modernization guide's rules ([modernization.md](modernization.md#7-retire-artifacts-with-approval)). A prior spec of shipped behavior therefore stays until canonization puts its content in the feature spec; a plan or design file can retire once its content is in a shaping document, an ADR or a feature log.
@@ -74,7 +78,9 @@ After the braindump, the agent recommends the [`wayfinder`](https://github.com/m
 
 `wayfinder` charts a large piece of work as a map of decision tickets on the project's issue tracker and resolves them one at a time. It has `disable-model-invocation`, so the agent never invokes it: the agent explains why it is recommending it, naming the thresholds that hold, and the user invokes it. This repository doesn't ship it; install it from its public source if wanted. Its map can settle how to scope the lenses, such as which apps each lens reads; it is not the feature inventory and approves nothing.
 
-The four steps work without it. When `wayfinder` is not installed, or the user declines it, continue with step 2: split each lens by app or package, one subagent per part, and reconcile the parts in step 3 as usual.
+On a GitHub-backed tracker, `wayfinder` creates the map and child issues, and those are GitHub writes (`SKILL.md`, GitHub Writes). The user invoking it starts it, but the maintainer must still see and approve each GitHub write it makes, as for any helper workflow; when recommending it, the agent says so. Operations on a local Markdown tracker write nothing to GitHub and fall outside that rule.
+
+The four steps work without it. When `wayfinder` is not installed, or the user declines it, continue with step 2 as written: one subagent per lens. In a large codebase each lens subagent reads package by package as needed, and still reads the shared root files, such as root-level spec directories and configuration, and the whole repository's history, so material outside any package is not missed. Step 3 reconciles the eight reports as usual.
 
 ## Lens prompt templates
 
@@ -83,7 +89,7 @@ Every lens subagent gets this preamble, then its lens template:
 ```text
 You are one feature lens in a retrofit of {product}. Work read-only: change no file and write nothing to GitHub.
 Braindump summary: {summary}
-Scope: {apps, packages or paths to read}
+Scope: {apps, packages or paths to read}, package by package, plus the shared root files and the whole repository's history
 A candidate feature is behavior the product's users can see or rely on, named the way they would name it.
 Cite each piece of evidence as a file and line, a pull request or a commit.
 Report candidate features with evidence in the report format below, and nothing else. If the lens finds nothing, say so in one line.
@@ -182,10 +188,11 @@ Return candidate features with evidence: each scope or pull request, its commit 
 
 The retrofit PR writes the seeded ideas, shaping documents and research notes, and lists each feature routed to modernization. Opening it waits for the maintainer's approval, like every write to GitHub (`SKILL.md`, GitHub Writes), and the maintainer merges it. Its body lists each approved feature with its destination and records the maintainer's approval of the inventory; the inventory itself is deleted.
 
-Regenerate the indexes and run the checks from the project root, the profile check and the pinned upstream validator ([okf-profile.md](okf-profile.md#checks)), with one `--pending` for each 0.1.0 feature folder awaiting modernization, as [modernization.md](modernization.md#how-it-runs) describes:
+Regenerate both indexes, the bundle's and the open-questions index ([open-questions.md](open-questions.md#the-index-generator)), then run the checks from the project root, the profile check and the pinned upstream validator ([okf-profile.md](okf-profile.md#checks)), with one `--pending` for each 0.1.0 feature folder awaiting modernization, as [modernization.md](modernization.md#how-it-runs) describes. A question recorded during the retrofit leaves the open-questions index stale until it is regenerated:
 
 ```bash
 python3 "<skill-dir>/scripts/okf-profile.py" index --pending {unconverted} docs/product
+python3 "<skill-dir>/scripts/open-questions.py" index --pending {unconverted} docs/product
 python3 "<skill-dir>/scripts/okf-profile.py" check --pending {unconverted} docs/product
 python3 /tmp/okf-validate.py docs/product
 python3 "<skill-dir>/scripts/open-questions.py" check --pending {unconverted} docs/product
@@ -203,13 +210,13 @@ Before asking the maintainer to merge, confirm:
 
 ## Worked example
 
-A team task tracker has a web app, a CLI and a public REST API in three packages, about 600 source files, no `docs/product/` except one 0.1.0 feature folder, `docs/product/features/due-date-reminders/`, and an `openspec/` directory from an earlier agent workflow.
+A team task tracker has a web app, a CLI and a public REST API in three packages, about 600 source files, and a root-level `openspec/` directory from an earlier agent workflow. Its `docs/product/` holds only what version 0.1.0 left: `AGENTS.md`, `README.md` and one feature folder, `features/due-date-reminders/`. Setup runs `scripts/init.sh` and, before anything is seeded, the agent drafts the reconciled `AGENTS.md` and `README.md` from the current templates, keeping the project's own conventions, for the retrofit PR.
 
 **1. Braindump.** The maintainer says the product serves small teams that plan work together; recurring tasks matter most; time tracking was started and paused; CSV import is dead and will be removed. They add that teams move to it from spreadsheets and that competing trackers charge per seat.
 
-Two thresholds hold: more than one surface (a web app, a CLI and an API) and two sources of prior specs (the 0.1.0 folder and `openspec/`). The agent explains this and recommends that the user invoke `wayfinder`. The maintainer declines, and the retrofit continues without it.
+Two thresholds hold: more than one surface (a web app, a CLI and an API) and two sources of prior specs (the 0.1.0 folder and `openspec/`). The agent explains this and recommends that the user invoke `wayfinder`, noting that the project's tracker is on GitHub, so each map and child issue it would create needs the maintainer's approval first. The maintainer declines, and the retrofit continues without it.
 
-**2. Lenses.** Eight subagents report. The prior-specs lens flags the 0.1.0 folder and `openspec/specs/recurring-tasks/spec.md`; the roles-and-flags lens finds `time_tracking` off in every environment; the history lens finds 14 pull requests scoped `feat(recurrence)`.
+**2. Lenses.** Eight subagents report, one per lens. Each reads the three packages one at a time, plus the shared root files and the whole repository's history, so the root-level `openspec/` sits in every lens's scope. The prior-specs lens flags the 0.1.0 folder and `openspec/specs/recurring-tasks/spec.md`; the roles-and-flags lens finds `time_tracking` off in every environment; the history lens finds 14 pull requests scoped `feat(recurrence)`.
 
 ### The inventory
 
@@ -233,8 +240,11 @@ Market and positioning: teams moving from spreadsheets and per-seat pricing at c
 **4. Routing.** The retrofit PR:
 
 - lists `due-date-reminders` for modernization, with its evidence; the checks name it with `--pending due-date-reminders`;
-- starts `shaping/recurring-tasks--repeat-schedules/` with a shaping document whose provenance record cites the OpenSpec spec, the packages it spans and the history. The OpenSpec spec stays: it describes shipped behavior, so it can retire only once canonization puts its content in the feature spec, and then only with the maintainer's approval;
+- carries the reconciled `docs/product/AGENTS.md` and `README.md`;
+- starts `shaping/recurring-tasks--repeat-schedules/` with a shaping document whose provenance record names the packages it spans and links its evidence: the OpenSpec spec, the recurrence test file and the `feat(recurrence)` pull requests. The maintainer can't yet say whether "every weekday" is still a supported schedule, so the document records that as a design-level open question, and the regenerated register index lists it. The OpenSpec spec stays: it describes shipped behavior, so it can retire only once canonization puts its content in the feature spec, and then only with the maintainer's approval;
 - writes `ideas/time-tracking.md`;
 - writes `research/2026-11-24-positioning.md` with the spreadsheet and pricing details.
 
-Once the PR is drafted, the inventory and the braindump notes are deleted. The skill's test fixture, `tests/fixtures/retrofit/`, is the seeded `docs/product/` bundle, and `tests/retrofit.bats` checks it.
+The recurring-tasks behavior was already live, so for that change the guide ends at its promotion PR, and no Shipped entry is recorded once it merges (step 4).
+
+Once the PR is drafted, the inventory and the braindump notes are deleted. The skill's test fixture, `tests/fixtures/retrofit/`, is the seeded `docs/product/` bundle, less the reconciled `AGENTS.md` and `README.md`, which the modernization fixture covers; `tests/retrofit.bats` checks it.
