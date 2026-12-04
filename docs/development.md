@@ -54,6 +54,14 @@ skill tree, whose `resources/` directory is an Open Knowledge Format bundle.
 When plugin behavior changes, update the canonical skill tree first. Shared
 command and agent wrappers should remain thin routing entrypoints.
 
+## Working Files
+
+Agent brainstorming designs and implementation plans stay out of Git. They
+describe one piece of work and go stale once it merges. `docs/superpowers/`,
+where the brainstorming and writing-plans skills save them by default, is
+ignored. Record a decision that should outlast the work in the pull request
+description, or in an ADR when it is hard to reverse.
+
 ## Installing From A Local Checkout
 
 Use local checkout installs for development. Register the checkout root as the
