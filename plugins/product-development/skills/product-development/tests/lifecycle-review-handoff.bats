@@ -711,7 +711,7 @@ drop_row() {
 
 @test "every route row names one workflow, fills every cell and links its own procedure" {
   local skill="$SCRIPT_DIR/SKILL.md" route row name cell procedure link count=0
-  route=$(sed -n '/^## Route$/,/^## Implementation Boundary$/p' "$skill" | grep '^| ' | grep -vE '^\| (Workflow|-)')
+  route=$(sed -n '/^## Route$/,/^## Implementation Boundary$/p' "$skill" | grep '^|' | grep -vE '^\|[[:space:]]*(Workflow|-)')
   [ -n "$route" ]
   # Each workflow's own row must link the reference that holds its procedure.
   local -A expected=(
