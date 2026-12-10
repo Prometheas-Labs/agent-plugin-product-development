@@ -451,8 +451,8 @@ EOF
 }
 
 @test "SKILL.md links the modernization reference and routes 0.1.0 specs to it" {
-  grep -q '\*\*`references/modernization.md`\*\*' "$SCRIPT_DIR/SKILL.md"
-  grep -qE '^\| .*0\.1\.0.* \| Modernization \(`references/modernization.md`\) \|$' "$SCRIPT_DIR/SKILL.md"
+  grep -qF '](references/modernization.md)' "$SCRIPT_DIR/SKILL.md"
+  grep -qE '^\| Modernization \| [^|]*0\.1\.0[^|]* \| .* \| \[modernization\.md\]\(references/modernization\.md\) \|$' "$SCRIPT_DIR/SKILL.md"
   grep -q "modernize" <<< "$(sed -n '3p' "$SCRIPT_DIR/SKILL.md")"
 }
 
@@ -500,9 +500,9 @@ EOF
     grep -qF "]($link)" <<< "$section" || { echo "$heading: no link" >&2; return 1; }
   done
   # SKILL.md's release check.
-  section=$(awk '/^##/ { on = ($0 == "### Release Check") } on' "$SCRIPT_DIR/SKILL.md")
+  section=$(grep '^| Release Check |' "$SCRIPT_DIR/SKILL.md")
   grep -qF 'open-questions.py" blocking' <<< "$section"
-  grep -qF "\`references/$link\`" <<< "$section"
+  grep -qF "](references/$link)" <<< "$section"
 }
 
 @test "docs/development.md runs this suite" {

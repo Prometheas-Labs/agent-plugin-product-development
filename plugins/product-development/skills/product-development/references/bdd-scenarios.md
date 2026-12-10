@@ -10,12 +10,14 @@ Scenarios are **living + self-verifying** artifacts (see `docs/METHODOLOGY.md`).
 - Approved, versioned product constitution at `docs/product/constitution.md`
 - Approved, versioned product vision at `docs/product/vision.md`
 
+A writing sub-agent receives these inputs and this reference, and returns the `.feature` files written to disk.
+
 ## Output Locations
 
 **Platform-level scenarios** (surface-neutral behavioral contracts):
 Platform-level scenarios are drafted with their change in `shaping/` and move with it into `docs/product/features/{feature}/changes/{change}/scenarios/` when the promotion PR merges. They stay in the change until it is canonized, which moves them to `docs/product/features/{feature}/scenarios/` at the feature root. The feature root holds only scenarios of shipped behavior.
 
-To revise a shipped scenario file, put the new version in the change's `scenarios/` under the same name and list the file in the change's deltas as a modified whole-file unit, with the shipped file as base text. A scenario file is one spec unit, so the overlap and base checks catch two changes that revise it at once. See `references/changes-and-deltas.md`.
+Every platform-level scenario file the change adds or revises is a whole-file unit with its own entry in the change's deltas: `ADDED` for a file new to the feature root, `MODIFIED` for a revised one, with the shipped file as base text. To revise a shipped scenario file, put the new version in the change's `scenarios/` under the same name. A scenario file is one spec unit, so the overlap and base checks catch two changes that revise it at once. See `references/changes-and-deltas.md`.
 
 ```
 docs/product/shaping/{feature}--{change}/scenarios/
@@ -30,7 +32,7 @@ apps/{surface}/docs/features/{feature}/scenarios/
 └── ...
 ```
 
-Write surface-specific scenarios with the change, before promotion. The change lists each app-local scenario file it adds or changes in its deltas, with the file's base text when it existed before the change, and the promotion PR lists them too. If canonization defers one, the canonization PR restores it from that base text, or deletes it when the change added it and there is no base to restore.
+Write surface-specific scenarios with the change, before promotion. The change accounts for app-local scenario files separately: it lists each one it adds or changes in the `## App-local scenario files` section of the relevant delta, with the file's base text when it existed before the change, and the promotion PR lists them too ([changes-and-deltas.md](changes-and-deltas.md#app-local-scenario-files)). If canonization defers one, the canonization PR restores it from that base text, or deletes it when the change added it and there is no base to restore.
 
 **Step definitions** (test automation, always app-local):
 ```

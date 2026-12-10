@@ -106,13 +106,13 @@ stage_fixture() {
   pr=$(sed -n '/^## The canonization PR/,/^## Worked example/p' "$REF" | tr -s '\n ' '  ')
   grep -q "the Canonized log entry" <<< "$pr"
   refute_grep -q "Shipped" <<< "$pr"
-  skill=$(sed -n '/^### Ship Signal and Canonization$/,/^## Gates and Review Passes$/p' "$SCRIPT_DIR/SKILL.md")
+  skill=$(grep '^| Ship Signal and Canonization |' "$SCRIPT_DIR/SKILL.md")
   [ -n "$skill" ]
-  grep -q "on the default branch before canonization starts" <<< "$skill"
+  grep -q "lands on the default branch before canonization starts" <<< "$skill"
   grep -q "reuse it" <<< "$skill"
-  # The Shipped entry is not a canonization PR output.
+  # The Shipped entry is not a canonization PR output: it lands first, then the PR opens.
   refute_grep -q "entries for Shipped and Canonized" <<< "$skill"
-  grep -q "^\*\*Output:\*\* The Shipped entry on the default branch, then the canonization PR" <<< "$skill"
+  [[ "$skill" == *"The Shipped entry in the feature log lands on the default branch"*"Opening the canonization PR"* ]]
   board=$(joined "$SCRIPT_DIR/references/board-mapping.md")
   grep -q "the item moves once that entry is on the default branch" <<< "$board"
 }
@@ -338,11 +338,11 @@ PY
 # --- The skill points to the reference and to the implementation workflow ---
 
 @test "SKILL.md, the contract reference and the methodology link the canonization reference" {
-  grep -qF '`references/canonization.md`' "$SCRIPT_DIR/SKILL.md"
+  grep -qF '](references/canonization.md)' "$SCRIPT_DIR/SKILL.md"
   grep -qF '[canonization.md](canonization.md)' "$SCRIPT_DIR/references/changes-and-deltas.md"
   grep -qF '`references/canonization.md`' "$SCRIPT_DIR/docs/METHODOLOGY.md"
   refute_grep -q "comes with #21" "$SCRIPT_DIR/SKILL.md" "$SCRIPT_DIR/references/changes-and-deltas.md" "$SCRIPT_DIR/docs/METHODOLOGY.md"
-  grep -q '\*\*`references/canonization.md`\*\*' "$SCRIPT_DIR/SKILL.md"
+  grep '^| Ship Signal and Canonization |' "$SCRIPT_DIR/SKILL.md" | grep -qF '| [canonization.md](references/canonization.md) |'
 }
 
 @test "the skill writes no implementation plan and keeps execution plans out of Git" {
@@ -360,25 +360,29 @@ PY
 }
 
 @test "the Implementation workflow points to delivery-engineering or the project's workflow" {
-  local text
-  text=$(sed -n '/^### Implementation$/,/^### Release Check$/p' "$SCRIPT_DIR/SKILL.md")
+  local text boundary
+  text=$(grep '^| Implementation |' "$SCRIPT_DIR/SKILL.md")
   [ -n "$text" ]
-  grep -q "^\*\*Trigger:\*\* The handoff has been sent" <<< "$text"
+  grep -q "^| Implementation | Handoff sent, needs implementation\. |" <<< "$text"
   grep -q "delivery-engineering" <<< "$text"
   grep -q "the project's own" <<< "$text"
-  grep -q "uses the PR body as the plan" <<< "$text"
+  boundary=$(sed -n '/^## Implementation Boundary$/,/^## Stop Conditions$/p' "$SCRIPT_DIR/SKILL.md")
+  [ -n "$boundary" ]
+  grep -q "uses the PR body as the plan" <<< "$boundary"
   # The skill does not restate the implementation loop.
   refute_grep -qiE "incremental commits|review triage|head SHA|squash" <<< "$text"
+  refute_grep -qiE "incremental commits|review triage|head SHA|squash" <<< "$boundary"
   refute_grep -q "writing-plans" <<< "$text"
 }
 
 @test "the lifecycle map and workflow selection name Implementation, not Implementation Planning" {
-  local map
-  map=$(sed -n '/^## Lifecycle Map/,/^## Stages/p' "$SCRIPT_DIR/SKILL.md")
-  grep -q "^Implementation  .*delivery-engineering" <<< "$map"
-  refute_grep -q "Implementation Planning" <<< "$map"
-  grep -qE '^\| Handoff sent, needs implementation \| Implementation \|$' "$SCRIPT_DIR/SKILL.md"
-  grep -qE '^\| Shipped change waiting for canonization \| Ship Signal and Canonization \|$' "$SCRIPT_DIR/SKILL.md"
+  local route
+  route=$(sed -n '/^## Route$/,/^## Implementation Boundary$/p' "$SCRIPT_DIR/SKILL.md")
+  [ -n "$route" ]
+  grep -q "^| Implementation | .*delivery-engineering" <<< "$route"
+  refute_grep -q "Implementation Planning" <<< "$route"
+  grep -qE '^\| Implementation \| Handoff sent, needs implementation\. \|' <<< "$route"
+  grep -qE '^\| Ship Signal and Canonization \| Ship signal fired for a ratified change, or a shipped change waiting for canonization\. \|' <<< "$route"
 }
 
 @test "the README and methodology describe canonization and the Shipped and Canonized states" {

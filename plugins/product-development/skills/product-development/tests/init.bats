@@ -418,7 +418,9 @@ EOF
 
 @test "skill references constitution resources and versioned foundation gate" {
   grep -q "references/product-constitution.md" "$SCRIPT_DIR/SKILL.md"
-  grep -q "references/source/product-constitution-guide.md" "$SCRIPT_DIR/SKILL.md"
+  # The source guide loads only through the constitution reference.
+  grep -qF '[source/product-constitution-guide.md](source/product-constitution-guide.md)' "$SCRIPT_DIR/references/product-constitution.md"
+  grep -q "load the source guide only for deeper detail" "$SCRIPT_DIR/references/product-constitution.md"
   grep -q "approved, versioned constitution + approved, versioned vision" "$SCRIPT_DIR/SKILL.md"
   grep -q "Missing, unapproved, or unversioned constitution or vision before first PRD" "$SCRIPT_DIR/SKILL.md"
 }
@@ -445,7 +447,7 @@ EOF
   grep -q "docs/product/vision.md" "$SCRIPT_DIR/references/bdd-scenarios.md"
   grep -q "Constitutional behaviors have coverage" "$SCRIPT_DIR/references/bdd-scenarios.md"
   grep -q "the foundation documents:\*\* the approved constitution and vision, with their versions" "$SCRIPT_DIR/references/implementation-handoff.md"
-  grep -q "| Requirements TRD | Approved PRD, constitution, vision" "$SCRIPT_DIR/SKILL.md"
+  grep -q "| TRD | Approved PRD, constitution, vision" "$SCRIPT_DIR/references/requirements.md"
 }
 
 # --- Stage directories ---
@@ -521,7 +523,7 @@ EOF
 # --- Workflow names ---
 
 @test "Foundation Stage is renamed to the Foundation workflow" {
-  grep -q "### Foundation workflow" "$SCRIPT_DIR/SKILL.md"
+  grep -q "^| Foundation workflow |" "$SCRIPT_DIR/SKILL.md"
   refute_grep -rq "Foundation Stage" "$SCRIPT_DIR/SKILL.md" "$SCRIPT_DIR/references" "$SCRIPT_DIR/templates" "$SCRIPT_DIR/docs" "$SCRIPT_DIR/scripts" "$REPO_ROOT/plugins/product-development/README.md"
 }
 
@@ -624,12 +626,16 @@ EOF
 }
 
 @test "promotion moves each change into its own directory and stops on a collision" {
-  local promotion
-  promotion=$(sed -n '/^### Promotion/,/^### Handoff$/p' "$SCRIPT_DIR/SKILL.md")
+  local promotion stop
+  promotion=$(sed -n '/^## 1\. Prepare the promotion PR$/,/^## 2\./p' "$SCRIPT_DIR/references/ratification.md")
+  [ -n "$promotion" ]
   grep -q 'moves the change.s approved documents from `docs/product/shaping/{feature}--{change}/` into `docs/product/features/{feature}/changes/{change}/`' <<< "$promotion"
-  grep -qF 'if the change is named `archive` (reserved for the change archive), `features/{feature}/changes/{change}/` already exists' <<< "$promotion"
+  grep -qF 'If the change is named `archive` (reserved for the change archive), `features/{feature}/changes/{change}/` already exists' <<< "$promotion"
   grep -q "stop and ask the maintainer. Never overwrite a ratified document during promotion" <<< "$promotion"
   refute_grep -q "provisional" <<< "$promotion"
+  # The router keeps the overwrite hazard as a stop condition, linked to the check.
+  stop=$(sed -n '/^## Stop Conditions$/,/^## Context and Scripts$/p' "$SCRIPT_DIR/SKILL.md")
+  grep -qF 'the promotion move would overwrite a ratified document ([ratification.md](references/ratification.md#1-prepare-the-promotion-pr)): never overwrite during promotion' <<< "$stop"
 }
 
 @test "surface-specific scenarios are written before promotion and listed in the promotion PR" {
@@ -684,25 +690,52 @@ EOF
   [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
 }
 
+@test "the setup guide gives the placeholders and never sends the agent to read every template" {
+  local guide="$SCRIPT_DIR/references/initialization.md" steps
+  refute_grep -qi 'read the template files' "$guide"
+  refute_grep -qiE 'read (all|every|each) (of the )?templates?' "$guide"
+  steps=$(sed -n '/^### Via agent orchestration$/,/^### Via standalone execution$/p' "$guide")
+  [ -n "$steps" ]
+  grep -qF 'Take the placeholders from the [Placeholders](#placeholders) table below; do not read the templates to find them' <<< "$steps"
+  grep -q 'The script renders every template and auto-detects the project name and surfaces' <<< "$steps"
+  grep -q 'Read a template only when the work customizes it' <<< "$steps"
+  # The table it points to lists every placeholder the templates use.
+  local placeholder placeholders table
+  placeholders=$(grep -rhoE '\{\{[A-Z_]+\}\}' "$SCRIPT_DIR/templates" | sort -u)
+  [ -n "$placeholders" ] || { echo "found no placeholders in the templates" >&2; return 1; }
+  # The whole Placeholders section, up to the next H2; each placeholder in a row's first cell.
+  table=$(awk '/^## Placeholders$/ { on = 1; next } on && /^ ? ? ?##([ \t]|$)/ { exit } on' "$guide" | grep '^|')
+  [ -n "$table" ]
+  for placeholder in $placeholders; do
+    cut -d'|' -f2 <<< "$table" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | grep -qxF "\`$placeholder\`" || { echo "placeholder table misses $placeholder" >&2; return 1; }
+  done
+  # The resume rule for a missing bundle root stays visible in the router.
+  grep '^| Project Setup |' "$SCRIPT_DIR/SKILL.md" | grep -qF 'If only `docs/product/index.md` is missing, Setup stopped before index generation'
+}
+
 @test "agent and standalone setup both generate the OKF indexes before Project Setup is done" {
   local setup post
-  setup=$(sed -n '/^### Project Setup/,/^### Foundation workflow/p' "$SCRIPT_DIR/SKILL.md")
+  setup=$(grep '^| Project Setup |' "$SCRIPT_DIR/SKILL.md")
   grep -qF 'python3 "<skill-dir>/scripts/okf-profile.py" index docs/product' <<< "$setup"
-  grep -qF '`docs/product/index.md` — the OKF bundle root' <<< "$setup"
+  grep -qF '`docs/product/index.md` — the OKF bundle root' "$SCRIPT_DIR/references/initialization.md"
   post=$(sed -n '/^## Post-initialization/,/^When running the Constitution Grill/p' "$SCRIPT_DIR/references/initialization.md")
   grep -qF 'python3 "<skill-dir>/scripts/okf-profile.py" index docs/product' <<< "$post"
   grep -q "both after agent orchestration and after standalone execution" <<< "$post"
 }
 
 @test "Project Setup skips only when every scaffold file exists" {
-  local setup
-  setup=$(sed -n '/^### Project Setup/,/^### Foundation workflow/p' "$SCRIPT_DIR/SKILL.md")
+  local setup resume
+  setup=$(grep '^| Project Setup |' "$SCRIPT_DIR/SKILL.md")
   grep -q "Skip only when every scaffold file exists" <<< "$setup"
-  grep -qF 're-run `"<skill-dir>/scripts/init.sh" .` from the project root' <<< "$setup"
   refute_grep -q 'Skip if `docs/product/README.md` already exists' <<< "$setup"
-  grep -qE '^\| No `docs/product/` directory, any scaffold file missing .*\| Project Setup' "$SCRIPT_DIR/SKILL.md"
-  for file in README.md AGENTS.md ideas/AGENTS.md shaping/AGENTS.md features/AGENTS.md; do
-    grep -qF "docs/product/$file" <<< "$setup"
+  grep -qE '^\| Project Setup \| No `docs/product/` directory, any scaffold file missing ' "$SCRIPT_DIR/SKILL.md"
+  # The scaffold manifest and the re-run case live in the setup guide.
+  resume=$(sed -n '/^### When Setup runs, and how it resumes$/,/^## Running the script$/p' "$SCRIPT_DIR/references/initialization.md")
+  [ -n "$resume" ]
+  grep -q "Skip it only when every scaffold file exists" <<< "$resume"
+  grep -qF 're-run `"<skill-dir>/scripts/init.sh" .` from the project root' <<< "$resume"
+  for file in README.md AGENTS.md ideas/AGENTS.md shaping/AGENTS.md features/AGENTS.md open-questions.md; do
+    grep -qF "docs/product/$file" <<< "$resume"
   done
 }
 
@@ -722,12 +755,12 @@ EOF
   for file in README.md AGENTS.md ideas/AGENTS.md shaping/AGENTS.md features/AGENTS.md open-questions.md; do
     [ -f "$TEST_PROJECT/docs/product/$file" ]
   done
-  # So the skip condition and Workflow Selection count the bundle root too.
-  setup=$(sed -n '/^### Project Setup/,/^### Foundation workflow/p' "$SCRIPT_DIR/SKILL.md" | tr -s '\n ' '  ')
+  # So the skip condition and the route count the bundle root too.
+  setup=$(grep '^| Project Setup |' "$SCRIPT_DIR/SKILL.md")
   grep -qF 'and so does the bundle root, `docs/product/index.md`' <<< "$setup"
   grep -qF 'If only `docs/product/index.md` is missing, Setup stopped before index generation' <<< "$setup"
-  grep -qF 'resume there with a `python3` that has PyYAML (`references/initialization.md#post-initialization`)' <<< "$setup"
-  grep -qE '^\| No `docs/product/` directory, any scaffold file missing \(.*\), or no bundle root \(`docs/product/index.md`\) \| Project Setup; with only the bundle root missing, resume at index generation \|$' "$SCRIPT_DIR/SKILL.md"
+  grep -qF 'resume there with a `python3` that has PyYAML ([post-initialization](references/initialization.md#post-initialization))' <<< "$setup"
+  grep -qE '^\| Project Setup \| No `docs/product/` directory, any scaffold file missing \(.*\), or no bundle root \(`docs/product/index.md`\)' "$SCRIPT_DIR/SKILL.md"
   # The setup reference says how to get a Python with PyYAML, never Homebrew.
   post=$(sed -n '/^## Post-initialization/,/^When running the Constitution Grill/p' "$SCRIPT_DIR/references/initialization.md" | tr -s '\n ' '  ')
   grep -qF "nix-shell -p 'python3.withPackages (ps: [ ps.pyyaml ])'" <<< "$post"
@@ -758,7 +791,7 @@ EOF
   grep -q 'one link per whole-file entry in the change.s deltas' "$handoff"
   grep -q 'the app-local scenario files the promotion PR listed' "$handoff"
   grep -q 'Resolve an app-local scenario file the same way, `git show <merge-sha>:<path>`' "$handoff"
-  grep -qF '(`references/implementation-handoff.md`)' <<< "$(sed -n '/^### Implementation$/,/^### Release Check$/p' "$SCRIPT_DIR/SKILL.md")"
+  grep -qF '| [implementation-handoff.md](references/implementation-handoff.md), ' <<< "$(grep '^| Implementation |' "$SCRIPT_DIR/SKILL.md")"
 }
 
 @test "every spike ledger decision lands in one of four destinations before the ledger is deleted" {

@@ -466,11 +466,12 @@ EOF
 # --- Links to the reference ---
 
 @test "SKILL.md links the retrofit reference and routes codebases without specs to it" {
-  grep -q '\*\*`references/retrofit.md`\*\*' "$SKILL"
-  grep -qE '^\| .*no product docs.* \| Retrofit \(`references/retrofit.md`\) \|$' "$SKILL"
+  grep -qF '](references/retrofit.md)' "$SKILL"
+  grep -qE '^\| Retrofit \| [^|]*no product docs[^|]* \| .* \| \[retrofit\.md\]\(references/retrofit\.md\) \|$' "$SKILL"
   grep -q "retrofit" <<< "$(sed -n '3p' "$SKILL")"
-  grep -q '^## Retrofit$' "$SKILL"
-  grep -qE '^\| Feature lens \|.*references/retrofit.md' "$SKILL"
+  grep -q '^| Retrofit |' "$SKILL"
+  # Each feature lens's sub-agent payload lives in the retrofit guide.
+  grep -q "Give each the shared preamble, the braindump summary, the scope to read, its lens template and the report format" "$SCRIPT_DIR/references/retrofit.md"
 }
 
 @test "the feature-tags, modernization and vision references link the retrofit guide" {

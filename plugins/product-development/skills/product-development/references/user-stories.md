@@ -2,11 +2,15 @@
 
 ## Inputs
 
+Start only once the change's PRD, TRD and deltas are approved. The same prerequisite holds for finishing stories already drafted: without it, go back to Requirements.
+
 - Approved PRD at `docs/product/shaping/{feature}--{change}/PRD.md` while the change is drafted
-- TRD at `docs/product/shaping/{feature}--{change}/TRD.md` (for technical feasibility context)
+- Approved TRD at `docs/product/shaping/{feature}--{change}/TRD.md` (for technical feasibility context)
 - For an existing feature, also read its feature spec and the stories of shipped behavior in `docs/product/features/{feature}/stories/`
 - Approved, versioned product constitution at `docs/product/constitution.md`
 - Approved, versioned product vision at `docs/product/vision.md`
+
+A writing sub-agent receives these inputs and this reference, and returns the story files written to disk.
 
 ## Output Location
 
@@ -98,7 +102,7 @@ A story has no status field of its own. Its OKF `status` follows from its path, 
 - In `features/{feature}/changes/{change}/stories/` while the change is Ratified or Shipped
 - In `features/{feature}/stories/` at the feature root once the change is Canonized
 
-To revise a shipped story, a change carries the new version in its own `stories/` and lists the story in its deltas as a modified whole-file unit, with the shipped file as base text. To withdraw one, the change lists it as a removed whole-file unit. See `references/changes-and-deltas.md`.
+Every story file the change adds or revises is a whole-file unit with its own entry in the change's deltas: `ADDED` for a file new to the feature root, `MODIFIED` for a revised one, with the shipped file as base text. To revise a shipped story, a change carries the new version in its own `stories/` under the same name. To withdraw one, the change lists it as a removed whole-file unit. See `references/changes-and-deltas.md`.
 
 ## Quality Criteria
 

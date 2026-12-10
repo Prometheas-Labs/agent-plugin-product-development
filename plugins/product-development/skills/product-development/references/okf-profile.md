@@ -122,7 +122,7 @@ Each index has up to three sections:
 
 The generator escapes Markdown punctuation in link labels, so a title such as `Handling ] in input`, `Q&amp;A` or `~~draft~~` reads as written, and percent-encodes file names in link destinations.
 
-When the bundle has no root `index.md`, the generator writes one that declares `okf_version: "0.3"`. When a directory empties, its index stays, with one empty `# Documents` heading, because OKF v0.3 gives every index body at least one headed section; remove the directory to remove its index.
+When the bundle has no root `index.md`, the generator writes one that declares `okf_version: "0.3"`; when it has one, regenerating keeps the root's front matter. When a directory empties, its index stays, with one empty `# Documents` heading, because OKF v0.3 gives every index body at least one headed section; remove the directory to remove its index.
 
 ## Checks
 

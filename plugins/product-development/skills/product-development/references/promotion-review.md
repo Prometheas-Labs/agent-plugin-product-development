@@ -4,6 +4,8 @@ Load this reference when you review a promotion PR, as the `spec-reviewer` agent
 
 Promotion review checks design authority, delta validity and overlap. Implementation review checks the code against the handoff ([implementation-handoff.md](implementation-handoff.md)); it is the implementation workflow's, not this one's. Review the PR's documents, not code or tests. A TRD's design is in scope; whether code follows it is not.
 
+Run it in a sub-agent where the harness has one: it receives the promotion PR's diff, this checklist and the glossary, and returns findings with severity labels and citations.
+
 The review is adversarial and advises the maintainer. It never replaces the maintainer's approval, which is the merge ([ratification.md](ratification.md)).
 
 ## Findings

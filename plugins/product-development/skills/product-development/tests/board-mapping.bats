@@ -129,8 +129,8 @@ load_helpers() {
 
 @test "SKILL.md links the board-mapping model and the GitHub Projects reference" {
   local skill="$SCRIPT_DIR/SKILL.md"
-  grep -q '`references/board-mapping.md`' "$skill"
-  grep -q '`references/board-mapping-github-projects.md`' "$skill"
+  grep -qF '](references/board-mapping.md)' "$skill"
+  grep -qF '](references/board-mapping-github-projects.md)' "$skill"
   [ -f "$MODEL" ]
   [ -f "$GITHUB" ]
 }
