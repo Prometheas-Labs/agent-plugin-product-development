@@ -18,7 +18,7 @@ Decide only what this change needs. A choice that belongs to later work, such as
 
 ### 2. Research the alternatives
 
-Find the viable alternatives, including keeping what the product uses now. Use primary sources: official documentation, specifications, release notes, licenses and the project's own benchmarks. Run the research in a subagent where the harness supports it, such as the `product-researcher` agent. For a security, privacy or legal angle, follow [compliance-research.md](compliance-research.md) as well.
+Find the viable alternatives, including keeping what the product uses now. Use primary sources: official documentation, specifications, release notes, licenses and the project's own benchmarks. Run the research in a subagent where the harness supports it, such as the `product-researcher` agent. It receives the framed decision and this reference, and returns findings with primary sources. For a security, privacy or legal angle, follow [compliance-research.md](compliance-research.md) as well.
 
 ### 3. Compare
 

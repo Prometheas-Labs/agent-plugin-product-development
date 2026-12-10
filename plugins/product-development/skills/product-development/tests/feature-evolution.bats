@@ -678,7 +678,7 @@ SPLIT="$SCRIPT_DIR/tests/fixtures/feature-split"
   grep -q "\`archive\` is reserved" <<< "$naming"
   grep -qF 'features/{feature}/changes/archive/' <<< "$naming"
   grep -q "the change is named \`archive\`" "$SCRIPT_DIR/references/ratification.md"
-  sed -n '/^### Promotion/,/^### Handoff/p' "$SCRIPT_DIR/SKILL.md" | grep -q "the change is named \`archive\`"
+  grep '^1\. \*\*Collision check\.\*\*' "$SCRIPT_DIR/references/ratification.md" | grep -q "the change is named \`archive\`"
 }
 
 @test "dropping a ratified change restores the app-local scenario files its promotion PR revised, guarded like a deferral" {
@@ -1434,16 +1434,25 @@ DELTA
   grep -q "references/feature-bundles.md" "$SCRIPT_DIR/SKILL.md"
   grep -q "references/changes-and-deltas.md" "$SCRIPT_DIR/SKILL.md"
   grep -q "^## Feature Bundles and Changes" "$SCRIPT_DIR/SKILL.md"
-  grep -q "^### Ship Signal and Canonization" "$SCRIPT_DIR/SKILL.md"
-  grep -qF '`references/canonization.md`' "$SCRIPT_DIR/SKILL.md"
+  grep -q "^| Ship Signal and Canonization |" "$SCRIPT_DIR/SKILL.md"
+  grep -qF '](references/canonization.md)' "$SCRIPT_DIR/SKILL.md"
 }
 
 @test "lifecycle map ends with the ship signal and canonization" {
-  local map
-  map=$(sed -n '/^## Lifecycle Map/,/^## Stages/p' "$SCRIPT_DIR/SKILL.md")
-  grep -q "overlap check; promotion PR moves the change to features/{feature}/changes/{change}/" <<< "$map"
-  grep -q "ship signal fires" <<< "$map"
-  grep -q "^Canonization .*base check" <<< "$map"
+  local route promotion ship release modernization
+  route=$(sed -n '/^## Route$/,/^## Implementation Boundary$/p' "$SCRIPT_DIR/SKILL.md")
+  promotion=$(grep '^| Promotion |' <<< "$route")
+  grep -q "overlap check" <<< "$promotion"
+  grep -qF 'the promotion PR, which moves the change to `features/{feature}/changes/{change}/`' <<< "$promotion"
+  grep -q "^| Ship Signal and Canonization | Ship signal fired" <<< "$route"
+  grep -q "^| Ship Signal and Canonization | .*base check" <<< "$route"
+  # The lifecycle rows end with it: after the Release Check, before the adoption workflows.
+  release=$(grep -n "^| Release Check |" <<< "$route" | cut -d: -f1)
+  ship=$(grep -n "^| Ship Signal and Canonization |" <<< "$route" | cut -d: -f1)
+  modernization=$(grep -n "^| Modernization |" <<< "$route" | cut -d: -f1)
+  [ -n "$release" ] && [ -n "$ship" ] && [ -n "$modernization" ]
+  [ "$ship" -eq $((release + 1)) ]
+  [ "$modernization" -eq $((ship + 1)) ]
 }
 
 @test "discovery classifies the work and never creates a competing feature directory" {
@@ -1452,6 +1461,29 @@ DELTA
   grep -q "Classify the work as a new feature, an incremental amendment, an evolution or migration, or a fundamental change" <<< "$text"
   grep -q "never a competing feature directory" <<< "$text"
   grep -q 'x-amends: {feature}' <<< "$text"
+}
+
+@test "the story and scenario routes name ADDED and MODIFIED, with app-local scenarios accounted separately" {
+  local stories scenarios
+  stories=$(grep '^| User Stories |' "$SCRIPT_DIR/SKILL.md")
+  scenarios=$(grep '^| BDD Scenarios |' "$SCRIPT_DIR/SKILL.md")
+  [ -n "$stories" ] && [ -n "$scenarios" ]
+  for row in "$stories" "$scenarios"; do
+    grep -q 'adds or revises has its own whole-file delta entry' <<< "$row"
+    grep -qF '`ADDED` for a file new to the feature root, `MODIFIED` for a revised one' <<< "$row"
+    # Not only revised files: an added file needs its entry too.
+    refute_grep -q 'each revised [a-z]* *file listed' <<< "$row"
+  done
+  grep -qF 'accounted for separately, in the delta'"'"'s `## App-local scenario files` section' <<< "$scenarios"
+  # The workflow references state the same contract as changes-and-deltas.md.
+  local contract
+  contract=$(joined "$SCRIPT_DIR/references/changes-and-deltas.md")
+  grep -qF '`ADDED` for a file new to the feature root, `MODIFIED` for a revised one' <<< "$contract"
+  for ref in user-stories bdd-scenarios; do
+    grep -qF '`ADDED` for a file new to the feature root, `MODIFIED` for a revised one' <<< "$(joined "$SCRIPT_DIR/references/$ref.md")" \
+      || { echo "$ref.md does not name ADDED and MODIFIED" >&2; return 1; }
+  done
+  grep -qF 'The change accounts for app-local scenario files separately' <<< "$(joined "$SCRIPT_DIR/references/bdd-scenarios.md")"
 }
 
 @test "requirements produce the change's PRD, TRD and deltas" {

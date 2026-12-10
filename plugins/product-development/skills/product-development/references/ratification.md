@@ -2,7 +2,7 @@
 
 Load this reference when you prepare a change's promotion PR, check it before the maintainer merges it, or act on its merge. It covers the ratification checks and what follows the merge. Terms follow the skill's glossary, [CONTEXT.md](../CONTEXT.md).
 
-Ratification is the maintainer's approval of a change, recorded by merging its promotion PR. No status edits and no changelog entries: a change's state comes from its path, and its history goes in the feature log (`log.md`). The promotion PR moves the change from `shaping/{feature}--{change}/` to `features/{feature}/changes/{change}/` and writes a Ratified entry in the feature log (`log.md`) ([feature-bundles.md](feature-bundles.md#feature-log)). What the promotion PR moves and creates is in the Promotion workflow in `SKILL.md` and in [changes-and-deltas.md](changes-and-deltas.md#change-directory).
+Ratification is the maintainer's approval of a change, recorded by merging its promotion PR. No status edits and no changelog entries: a change's state comes from its path, and its history goes in the feature log (`log.md`). The promotion PR moves the change from `shaping/{feature}--{change}/` to `features/{feature}/changes/{change}/` and writes a Ratified entry in the feature log (`log.md`) ([feature-bundles.md](feature-bundles.md#feature-log)). What the promotion PR moves and creates is under [The move](#the-move) below and in [changes-and-deltas.md](changes-and-deltas.md#change-directory). Code alone never admits a spec, so a change whose code has already shipped still goes through promotion.
 
 ## 1. Prepare the promotion PR
 
@@ -10,7 +10,7 @@ Ratification is the maintainer's approval of a change, recorded by merging its p
 
 Run these before the PR is opened, and put each result in its body. Run the scripts from the project root; `<skill-dir>` is the directory that holds this skill's `SKILL.md`, wherever the plugin is installed ([okf-profile.md](okf-profile.md#indexes)).
 
-1. **Collision check.** If the change is named `archive` (reserved for the change archive), `features/{feature}/changes/{change}/` already exists, the change name is used in the change archive, or a new feature's bundle already exists, stop and ask the maintainer.
+1. **Collision check.** Check before moving anything. If the change is named `archive` (reserved for the change archive), `features/{feature}/changes/{change}/` already exists, the change name is used in the change archive, or a new feature's bundle already exists, stop and ask the maintainer. Never overwrite a ratified document during promotion.
 2. **Overlap check.** Compare the change's deltas with every other change in flight that touches the same features ([changes-and-deltas.md](changes-and-deltas.md#overlap-check)). Put its report table in the PR body, or one line saying no overlap was found.
 3. **Design-level check.** No open `design` or `none yet` question may name the change unless its deferral is approved ([open-questions.md](open-questions.md)):
 
@@ -36,6 +36,10 @@ Run these before the PR is opened, and put each result in its body. Run the scri
    `--pending {unconverted}` stands for one `--pending` for each feature folder written with 0.1.0 that awaits modernization, so neither command fails on such a folder's question tables or writes an index into it ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)). With no such folder, drop it.
 
 6. **Promotion review.** Review the PR against the checklist in [promotion-review.md](promotion-review.md), with the `spec-reviewer` agent where the harness has one, and include its findings. If the review leads to changes, regenerate the indexes again with step 5's commands, the same `--pending` included.
+
+### The move
+
+With the maintainer's approval, open a promotion PR that moves the change's approved documents from `docs/product/shaping/{feature}--{change}/` into `docs/product/features/{feature}/changes/{change}/`, sets their OKF `status` to `stable`, and adds a Ratified entry to the feature log. For a new feature, the PR also creates the feature bundle: a metadata-only feature overview that claims no behavior, `log.md` and `changes/`. The first canonization writes the complete overview and the facet specs ([feature-bundles.md](feature-bundles.md)). The PR also lists each app-local scenario file under `apps/{surface}/docs/features/{feature}/scenarios/` that the change adds or changes, so the maintainer ratifies surface-specific scenarios with the rest of the change. The maintainer reviews it and orders or combines any overlapping changes.
 
 Before you open the PR, show the maintainer the PR body and wait for their approval. Opening it is a write to GitHub and waits for the maintainer's approval (`SKILL.md`, GitHub Writes).
 

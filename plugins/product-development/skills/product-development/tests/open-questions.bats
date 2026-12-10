@@ -146,9 +146,10 @@ assert_index_links_resolve() {
 }
 
 @test "SKILL.md links the reference and lists the script and the register template" {
-  grep -q '`references/open-questions.md`' "$SCRIPT_DIR/SKILL.md"
-  grep -q '`scripts/open-questions.py`' "$SCRIPT_DIR/SKILL.md"
-  grep -q '`templates/open-questions.md.tmpl`' "$SCRIPT_DIR/SKILL.md"
+  grep -qF '](references/open-questions.md)' "$SCRIPT_DIR/SKILL.md"
+  grep -qF '"<skill-dir>/scripts/open-questions.py"' "$SCRIPT_DIR/SKILL.md"
+  # The setup guide lists the template each scaffold file renders from.
+  grep -q '^| `docs/product/open-questions.md` | .* | `templates/open-questions.md.tmpl`' "$SCRIPT_DIR/references/initialization.md"
 }
 
 @test "the PRD and TRD templates' open-questions tables carry the register columns" {
@@ -164,8 +165,9 @@ assert_index_links_resolve() {
 
 @test "ratification, handoff and ship guidance each name the level they check" {
   local skill="$SCRIPT_DIR/SKILL.md" promotion planning
-  promotion=$(sed -n '/^### Promotion/,/^### Handoff$/p' "$skill")
-  planning=$(sed -n '/^### Handoff$/,/^### Release Check/p' "$skill")
+  promotion=$(grep '^| Promotion |' "$skill")
+  planning=$(grep '^| Handoff |' "$skill")
+  [ -n "$promotion" ] && [ -n "$planning" ]
   grep -q "design-level" <<< "$promotion"
   grep -q "implementation-level" <<< "$planning"
   grep -q "handoff" <<< "$planning"
@@ -177,27 +179,29 @@ assert_index_links_resolve() {
 
 @test "the release check is a pre-ship entry point; the ship signal triggers only recording and canonization" {
   local skill="$SCRIPT_DIR/SKILL.md" release ship
-  release=$(sed -n '/^### Release Check/,/^### Ship Signal and Canonization/p' "$skill")
-  ship=$(sed -n '/^### Ship Signal and Canonization/,/^## /p' "$skill")
-  grep -q '^\*\*Trigger:\*\* .*about to fire the ship signal' <<< "$release"
+  release=$(grep '^| Release Check |' "$skill")
+  ship=$(grep '^| Ship Signal and Canonization |' "$skill")
+  [ -n "$release" ] && [ -n "$ship" ]
+  grep -q '^| Release Check | About to fire the ship signal' <<< "$release"
   grep -q "release-level" <<< "$release"
   grep -qF 'open-questions.py" blocking' <<< "$release"
-  grep -q '^\*\*Gate:\*\* Do not fire the ship signal until' <<< "$release"
-  grep -q "^\*\*Trigger:\*\* The project's ship signal fires" <<< "$ship"
+  grep -q '^| Release Check | [^|]* | Do not fire the ship signal until' <<< "$release"
+  grep -q "^| Ship Signal and Canonization | Ship signal fired for a ratified change" <<< "$ship"
   refute_grep -qi "before the ship signal fires" <<< "$ship"
   refute_grep -q "release-level" <<< "$ship"
-  grep -qE '^\| About to fire the ship signal for a ratified change \| Release Check \|$' "$skill"
+  grep -qE '^\| Release Check \| About to fire the ship signal for a ratified change[,.]' "$skill"
 }
 
 @test "the release check also runs before a delivery-plan step, by the step's path and anchor" {
   local skill="$SCRIPT_DIR/SKILL.md" release
-  release=$(sed -n '/^### Release Check/,/^### Ship Signal and Canonization/p' "$skill")
+  release=$(grep '^| Release Check |' "$skill")
   grep -q "delivery-plan step" <<< "$release"
   grep -qF 'python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product roadmap.md#broader-rollout --level release' <<< "$release"
   grep -q "run both checks" <<< "$release"
-  grep -q "questions that block the whole delivery plan" <<< "$release"
+  # The step's check also lists the questions that block the whole delivery plan.
+  grep -q "lists the delivery plan's own \`this document\` questions as well as the questions that name that step" <<< "$(joined "$REF")"
   grep -q "blocks every step in it" <<< "$(joined "$REF")"
-  grep -qE '^\| About to execute a step in the delivery plan \| Release Check \|$' "$skill"
+  grep -qE '^\| Release Check \| [^|]*or to execute a step in the delivery plan\. \|' "$skill"
   grep -q "A step in the delivery plan is checked before the step is executed" <<< "$(joined "$REF")"
 }
 

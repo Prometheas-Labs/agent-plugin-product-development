@@ -43,9 +43,11 @@ refute_grep() {
 
 # --- Comment forms -----------------------------------------------------------
 
-@test "SKILL.md lists the feature-tags reference and script in its inventories" {
-  grep -qF -- '- **`references/feature-tags.md`** —' "$SKILL_DIR/SKILL.md"
-  grep -qF -- '- **`scripts/feature-tags.py`** —' "$SKILL_DIR/SKILL.md"
+@test "SKILL.md routes to the feature-tags reference and script" {
+  local row
+  row=$(grep '^| Feature tags |' "$SKILL_DIR/SKILL.md")
+  grep -qF '| [feature-tags.md](references/feature-tags.md) |' <<< "$row"
+  grep -qF '"<skill-dir>/scripts/feature-tags.py" check' <<< "$row"
 }
 
 @test "a /** */ block comment tag naming an existing feature passes" {

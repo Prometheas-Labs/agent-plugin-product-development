@@ -106,7 +106,7 @@ drop_row() {
   for ref in ratification promotion-review open-question-triage implementation-handoff \
       downstream-comments tech-decisions compliance-research; do
     [ -f "$REFS/$ref.md" ] || { echo "missing references/$ref.md" >&2; return 1; }
-    grep -qF "\`references/$ref.md\`" "$SCRIPT_DIR/SKILL.md" || { echo "SKILL.md does not link $ref" >&2; return 1; }
+    grep -qF "](references/$ref.md)" "$SCRIPT_DIR/SKILL.md" || { echo "SKILL.md does not link $ref" >&2; return 1; }
     head -3 "$REFS/$ref.md" | grep -q "^Load this reference when" || { echo "$ref.md has no load line" >&2; return 1; }
     grep -qF "[CONTEXT.md](../CONTEXT.md)" "$REFS/$ref.md" || { echo "$ref.md does not cite the glossary" >&2; return 1; }
   done
@@ -134,12 +134,13 @@ drop_row() {
 
 @test "the promotion PR opens only once the approved change is in shaping/ on the default branch" {
   local skill promotion prep model
-  skill=$(sed -n '/^### Promotion$/,/^### Handoff$/p' "$SCRIPT_DIR/SKILL.md" | tr -s '\n ' '  ')
-  grep -qF 'Before the promotion PR opens, the approved change must be on the default branch in `docs/product/shaping/{feature}--{change}/`' <<< "$skill"
-  grep -q "in a PR of its own, opened with the maintainer's approval" <<< "$skill"
-  # The prerequisite comes before the step that opens the promotion PR.
-  [[ "$skill" == *"Before the promotion PR opens"*"open a promotion PR that moves"* ]]
+  skill=$(grep '^| Promotion |' "$SCRIPT_DIR/SKILL.md")
+  grep -qF 'Evidence, in the PR body: the change on the default branch in `shaping/` first' <<< "$skill"
   prep=$(sed -n '/^## 1\. Prepare the promotion PR$/,/^## 2\./p' "$REFS/ratification.md" | tr -s '\n ' '  ')
+  grep -qF 'The approved change must already be on the default branch in `shaping/{feature}--{change}/`' <<< "$prep"
+  grep -q "in a PR of its own that the maintainer approves opening" <<< "$prep"
+  # The prerequisite comes before the step that opens the promotion PR.
+  [[ "$prep" == *"**Shaping on the default branch.**"*"open a promotion PR that moves"* ]]
   grep -qF '**Shaping on the default branch.**' <<< "$prep"
   [[ "$prep" == *"**Shaping on the default branch.**"*"**Collision check.**"* ]]
   grep -q "the move from \`shaping/\` to \`features/\`" <<< "$prep"
@@ -167,9 +168,9 @@ drop_row() {
 
 @test "the promotion workflow in SKILL.md links the ratification reference and the checklist" {
   local promotion
-  promotion=$(sed -n '/^### Promotion/,/^### Handoff/p' "$SCRIPT_DIR/SKILL.md")
-  grep -qF '`references/ratification.md`' <<< "$promotion"
-  grep -qF '`references/promotion-review.md`' <<< "$promotion"
+  promotion=$(grep '^| Promotion |' "$SCRIPT_DIR/SKILL.md")
+  grep -qF '](references/ratification.md)' <<< "$promotion"
+  grep -qF '](references/promotion-review.md)' <<< "$promotion"
 }
 
 # --- Promotion-review checklist ---
@@ -330,39 +331,38 @@ drop_row() {
 
 @test "SKILL.md has a Handoff workflow between Promotion and Implementation" {
   local skill="$SCRIPT_DIR/SKILL.md" promotion handoff planning
-  promotion=$(grep -n "^### Promotion$" "$skill" | cut -d: -f1)
-  handoff=$(grep -n "^### Handoff$" "$skill" | cut -d: -f1)
-  planning=$(grep -n "^### Implementation$" "$skill" | cut -d: -f1)
+  promotion=$(grep -n "^| Promotion |" "$skill" | cut -d: -f1)
+  handoff=$(grep -n "^| Handoff |" "$skill" | cut -d: -f1)
+  planning=$(grep -n "^| Implementation |" "$skill" | cut -d: -f1)
   [ -n "$promotion" ]
   [ -n "$handoff" ]
   [ -n "$planning" ]
   [ "$promotion" -lt "$handoff" ]
   [ "$handoff" -lt "$planning" ]
   local text
-  text=$(sed -n '/^### Handoff$/,/^### Implementation$/p' "$skill")
-  grep -qF '`references/implementation-handoff.md`' <<< "$text"
+  text=$(grep '^| Handoff |' "$skill")
+  grep -qF '| [implementation-handoff.md](references/implementation-handoff.md) |' <<< "$text"
   grep -qF -- "--level implementation" <<< "$text"
-  grep -q '^\*\*Gate:\*\* Do not start implementation until the handoff has been sent' <<< "$text"
+  # The gate column opens with the gate.
+  grep -q '^| Handoff | [^|]* | Do not start implementation until the handoff has been sent' <<< "$text"
 }
 
 @test "workflow selection routes by approved inputs and sends unfinished artifacts back to their own workflow" {
   local skill="$SCRIPT_DIR/SKILL.md"
-  grep -qxF '| PRD or TRD drafted, not yet approved | Requirements: finish its review and approval |' "$skill"
-  grep -qxF '| PRD and TRD approved, no stories yet | User Stories |' "$skill"
-  grep -qxF '| Stories drafted, not yet approved, or without acceptance criteria | User Stories: finish them |' "$skill"
-  grep -qxF '| Stories approved, with acceptance criteria defined, no scenarios yet | BDD Scenarios |' "$skill"
+  grep -qF '| Requirements | The design is approved; or a PRD or TRD is drafted, not yet approved: finish its review and approval. ' "$skill"
+  grep -qF '| User Stories | PRD and TRD approved, no stories yet; or stories drafted, not yet approved, or without acceptance criteria: finish them. |' "$skill"
+  grep -qF '| BDD Scenarios | Stories approved, with acceptance criteria defined, no scenarios yet; or scenarios drafted, not yet approved: finish their review and approval. |' "$skill"
   # Approved scenarios route to Promotion only, not back to BDD.
-  grep -qxF '| Approved change in `shaping/` (PRD, TRD, stories and scenarios all approved), not yet ratified | Promotion |' "$skill"
-  grep -qxF '| Scenarios drafted, not yet approved | BDD Scenarios: finish their review and approval |' "$skill"
+  grep -qF '| Promotion | Approved change in `shaping/` (PRD, TRD, stories and scenarios all approved), not yet ratified' "$skill"
+  refute_grep -q '^| BDD Scenarios | [^|]*scenarios approved' "$skill"
   refute_grep -qF '| PRD exists, needs decomposition |' "$skill"
   refute_grep -qF '| Stories exist, needs testable criteria |' "$skill"
   # Clear requirements still get an approved shaping design before Requirements.
-  grep -qxF '| Clear requirements, needs documentation | Discovery and Design: record them as the change'"'"'s shaping document and get it approved, skipping brainstorming once the Foundation Gate passes; then Requirements |' "$skill"
+  grep -q '^| Discovery and Design | [^|]*clear requirements need documentation\. | The design is approved before Requirements: the change.s shaping document' "$skill"
   refute_grep -qF '| Requirements after Foundation Gate |' "$skill"
   grep -q 'Clear requirements may skip brainstorming only after the Foundation Gate passes, never the approved shaping document' "$skill"
-  # The rows agree with the workflows' own triggers.
-  grep -qx '\*\*Trigger:\*\* PRD and TRD are reviewed and stable.' "$skill"
-  grep -qx '\*\*Trigger:\*\* User stories have acceptance criteria defined.' "$skill"
+  # One route: no workflow keeps a separate trigger that could disagree with its row.
+  refute_grep -q '^\*\*Trigger:\*\*' "$skill"
 }
 
 @test "setup on a 0.1.0 upgrade generates indexes and defers the profile check to modernization's setup" {
@@ -376,18 +376,18 @@ drop_row() {
 
 @test "the lifecycle map and workflow selection place the handoff before implementation" {
   local skill="$SCRIPT_DIR/SKILL.md" map
-  map=$(sed -n '/^## Lifecycle Map/,/^## Stages/p' "$skill")
+  map=$(sed -n '/^## Route$/,/^## Implementation Boundary$/p' "$skill")
   local promotion handoff planning
-  promotion=$(grep -n "^Promotion " <<< "$map" | cut -d: -f1)
-  handoff=$(grep -n "^Handoff " <<< "$map" | cut -d: -f1)
-  planning=$(grep -n "^Implementation " <<< "$map" | cut -d: -f1)
+  promotion=$(grep -n "^| Promotion |" <<< "$map" | cut -d: -f1)
+  handoff=$(grep -n "^| Handoff |" <<< "$map" | cut -d: -f1)
+  planning=$(grep -n "^| Implementation |" <<< "$map" | cut -d: -f1)
   [ -n "$promotion" ]
   [ -n "$handoff" ]
   [ -n "$planning" ]
   [ "$promotion" -lt "$handoff" ]
   [ "$handoff" -lt "$planning" ]
-  grep -qE '^\| Ratified change in `features/\{feature\}/changes/`, handoff not sent \| Handoff \|$' "$skill"
-  grep -q "^\*\*Trigger:\*\* The handoff has been sent" <<< "$(sed -n '/^### Implementation$/,/^### Release Check$/p' "$skill")"
+  grep -qE '^\| Handoff \| Ratified change in `features/\{feature\}/changes/`, handoff not sent\. \|' "$skill"
+  grep -qE '^\| Implementation \| Handoff sent, needs implementation\. \|' "$skill"
 }
 
 # --- Downstream comments ---
@@ -697,4 +697,39 @@ drop_row() {
   local ref="$SCRIPT_DIR/references/implementation-handoff.md"
   grep -qF 'before sending, to list any open release question that applies below, and again before firing' "$ref"
   grep -qF 'and from the 0.1.0 question tables the maintainer reviewed by hand in the folders still awaiting modernization' "$ref"
+}
+
+# --- SKILL.md is a router ---
+
+@test "SKILL.md stays a router: at most 20,000 characters and 120 lines" {
+  local skill="$SCRIPT_DIR/SKILL.md" chars lines
+  chars=$(python3 -c 'import sys; print(len(open(sys.argv[1], encoding="utf-8").read()))' "$skill")
+  lines=$(wc -l < "$skill")
+  [ "$chars" -le 20000 ] || { echo "SKILL.md has $chars characters" >&2; return 1; }
+  [ "$lines" -le 120 ] || { echo "SKILL.md has $lines lines" >&2; return 1; }
+}
+
+@test "every route row names its gate and links the reference that holds its procedure" {
+  local skill="$SCRIPT_DIR/SKILL.md" route row link count=0
+  route=$(sed -n '/^## Route$/,/^## Implementation Boundary$/p' "$skill" | grep '^| ' | grep -vE '^\| (Workflow|-)')
+  [ -n "$route" ]
+  while IFS= read -r row; do
+    count=$((count + 1))
+    # Four cells: workflow, entry condition, gate with its evidence, procedure.
+    [ "$(tr -cd '|' <<< "$row" | wc -c)" -eq 5 ] || { echo "not four cells: $row" >&2; return 1; }
+    grep -qE '\| \[[a-z-]+\.md\]\(references/[a-z-]+\.md(#[a-z0-9-]+)?\)(, \[[^]]+\]\(references/[a-z-]+\.md(#[a-z0-9-]+)?\))* \|$' <<< "$row" \
+      || { echo "no procedure link: ${row:0:60}" >&2; return 1; }
+    for link in $(grep -oE '\(references/[a-z-]+\.md' <<< "$row" | tr -d '('); do
+      [ -f "$SCRIPT_DIR/$link" ] || { echo "missing $link" >&2; return 1; }
+    done
+  done <<< "$route"
+  [ "$count" -ge 19 ]
+  # The catalogs are gone; the route reaches every reference.
+  refute_grep -q '^## Reference Files' "$skill"
+  refute_grep -q '^## Templates' "$skill"
+  local ref
+  for ref in "$REFS"/*.md; do
+    grep -qF "](references/$(basename "$ref"))" "$skill" || grep -qF "](references/$(basename "$ref")#" "$skill" \
+      || { echo "SKILL.md does not reach $(basename "$ref")" >&2; return 1; }
+  done
 }

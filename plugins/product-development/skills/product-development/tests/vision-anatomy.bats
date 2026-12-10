@@ -243,10 +243,10 @@ PYCHECK
   grep -qF 'research/' "$TMPL"
 }
 
-@test "SKILL.md lists the vision template" {
-  grep -qF 'templates/documents/' "$SCRIPT_DIR/SKILL.md"
-  joined "$SCRIPT_DIR/SKILL.md" | grep -qF 'vision'
-  grep -qF 'vision.md.tmpl' "$SCRIPT_DIR/SKILL.md"
+@test "SKILL.md routes to the vision reference, which names the vision template" {
+  grep -qF '](references/product-vision.md)' "$SCRIPT_DIR/SKILL.md"
+  grep -qF 'Template: `templates/documents/vision.md.tmpl`' "$SCRIPT_DIR/references/product-vision.md"
+  grep -qF '`templates/documents/vision.md.tmpl`' "$SCRIPT_DIR/references/initialization.md"
 }
 
 @test "requirements check vision alignment against the core and its companions" {

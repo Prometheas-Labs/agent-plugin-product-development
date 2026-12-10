@@ -8,6 +8,8 @@
 - Approved, versioned product constitution at `docs/product/constitution.md`
 - Approved, versioned product vision at `docs/product/vision.md`
 
+A writing sub-agent receives these inputs and this reference, and returns the story files written to disk.
+
 ## Output Location
 
 Stories are drafted with their change in `shaping/` and move with it into `docs/product/features/{feature}/changes/{change}/stories/` when the promotion PR merges. They stay in the change until it is canonized, which moves them to `docs/product/features/{feature}/stories/` at the feature root, beside the stories of other shipped behavior.
@@ -98,7 +100,7 @@ A story has no status field of its own. Its OKF `status` follows from its path, 
 - In `features/{feature}/changes/{change}/stories/` while the change is Ratified or Shipped
 - In `features/{feature}/stories/` at the feature root once the change is Canonized
 
-To revise a shipped story, a change carries the new version in its own `stories/` and lists the story in its deltas as a modified whole-file unit, with the shipped file as base text. To withdraw one, the change lists it as a removed whole-file unit. See `references/changes-and-deltas.md`.
+Every story file the change adds or revises is a whole-file unit with its own entry in the change's deltas: `ADDED` for a file new to the feature root, `MODIFIED` for a revised one, with the shipped file as base text. To revise a shipped story, a change carries the new version in its own `stories/` under the same name. To withdraw one, the change lists it as a removed whole-file unit. See `references/changes-and-deltas.md`.
 
 ## Quality Criteria
 

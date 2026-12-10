@@ -11,7 +11,7 @@ Before researching, write a short charter and show it to the maintainer, who may
 - **Sources:** where to look first.
 - **Constraints and non-goals:** what the research does not cover, such as giving legal advice.
 
-Run the research in a subagent where the harness supports it, such as the `product-researcher` agent.
+Run the research in a subagent where the harness supports it, such as the `product-researcher` agent. It receives the charter and this reference, and returns findings with primary sources.
 
 ## Sources
 

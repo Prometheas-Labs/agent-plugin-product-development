@@ -11,6 +11,16 @@ If this is the first PRD and either foundation document is missing, unapproved, 
 
 Later PRDs must still load the approved, versioned constitution and approved, versioned vision for alignment checks.
 
+### Writing sub-agents
+
+Delegate each draft to a sub-agent with only the inputs it needs; the main context reviews the result with the maintainer and iterates:
+
+| Draft | Sub-agent receives | Sub-agent returns |
+|-------|--------------------|-------------------|
+| PRD | Shaping document, constitution, vision, this reference, the feature spec of the feature it amends, if any | PRD written to disk |
+| TRD | Approved PRD, constitution, vision, this reference, the feature spec of the feature it amends, if any | TRD written to disk |
+| Deltas | Approved PRD and TRD, the feature spec, [changes-and-deltas.md](changes-and-deltas.md) | Delta files written to disk |
+
 If the PRD would change strategic direction, stop and supersede the vision before writing the PRD.
 
 ## Output Location
@@ -24,6 +34,10 @@ docs/product/shaping/{feature}--{change}/
 ```
 
 Draft the PRD, the TRD and the deltas in `shaping/`. They are tentative until the change's promotion PR merges, which ratifies the change and moves it into `docs/product/features/{feature}/changes/{change}/`. Code alone never admits a spec: a PRD written for behavior that already exists in code is still drafted here and promoted.
+
+Requirements live at platform level: they describe what the product does regardless of surface.
+
+The PRD defines *what*; the TRD defines *how*. Present the PRD for the maintainer's approval before writing the TRD, so no architectural work is wasted if the requirements shift. The TRD, and then the deltas, are approved before User Stories starts. Run the review passes configured for this gate first ([review-configuration.md](review-configuration.md)).
 
 Every PRD and TRD describes a change, including a feature's first version. They describe that change only, never the whole feature: the feature spec holds what the feature does. See `references/changes-and-deltas.md`.
 
