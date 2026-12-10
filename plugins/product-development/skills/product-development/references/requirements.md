@@ -17,8 +17,8 @@ Delegate each draft to a sub-agent with only the inputs it needs; the main conte
 
 | Draft | Sub-agent receives | Sub-agent returns |
 |-------|--------------------|-------------------|
-| PRD | Shaping document, constitution, vision, this reference, the feature spec of the feature it amends, if any | PRD written to disk |
-| TRD | Approved PRD, constitution, vision, this reference, the feature spec of the feature it amends, if any | TRD written to disk |
+| PRD | Shaping document, constitution, vision and its companion documents, if any, this reference, the feature spec of the feature it amends, if any | PRD written to disk |
+| TRD | Approved PRD, constitution, vision and its companion documents, if any, this reference, the feature spec of the feature it amends, if any | TRD written to disk |
 | Deltas | Approved PRD and TRD, the feature spec, [changes-and-deltas.md](changes-and-deltas.md) | Delta files written to disk |
 
 If the PRD would change strategic direction, stop and supersede the vision before writing the PRD.
