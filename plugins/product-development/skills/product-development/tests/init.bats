@@ -635,7 +635,7 @@ EOF
   refute_grep -q "provisional" <<< "$promotion"
   # The router keeps the overwrite hazard as a stop condition, linked to the check.
   stop=$(sed -n '/^## Stop Conditions$/,/^## Context and Scripts$/p' "$SCRIPT_DIR/SKILL.md")
-  grep -qF 'promotion hits a collision ([ratification.md](references/ratification.md#1-prepare-the-promotion-pr)): never overwrite' <<< "$stop"
+  grep -qF 'the promotion move would overwrite a ratified document ([ratification.md](references/ratification.md#1-prepare-the-promotion-pr)): never overwrite during promotion' <<< "$stop"
 }
 
 @test "surface-specific scenarios are written before promotion and listed in the promotion PR" {
@@ -700,9 +700,13 @@ EOF
   grep -q 'The script renders every template and auto-detects the project name and surfaces' <<< "$steps"
   grep -q 'Read a template only when the work customizes it' <<< "$steps"
   # The table it points to lists every placeholder the templates use.
-  local placeholder
-  for placeholder in $(grep -rhoE '\{\{[A-Z_]+\}\}' "$SCRIPT_DIR/templates" | sort -u); do
-    grep -qF "| \`$placeholder\` |" "$guide" || { echo "placeholder table misses $placeholder" >&2; return 1; }
+  local placeholder placeholders table
+  placeholders=$(grep -rhoE '\{\{[A-Z_]+\}\}' "$SCRIPT_DIR/templates" | sort -u)
+  [ -n "$placeholders" ] || { echo "found no placeholders in the templates" >&2; return 1; }
+  table=$(sed -n '/^## Placeholders$/,/^### What to ask the user$/p' "$guide")
+  [ -n "$table" ]
+  for placeholder in $placeholders; do
+    grep -qF "| \`$placeholder\` |" <<< "$table" || { echo "placeholder table misses $placeholder" >&2; return 1; }
   done
   # The resume rule for a missing bundle root stays visible in the router.
   grep '^| Project Setup |' "$SCRIPT_DIR/SKILL.md" | grep -qF 'If only `docs/product/index.md` is missing, Setup stopped before index generation'
@@ -786,7 +790,7 @@ EOF
   grep -q 'one link per whole-file entry in the change.s deltas' "$handoff"
   grep -q 'the app-local scenario files the promotion PR listed' "$handoff"
   grep -q 'Resolve an app-local scenario file the same way, `git show <merge-sha>:<path>`' "$handoff"
-  grep -qF '| [implementation-handoff.md](references/implementation-handoff.md) |' <<< "$(grep '^| Implementation |' "$SCRIPT_DIR/SKILL.md")"
+  grep -qF '| [implementation-handoff.md](references/implementation-handoff.md), ' <<< "$(grep '^| Implementation |' "$SCRIPT_DIR/SKILL.md")"
 }
 
 @test "every spike ledger decision lands in one of four destinations before the ledger is deleted" {

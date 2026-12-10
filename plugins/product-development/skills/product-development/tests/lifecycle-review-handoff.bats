@@ -349,8 +349,8 @@ drop_row() {
 
 @test "workflow selection routes by approved inputs and sends unfinished artifacts back to their own workflow" {
   local skill="$SCRIPT_DIR/SKILL.md"
-  grep -qF '| Requirements | The design is approved; or a PRD or TRD is drafted, not yet approved: finish its review and approval. ' "$skill"
-  grep -qF '| User Stories | PRD and TRD approved, no stories yet; or stories drafted, not yet approved, or without acceptance criteria: finish them. |' "$skill"
+  grep -qF '| Requirements | The design is approved; or a PRD, TRD or delta is drafted, not yet approved, or the deltas are missing: finish them and their approval. ' "$skill"
+  grep -qF '| User Stories | PRD, TRD and deltas approved, no stories yet; or stories drafted, not yet approved, or without acceptance criteria: finish them. |' "$skill"
   grep -qF '| BDD Scenarios | Stories approved, with acceptance criteria defined, no scenarios yet; or scenarios drafted, not yet approved: finish their review and approval. |' "$skill"
   # Approved scenarios route to Promotion only, not back to BDD.
   grep -qF '| Promotion | Approved change in `shaping/` (PRD, TRD, stories and scenarios all approved), not yet ratified' "$skill"
@@ -709,21 +709,54 @@ drop_row() {
   [ "$lines" -le 120 ] || { echo "SKILL.md has $lines lines" >&2; return 1; }
 }
 
-@test "every route row names its gate and links the reference that holds its procedure" {
-  local skill="$SCRIPT_DIR/SKILL.md" route row link count=0
+@test "every route row names one workflow, fills every cell and links its own procedure" {
+  local skill="$SCRIPT_DIR/SKILL.md" route row name cell procedure link count=0
   route=$(sed -n '/^## Route$/,/^## Implementation Boundary$/p' "$skill" | grep '^| ' | grep -vE '^\| (Workflow|-)')
   [ -n "$route" ]
+  # Each workflow's own row must link the reference that holds its procedure.
+  local -A expected=(
+    ["Project Setup"]="initialization.md"
+    ["Foundation workflow"]="product-constitution.md product-vision.md"
+    ["Ideas"]="idea-discovery-and-spikes.md"
+    ["Discovery and Design"]="idea-discovery-and-spikes.md#idea-discovery changes-and-deltas.md#classifying-the-work"
+    ["Requirements"]="requirements.md"
+    ["User Stories"]="user-stories.md"
+    ["BDD Scenarios"]="bdd-scenarios.md"
+    ["Promotion"]="ratification.md promotion-review.md"
+    ["Handoff"]="implementation-handoff.md"
+    ["Implementation"]="implementation-handoff.md idea-discovery-and-spikes.md#idea-discovery"
+    ["Release Check"]="open-questions.md"
+    ["Ship Signal and Canonization"]="canonization.md"
+    ["Modernization"]="modernization.md"
+    ["Retrofit"]="retrofit.md"
+    ["Spikes"]="idea-discovery-and-spikes.md#spikes"
+    ["Open-question triage"]="open-question-triage.md"
+    ["Tech decisions"]="tech-decisions.md"
+    ["Compliance research"]="compliance-research.md"
+    ["Downstream comments"]="downstream-comments.md"
+    ["Feature tags"]="feature-tags.md"
+  )
+  # Workflow names are unique.
+  [ -z "$(cut -d'|' -f2 <<< "$route" | sort | uniq -d)" ] || { echo "duplicate workflow rows" >&2; return 1; }
   while IFS= read -r row; do
     count=$((count + 1))
     # Four cells: workflow, entry condition, gate with its evidence, procedure.
     [ "$(tr -cd '|' <<< "$row" | wc -c)" -eq 5 ] || { echo "not four cells: $row" >&2; return 1; }
-    grep -qE '\| \[[a-z-]+\.md\]\(references/[a-z-]+\.md(#[a-z0-9-]+)?\)(, \[[^]]+\]\(references/[a-z-]+\.md(#[a-z0-9-]+)?\))* \|$' <<< "$row" \
-      || { echo "no procedure link: ${row:0:60}" >&2; return 1; }
+    for i in 2 3 4 5; do
+      cell=$(cut -d'|' -f"$i" <<< "$row" | tr -d ' ')
+      [ -n "$cell" ] || { echo "empty cell $i: ${row:0:60}" >&2; return 1; }
+    done
+    name=$(cut -d'|' -f2 <<< "$row" | sed 's/^ *//; s/ *$//')
+    [ -n "${expected[$name]:-}" ] || { echo "unexpected workflow row: $name" >&2; return 1; }
+    procedure=$(cut -d'|' -f5 <<< "$row")
+    for link in ${expected[$name]}; do
+      grep -qF "](references/$link)" <<< "$procedure" || { echo "$name does not link $link in its procedure cell" >&2; return 1; }
+    done
     for link in $(grep -oE '\(references/[a-z-]+\.md' <<< "$row" | tr -d '('); do
       [ -f "$SCRIPT_DIR/$link" ] || { echo "missing $link" >&2; return 1; }
     done
   done <<< "$route"
-  [ "$count" -ge 19 ]
+  [ "$count" -eq "${#expected[@]}" ]
   # The catalogs are gone; the route reaches every reference.
   refute_grep -q '^## Reference Files' "$skill"
   refute_grep -q '^## Templates' "$skill"
@@ -732,4 +765,52 @@ drop_row() {
     grep -qF "](references/$(basename "$ref"))" "$skill" || grep -qF "](references/$(basename "$ref")#" "$skill" \
       || { echo "SKILL.md does not reach $(basename "$ref")" >&2; return 1; }
   done
+}
+
+@test "the handoff and release gates pass with --pending only after the maintainer reads the pending 0.1.0 tables" {
+  local skill="$SCRIPT_DIR/SKILL.md" row
+  for row in "$(grep '^| Handoff |' "$skill")" "$(grep '^| Release Check |' "$skill")"; do
+    [ -n "$row" ]
+    # The condition sits in the gate cell, not only in the linked note.
+    grep -qE "With \`--pending\`, (it|each) passes only when it exits 0 and the maintainer, reading the pending folders' 0\.1\.0 question tables, finds none that holds the change" <<< "$(cut -d'|' -f4 <<< "$row")" \
+      || { echo "no pending condition: ${row:0:40}" >&2; return 1; }
+    grep -qF '](references/open-questions.md#while-modernization-is-in-progress)' <<< "$row"
+  done
+  # The release gate covers both targets: the change and the delivery-plan step.
+  grep '^| Release Check |' "$skill" | grep -q 'finds none that holds the change or the step'
+  grep -q "the gate passes only when the check exits 0 and that reading finds none that holds it" <<< "$(joined "$REFS/open-questions.md")"
+}
+
+@test "requirements keeps missing or unapproved deltas, and stories need approved deltas" {
+  local skill="$SCRIPT_DIR/SKILL.md"
+  grep '^| Requirements |' "$skill" | grep -qF 'or a PRD, TRD or delta is drafted, not yet approved, or the deltas are missing: finish them and their approval.'
+  grep '^| User Stories |' "$skill" | grep -qF '| User Stories | PRD, TRD and deltas approved, no stories yet;'
+  refute_grep -q '^| User Stories | PRD and TRD approved' "$skill"
+  grep -qF 'The TRD, and then the deltas, are approved before User Stories starts' "$REFS/requirements.md"
+}
+
+@test "the clear-requirements shortcut needs the maintainer's approval of the shaping document" {
+  local skill="$SCRIPT_DIR/SKILL.md" boundary
+  boundary=$(sed -n '/^## Implementation Boundary$/,/^## Stop Conditions$/p' "$skill" | tr -s '\n ' '  ')
+  grep -qF "never the approved shaping document: write them as the change's shaping document, provenance record included, and get the maintainer's approval of it as the design" <<< "$boundary"
+  grep '^| Discovery and Design |' "$skill" | grep -qF 'Clear requirements: the maintainer approves the shaping document as the design.'
+}
+
+@test "ideas only capture, discovery shapes, and spikes route to the spike procedure" {
+  local skill="$SCRIPT_DIR/SKILL.md"
+  grep -qF '| Ideas | An early idea to capture that nobody is shaping yet. | None: capture it in `docs/product/ideas/`; no discovery or design runs. |' "$skill"
+  grep -q '^| Discovery and Design | Shaping starts: ' "$skill"
+  refute_grep -q '^| Discovery and Design | An idea' "$skill"
+  grep -qE '^\| Spikes \| A shaping question needs a prototype to answer it, or the user asks for a spike\. \| Run a spike; ' "$skill"
+  # The implementation row links idea discovery directly.
+  grep '^| Implementation |' "$skill" | grep -q 'Run idea discovery first'
+}
+
+@test "the overwrite stop condition covers promotion only, so meaning-preserving edits stay allowed" {
+  local skill="$SCRIPT_DIR/SKILL.md" stop
+  stop=$(sed -n '/^## Stop Conditions$/,/^## Context and Scripts$/p' "$skill")
+  grep -qF 'promotion hits a collision, or the promotion move would overwrite a ratified document' <<< "$stop"
+  grep -q 'never overwrite during promotion' <<< "$stop"
+  refute_grep -q 'a write would overwrite a ratified document' <<< "$stop"
+  grep -q "Only edits that don't change meaning (typos, links, clarifications) go directly into ratified documents" "$skill"
 }
