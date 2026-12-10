@@ -350,7 +350,7 @@ drop_row() {
 @test "workflow selection routes by approved inputs and sends unfinished artifacts back to their own workflow" {
   local skill="$SCRIPT_DIR/SKILL.md"
   grep -qF '| Requirements | The design is approved; or a PRD, TRD or delta is drafted, not yet approved, or the deltas are missing: finish them and their approval. ' "$skill"
-  grep -qF '| User Stories | PRD, TRD and deltas approved, no stories yet; or stories drafted, not yet approved, or without acceptance criteria: finish them. |' "$skill"
+  grep -qF '| User Stories | Needs the PRD, TRD and deltas approved. No stories yet; or stories drafted, not yet approved, or without acceptance criteria: finish them. |' "$skill"
   grep -qF '| BDD Scenarios | Stories approved, with acceptance criteria defined, no scenarios yet; or scenarios drafted, not yet approved: finish their review and approval. |' "$skill"
   # Approved scenarios route to Promotion only, not back to BDD.
   grep -qF '| Promotion | Approved change in `shaping/` (PRD, TRD, stories and scenarios all approved), not yet ratified' "$skill"
@@ -736,19 +736,26 @@ drop_row() {
     ["Downstream comments"]="downstream-comments.md"
     ["Feature tags"]="feature-tags.md"
   )
-  # Workflow names are unique.
-  [ -z "$(cut -d'|' -f2 <<< "$route" | sort | uniq -d)" ] || { echo "duplicate workflow rows" >&2; return 1; }
+  # Trims leading and trailing whitespace, tabs included.
+  trim() { local v="$1"; v="${v#"${v%%[![:space:]]*}"}"; v="${v%"${v##*[![:space:]]}"}"; printf '%s' "$v"; }
+  # A procedure cell holds only complete Markdown links into references/, comma-separated.
+  local one='\[[^][]+\]\(references/[a-z-]+\.md(#[a-z0-9-]+)?\)'
+  local -A seen=()
   while IFS= read -r row; do
     count=$((count + 1))
     # Four cells: workflow, entry condition, gate with its evidence, procedure.
     [ "$(tr -cd '|' <<< "$row" | wc -c)" -eq 5 ] || { echo "not four cells: $row" >&2; return 1; }
     for i in 2 3 4 5; do
-      cell=$(cut -d'|' -f"$i" <<< "$row" | tr -d ' ')
+      cell=$(trim "$(cut -d'|' -f"$i" <<< "$row")")
       [ -n "$cell" ] || { echo "empty cell $i: ${row:0:60}" >&2; return 1; }
     done
-    name=$(cut -d'|' -f2 <<< "$row" | sed 's/^ *//; s/ *$//')
+    # Workflow names are unique once trimmed.
+    name=$(trim "$(cut -d'|' -f2 <<< "$row")")
+    [ -z "${seen[$name]:-}" ] || { echo "duplicate workflow row: $name" >&2; return 1; }
+    seen[$name]=1
     [ -n "${expected[$name]:-}" ] || { echo "unexpected workflow row: $name" >&2; return 1; }
-    procedure=$(cut -d'|' -f5 <<< "$row")
+    procedure=$(trim "$(cut -d'|' -f5 <<< "$row")")
+    grep -qE "^$one(, $one)*\$" <<< "$procedure" || { echo "$name: procedure cell is not a list of complete links: $procedure" >&2; return 1; }
     for link in ${expected[$name]}; do
       grep -qF "](references/$link)" <<< "$procedure" || { echo "$name does not link $link in its procedure cell" >&2; return 1; }
     done
@@ -757,6 +764,7 @@ drop_row() {
     done
   done <<< "$route"
   [ "$count" -eq "${#expected[@]}" ]
+  [ "${#seen[@]}" -eq "${#expected[@]}" ]
   # The catalogs are gone; the route reaches every reference.
   refute_grep -q '^## Reference Files' "$skill"
   refute_grep -q '^## Templates' "$skill"
@@ -779,13 +787,28 @@ drop_row() {
   # The release gate covers both targets: the change and the delivery-plan step.
   grep '^| Release Check |' "$skill" | grep -q 'finds none that holds the change or the step'
   grep -q "the gate passes only when the check exits 0 and that reading finds none that holds it" <<< "$(joined "$REFS/open-questions.md")"
+  # The release gate keeps its owner when merging the implementation PR is the signal.
+  grep '^| Release Check |' "$skill" | grep -qF 'when merging the implementation PR is the ship signal, the implementation workflow runs the Release Check before that merge'
+  # The handoff guide states the same two-part pass, for sending and for the release checks.
+  local handoff sent ship
+  handoff="$REFS/implementation-handoff.md"
+  sent=$(awk '/^## / { on = ($0 == "## When it is sent") } on' "$handoff" | tr -s '\n ' '  ')
+  ship=$(awk '/^## / { on = ($0 == "## The ship signal and the release check") } on' "$handoff" | tr -s '\n ' '  ')
+  [ -n "$sent" ] && [ -n "$ship" ]
+  refute_grep -q "Exit 0 means it can be sent" <<< "$sent"
+  grep -qF "sending also needs the maintainer to read the pending folders' 0.1.0 question tables and find none that holds the change" <<< "$sent"
+  grep -qF "passes only when it exits 0 and the maintainer, reading the pending folders' 0.1.0 question tables by hand, finds none that holds the change or the step" <<< "$ship"
 }
 
 @test "requirements keeps missing or unapproved deltas, and stories need approved deltas" {
   local skill="$SCRIPT_DIR/SKILL.md"
   grep '^| Requirements |' "$skill" | grep -qF 'or a PRD, TRD or delta is drafted, not yet approved, or the deltas are missing: finish them and their approval.'
-  grep '^| User Stories |' "$skill" | grep -qF '| User Stories | PRD, TRD and deltas approved, no stories yet;'
+  # The prerequisite comes before both branches: new stories and finishing drafted ones.
+  grep -qF '| User Stories | Needs the PRD, TRD and deltas approved. No stories yet; or stories drafted, not yet approved, or without acceptance criteria: finish them. |' "$skill"
   refute_grep -q '^| User Stories | PRD and TRD approved' "$skill"
+  grep -qF "Start only once the change's PRD, TRD and deltas are approved. The same prerequisite holds for finishing stories already drafted" "$REFS/user-stories.md"
+  # The approval order names the PRD and TRD, with their deltas, before stories.
+  grep -qF 'Human approval order: the design; the PRD, before the TRD is written; the PRD and TRD, with their deltas, before stories; the stories; then the scenarios.' "$skill"
   grep -qF 'The TRD, and then the deltas, are approved before User Stories starts' "$REFS/requirements.md"
 }
 
@@ -802,7 +825,7 @@ drop_row() {
   grep -q '^| Discovery and Design | Shaping starts: ' "$skill"
   refute_grep -q '^| Discovery and Design | An idea' "$skill"
   grep -qE '^\| Spikes \| A shaping question needs a prototype to answer it, or the user asks for a spike\. \| Run a spike; ' "$skill"
-  # The implementation row links idea discovery directly.
+  # The implementation row tells the agent to run idea discovery; the route-table test checks its link.
   grep '^| Implementation |' "$skill" | grep -q 'Run idea discovery first'
 }
 

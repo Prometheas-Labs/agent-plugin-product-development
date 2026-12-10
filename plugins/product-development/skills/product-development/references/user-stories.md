@@ -2,8 +2,10 @@
 
 ## Inputs
 
+Start only once the change's PRD, TRD and deltas are approved. The same prerequisite holds for finishing stories already drafted: without it, go back to Requirements.
+
 - Approved PRD at `docs/product/shaping/{feature}--{change}/PRD.md` while the change is drafted
-- TRD at `docs/product/shaping/{feature}--{change}/TRD.md` (for technical feasibility context)
+- Approved TRD at `docs/product/shaping/{feature}--{change}/TRD.md` (for technical feasibility context)
 - For an existing feature, also read its feature spec and the stories of shipped behavior in `docs/product/features/{feature}/stories/`
 - Approved, versioned product constitution at `docs/product/constitution.md`
 - Approved, versioned product vision at `docs/product/vision.md`

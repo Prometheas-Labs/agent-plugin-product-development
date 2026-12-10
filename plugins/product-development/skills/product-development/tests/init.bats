@@ -703,10 +703,11 @@ EOF
   local placeholder placeholders table
   placeholders=$(grep -rhoE '\{\{[A-Z_]+\}\}' "$SCRIPT_DIR/templates" | sort -u)
   [ -n "$placeholders" ] || { echo "found no placeholders in the templates" >&2; return 1; }
-  table=$(sed -n '/^## Placeholders$/,/^### What to ask the user$/p' "$guide")
+  # The whole Placeholders section, up to the next H2; each placeholder in a row's first cell.
+  table=$(sed -n '/^## Placeholders$/,/^## /p' "$guide" | grep '^| ')
   [ -n "$table" ]
   for placeholder in $placeholders; do
-    grep -qF "| \`$placeholder\` |" <<< "$table" || { echo "placeholder table misses $placeholder" >&2; return 1; }
+    cut -d'|' -f2 <<< "$table" | grep -qxF " \`$placeholder\` " || { echo "placeholder table misses $placeholder" >&2; return 1; }
   done
   # The resume rule for a missing bundle root stays visible in the router.
   grep '^| Project Setup |' "$SCRIPT_DIR/SKILL.md" | grep -qF 'If only `docs/product/index.md` is missing, Setup stopped before index generation'
