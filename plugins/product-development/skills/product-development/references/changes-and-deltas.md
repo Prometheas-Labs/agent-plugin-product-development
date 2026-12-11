@@ -2,7 +2,7 @@
 
 Load this reference when you shape, promote, check or canonize a change to a feature. It defines the contract for changes and deltas: what a change holds, the delta format, change states, and the overlap and base checks. Where a feature's documents live is in [feature-bundles.md](feature-bundles.md). Terms follow the skill's glossary, [CONTEXT.md](../CONTEXT.md).
 
-You, the agent doing the work, make the checks in this reference. Where a rule says **stop**, apply nothing and go on only once the problem is fixed. Take it to the maintainer when the rule doesn't say how to fix it.
+You, the agent doing the work, make the checks in this reference. Where a rule says **stop**, apply nothing and go on only once the problem is fixed. Take it to the maintainer when the rule says so, when it doesn't say how to fix the problem, or when a [stop condition](../SKILL.md#stop-conditions) applies.
 
 ## What a change is
 

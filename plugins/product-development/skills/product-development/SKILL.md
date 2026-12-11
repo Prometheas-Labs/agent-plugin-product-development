@@ -31,7 +31,7 @@ Each feature has a feature bundle, `docs/product/features/{feature}/`, inside th
 
 - The **feature spec** describes shipped behavior only, and only canonization changes its meaning.
 - A **change** is one bounded addition to or revision of the feature, including its first version. Every PRD and TRD describes a change, and its **deltas** list the spec units it adds, modifies or removes.
-- The **feature log**, `log.md`, records the feature's history and reasons. Change events go there, never in spec prose. The **lineage log**, `features/log.md`, records feature splits, merges and drops, dropped changes, and promotion PRs closed without merging.
+- The **feature log**, `log.md`, records the feature's history and reasons. Change events and their reasons go there, never in spec prose. The **lineage log**, `features/log.md`, records feature splits, merges and drops, dropped changes, and promotion PRs closed without merging.
 
 A change's state comes from its path plus two recorded signals: Idea, Shaping, In review (promotion PR open), Ratified (in `changes/{change}/`), Shipped (still there, with a Shipped entry in the feature log), Canonized (in `changes/archive/`) or Dropped.
 

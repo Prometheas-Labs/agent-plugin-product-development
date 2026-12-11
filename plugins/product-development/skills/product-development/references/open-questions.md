@@ -44,7 +44,7 @@ Each question names what it blocks, in its Blocks cell. Separate several targets
 | `this document` | The document the question is in, such as the delivery plan or a vision companion |
 | `{feature}/{change}` | That change |
 | A document path, such as `roadmap.md` | The whole document |
-| A path and anchor, such as `roadmap.md#invitation-extension` | That step in the delivery plan |
+| A path and anchor, such as `roadmap.md#invitation-extension` | That step, when the document is the delivery plan; otherwise the named heading or anchor |
 
 - **A question that names one of a change's documents**, by `this document` or by path, also holds that change's checks.
 - **A question that blocks a whole document** blocks every step in it. The check on `roadmap.md#broader-rollout` lists the delivery plan's own `this document` questions as well as the questions that name that step.
