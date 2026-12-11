@@ -87,12 +87,12 @@ The change's delta lists everything it carries, as the delta contract requires (
 
 | Carried forward | Delta entry |
 |-----------------|-------------|
-| A requirement that never shipped | `ADDED`, with the next free ID, as canonization does for a deferred addition ([canonization.md](canonization.md#1-coverage-check)). The original ID stays in the archive as provenance. |
+| A requirement that never shipped and has no shipped spec unit to modify | `ADDED`, with the next free ID, as canonization does for a deferred addition ([canonization.md](canonization.md#1-coverage-check)). The original ID stays in the archive as provenance. |
 | A spec unit for which the maintainer ruled that the document was right | `MODIFIED`, with the shipped unit as base text |
 | A story or platform-level scenario file split in step 2, or revised by a ruling that the document was right | `MODIFIED`, with the feature-root file as base text |
 | A story or platform-level scenario file that is not at the feature root | `ADDED` |
 
-Each story and platform-level scenario file sits in the change's `stories/` or `scenarios/` at its feature-root path, so canonization moves it there once it ships.
+Each story and platform-level scenario file sits in the change's `stories/` or `scenarios/` at its feature-root path. Once the change ships, canonization applies each file's reconciled entry ([changes-and-deltas.md](changes-and-deltas.md#reconciling-at-canonization)).
 
 Approval under 0.1.0 doesn't carry over: the change reaches `features/{feature}/changes/` only through its own promotion PR, after its PRD, TRD, stories and scenarios are drafted and approved like any other change. A 0.1.0 PRD still marked as a draft, never approved, is handled the same way.
 

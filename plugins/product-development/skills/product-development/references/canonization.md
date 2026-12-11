@@ -12,7 +12,7 @@ Each project names its ship signal: the event that makes a change live, such as 
 
 When it fires, record a Shipped entry in the feature log, `features/{feature}/log.md`, with the signal and a link to its evidence. If the feature log already has a Shipped entry for the change, reuse it: canonization resumed after a restart never records the signal twice.
 
-Land the entry on the default branch when the signal fires, before canonization starts, in a commit or PR of its own, with the maintainer's approval, as for any write to GitHub. Until it lands, the repository and the board still record the change as Ratified ([board-mapping.md](board-mapping.md)). An agent that picks the work up later reads the state from the log, not a chat.
+Land the entry on the default branch when the signal fires, before canonization starts, in a commit or PR of its own, with the maintainer's approval, as for any write to GitHub. Until it lands, the repository and the board still record the change as Ratified ([board-mapping.md](board-mapping.md)). An agent that picks the work up later reads the state from the log, not a chat ([how to tell the states apart](changes-and-deltas.md#change-states)).
 
 ```markdown
 ## 2027-03-01
@@ -63,9 +63,9 @@ Base the accounting on the evidence the Shipped entry links and on what the impl
 - **Changed:** it went live with a different meaning. A change in meaning needs the maintainer's approval of the text that shipped. An edit that keeps the meaning, such as clearer wording, is not a change.
 - **Deferred:** it did not go live. Each deferred item becomes a shaping item.
 
-**A shaping item** is a shaping document in `shaping/{feature}--{change}/`, with `x-amends: {feature}`, that starts from copies of the deferred text and files and links the archived change. Name the new change for what it delivers. It is shaped, ratified and canonized like any other change; nothing in it is ratified yet. Its delta, once drafted, sets the IDs:
+**A shaping item** is a shaping document in `shaping/{feature}--{change}/`, with `x-amends: {feature}`, that starts from copies of the deferred text and files and links the archived change. Name the new change for what it delivers. It is shaped, ratified and canonized like any other change; nothing in it is ratified yet. Its delta, once drafted, sets the IDs. A deferred spec unit keeps its old ID in the archive as provenance.
 
-- A deferred addition takes the next free ID. Its old ID stays in the archive as provenance, and IDs are never reused ([feature-bundles.md](feature-bundles.md#spec-units)).
+- A deferred addition takes the next free ID, since IDs are never reused ([feature-bundles.md](feature-bundles.md#spec-units)).
 - A deferred modification or removal keeps targeting the existing unit's ID: a deferred revision to `FR-02` still modifies `FR-02`.
 
 Then write the reconciled deltas, the deltas to be applied: leave out deferred units, and give changed units the approved text. Reconcile each story file, scenario file and `DOCUMENT` entry, and each app-local scenario file, as [changes-and-deltas.md](changes-and-deltas.md#reconciling-at-canonization) describes. The ratified deltas stay as they were, for the archive. The reconciled deltas are working copies: the canonization PR shows their effect on the feature spec, its body holds the accounting, and the Canonized log entry records the outcome.

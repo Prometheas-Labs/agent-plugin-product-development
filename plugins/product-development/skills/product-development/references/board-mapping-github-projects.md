@@ -342,7 +342,7 @@ The example product is a shared calendar. Its board, project 7 owned by `example
 Issue #210 (invitation expiry) is on the board at Idea, titled with the idea's ID, `invite-expiry`. The maintainer moves the idea to `docs/product/shaping/shared-calendars--invite-expiry/`, and that commit lands on the default branch. The item becomes a change: the agent proposes retitling issue #210 to `shared-calendars/invite-expiry` and moving it to Shaping.
 
 ```sh
-gh issue edit 210 --title "shared-calendars/invite-expiry"
+gh issue edit 210 --repo "$REPO" --title "shared-calendars/invite-expiry"
 set_spec_state shared-calendars/invite-expiry "Shaping"
 ```
 
@@ -424,7 +424,7 @@ The canonization PR #240 (canonize invite-expiry) merges. The change is in `feat
 
 ```sh
 set_spec_state shared-calendars/invite-expiry "Canonized"
-gh issue close 210 --reason completed
+gh issue close 210 --repo "$REPO" --reason completed
 ```
 
 ### Dropped
@@ -433,7 +433,7 @@ The maintainer withdraws `shared-calendars/recurring-invitations` while it is Ra
 
 ```sh
 set_spec_state shared-calendars/recurring-invitations "Dropped"
-gh issue close 201 --reason "not planned"
+gh issue close 201 --repo "$REPO" --reason "not planned"
 ```
 
 ### Drift
