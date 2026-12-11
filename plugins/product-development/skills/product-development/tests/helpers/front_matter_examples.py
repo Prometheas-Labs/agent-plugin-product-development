@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Parses front matter examples with the YAML loader of scripts/okf-profile.py.
 
-    front_matter_examples.py SKILL_DIR          every example in the skill
-    front_matter_examples.py SKILL_DIR - LABEL  the text on standard input
+    front_matter_examples.py SKILL_DIR
 
 An example is a file in references/*.md or under templates/ that opens with
-'---', or a fenced block in one, nested blocks included, that does. Prints each one that does not parse, and
-the number checked. Exits 1 when any fails, 2 on bad usage.
+'---', or a fenced block in one, nested blocks included, that does. Prints
+each one that does not parse or whose type the profile does not know, and the
+number checked. Exits 1 when any fails, 2 on bad usage.
 """
 
 from __future__ import annotations
@@ -61,19 +61,21 @@ def examples(skill: Path):
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) not in (2, 4) or (len(argv) == 4 and argv[2] != "-"):
+    if len(argv) != 2:
         sys.stderr.write(__doc__)
         return 2
     skill = Path(argv[1])
     profile = load_profile(skill)
-    found = [(argv[3], sys.stdin.read())] if len(argv) == 4 else list(examples(skill))
+    found = list(examples(skill))
     failed = 0
     for label, text in found:
         try:
             block, _ = profile.split_front_matter(text)
             if block is None:
                 raise profile.FrontMatterError("no front matter")
-            profile.parse_front_matter(block)
+            kind = profile.parse_front_matter(block).get("type")
+            if kind is not None and kind not in profile.TYPES:
+                raise profile.FrontMatterError(f"type {kind!r} is not in the closed type list")
         except profile.FrontMatterError as exc:
             failed += 1
             print(f"{label}: {exc}")

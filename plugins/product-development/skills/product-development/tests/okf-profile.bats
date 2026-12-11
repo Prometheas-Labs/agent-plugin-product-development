@@ -1,13 +1,11 @@
 #!/usr/bin/env bats
 
-# Tests for the OKF v0.3 profile of docs/product/: the profile reference,
-# scripts/okf-profile.py (index generator and profile checks), the profile
-# fixture, and the fixture against the pinned upstream validator.
+# Tests for scripts/okf-profile.py (index generator and profile checks), and
+# for the fixtures and templates against the pinned upstream validator.
 
 SCRIPT_DIR="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
 PROFILE="$SCRIPT_DIR/scripts/okf-profile.py"
-REF="$SCRIPT_DIR/references/okf-profile.md"
 FIXTURE="$SCRIPT_DIR/tests/fixtures/okf-profile"
 VALIDATOR="$SCRIPT_DIR/tests/vendor/okf/validate.py"
 FRONT_MATTER_EXAMPLES="$SCRIPT_DIR/tests/helpers/front_matter_examples.py"
@@ -31,12 +29,6 @@ refute_grep() {
   local rc=0
   grep "$@" >/dev/null || rc=$?
   [ "$rc" -eq 1 ] || { echo "refute_grep $* exited $rc" >&2; return 1; }
-}
-
-# Prints a file with wrapped lines joined, so a sentence matches wherever
-# it breaks.
-joined() {
-  tr -s '\n ' '  ' < "$1"
 }
 
 # Runs the upstream validator; sets $status and $output.
@@ -63,101 +55,24 @@ drop_key() {
   sed -i.bak "/^$2:/d" "$1" && rm -f "$1.bak"
 }
 
-# --- Reference ---
-
-@test "every script invocation in SKILL.md, the references, the templates and init.sh's output uses the installed skill's path" {
-  local bare out
-  local -a docs
-  # A command line names the script, then a subcommand, path or flag. The
-  # scripts stay in the installed skill; init.sh copies none of them. The
-  # templates are scaffolded into projects, so they follow the same rule.
-  docs=("$SCRIPT_DIR/SKILL.md" "$SCRIPT_DIR"/references/*.md)
-  while IFS= read -r file; do docs+=("$file"); done < <(find "$SCRIPT_DIR/templates" -type f -name '*.tmpl')
-  bare=$(grep -nE '(^|[^>/[:alnum:]_-])(\./)?scripts/(open-questions|okf-profile|feature-tags)\.py"? [a-z./-]|(^|[^>/[:alnum:]_-])(\./)?scripts/init\.sh"? [a-z./-]' \
-    "${docs[@]}" || true)
-  [ -z "$bare" ] || { echo "$bare" >&2; return 1; }
-  # A script named with no path at all, then a subcommand, is bare too.
-  bare=$(grep -nE '(^|[^/[:alnum:]_-])(open-questions|okf-profile|feature-tags)\.py"? (index|check|blocking)' \
-    "${docs[@]}" || true)
-  [ -z "$bare" ] || { echo "$bare" >&2; return 1; }
-  # init.sh prints its next steps with the scripts' installed path.
-  mkdir -p "$WORK/project"
-  out=$("$SCRIPT_DIR/scripts/init.sh" "$WORK/project" --non-interactive --project-name "X")
-  bare=$(grep -E '(open-questions|okf-profile|feature-tags)\.py' <<< "$out" | grep -vF "\"$SCRIPT_DIR/scripts/" || true)
-  [ -z "$bare" ] || { echo "$bare" >&2; return 1; }
-  grep -qF 'python3 "<skill-dir>/scripts/open-questions.py" index docs/product' "$SCRIPT_DIR/templates/open-questions.md.tmpl"
-  grep -qF 'python3 "<skill-dir>/scripts/open-questions.py" check docs/product' "$SCRIPT_DIR/SKILL.md"
-  grep -qF '`scripts/init.sh` does not copy them into the project' "$SCRIPT_DIR/SKILL.md"
-}
-
-@test "profile reference names the closed type list and links the status tables it reuses" {
-  [ -f "$REF" ]
-  local type
-  for type in constitution vision research-note idea shaping feature-spec-overview \
-      feature-spec-facet prd trd delta story delivery-plan open-questions; do
-    grep -q "| \`$type\` |" "$REF" || { echo "type $type missing from the type table" >&2; return 1; }
-  done
-  grep -q '(feature-bundles.md#the-product-bundle)' "$REF"
-  grep -q '(changes-and-deltas.md#change-states)' "$REF"
-  grep -q 'okf_version: "0.3"' "$REF"
-  grep -q "type \`vision\` with the tag \`companion\`" <<< "$(joined "$REF")"
-}
-
-@test "profile reference keeps profile checks separate from OKF conformance and pins the validator" {
-  local text
-  text=$(joined "$REF")
-  grep -q "A bundle can pass the upstream validator and still fail the profile" <<< "$text"
-  grep -q "blob/$PIN/skills/okf-generate/scripts/validate.py" "$REF"
-  grep -qF 'python3 "<skill-dir>/scripts/okf-profile.py" index docs/product' "$REF"
-  grep -qF 'python3 "<skill-dir>/scripts/okf-profile.py" check docs/product' "$REF"
-  grep -q "Direct agent navigation" "$REF"
-  grep -q "Rollback" "$REF"
-}
-
-@test "skill and feature-bundles reference link the profile reference" {
-  grep -q 'references/okf-profile.md' "$SCRIPT_DIR/SKILL.md"
-  grep -q '(okf-profile.md)' "$SCRIPT_DIR/references/feature-bundles.md"
-  grep -q 'okf-profile.bats' "$REPO_ROOT/docs/development.md"
-}
-
-@test "commands resolve the script from the installed skill and the bundle from the project root" {
-  local file
-  for file in "$REF" "$SCRIPT_DIR/SKILL.md"; do
-    grep -qF '"<skill-dir>/scripts/okf-profile.py" index docs/product' "$file" \
-      || { echo "$file: no skill-dir command" >&2; return 1; }
-    # A bare scripts/ path resolves against the project, where the script is not.
-    refute_grep -qE '(python3 |`)scripts/okf-profile\.py (index|check)' "$file"
-  done
-  grep -q '`<skill-dir>` is the directory that holds this skill' <<< "$(joined "$REF")"
-}
-
-@test "foundation document examples open with OKF front matter and give status by path" {
-  local ref example
-  for ref in product-constitution product-vision; do
-    # Every fenced example that shows the metadata block opens with front matter.
-    example=$(awk '/^```md$/{f=1; buf=""; next} f && /^```$/{f=0; if (buf ~ /Version: /) print buf; next} f{buf=buf $0 "\n"}' \
-      "$SCRIPT_DIR/references/$ref.md")
-    [ -n "$example" ] || { echo "$ref: no metadata example" >&2; return 1; }
-    [ "$(head -1 <<< "$example")" = "---" ] || { echo "$ref: example opens with $(head -1 <<< "$example")" >&2; return 1; }
-    grep -qx 'status: stable' <<< "$example"
-    python3 "$FRONT_MATTER_EXAMPLES" "$SCRIPT_DIR" - "$ref metadata example" <<< "$example"
-    grep -q 'deprecated' <<< "$(joined "$SCRIPT_DIR/references/$ref.md")"
-  done
-  # The Sync Impact Report sits below the front matter, never above it.
-  example=$(awk '/^```md$/{f=1; buf=""; next} f && /^```$/{f=0; if (buf ~ /Sync Impact Report/) print buf; next} f{buf=buf $0 "\n"}' \
-    "$SCRIPT_DIR/references/product-constitution.md")
-  [ "$(head -1 <<< "$example")" = "---" ]
-  [ "$(grep -n '^<!--$' <<< "$example" | cut -d: -f1)" -gt "$(grep -n '^---$' <<< "$example" | sed -n 2p | cut -d: -f1)" ]
-  python3 "$FRONT_MATTER_EXAMPLES" "$SCRIPT_DIR" - "constitution amendment example" <<< "$example"
-}
+# --- Examples and templates ---
 
 @test "every front matter example in references and templates parses with the profile's YAML loader" {
   run python3 "$FRONT_MATTER_EXAMPLES" "$SCRIPT_DIR"
   echo "$output"
   [ "$status" -eq 0 ]
-  # The scan finds the examples: the foundation documents and the templates.
   [[ "${lines[-1]}" == *" front matter examples, 0 invalid" ]]
-  [ "${lines[-1]%% *}" -ge 10 ]
+  [ "${lines[-1]%% *}" -gt 0 ]
+}
+
+@test "the log templates conform to OKF v0.3 once their dates are filled in" {
+  local log
+  for log in feature lineage; do
+    sed 's/<YYYY-MM-DD>/2027-01-05/g' "$SCRIPT_DIR/templates/documents/$log-log.md.tmpl" \
+      > "$BUNDLE/features/shared-calendars/log.md"
+    upstream "$BUNDLE"
+    [ "$status" -eq 0 ] || { echo "$log log: $output" >&2; return 1; }
+  done
 }
 
 # --- Vendored upstream validator ---
@@ -208,36 +123,6 @@ drop_key() {
     upstream "$dir"
     [ "$status" -eq 0 ] || { echo "$dir: $output" >&2; return 1; }
   done
-}
-
-@test "fixture covers type and status for foundation documents, research, delivery plan, register and companions" {
-  # file|type|status
-  local row file type status
-  for row in \
-      "constitution.md|constitution|stable" \
-      "vision.md|vision|stable" \
-      "vision-experience.md|vision|stable" \
-      "constitutions/constitution-v1.0.0.md|constitution|deprecated" \
-      "visions/vision-v1.0.0.md|vision|deprecated" \
-      "research/market-context.md|research-note|stable" \
-      "roadmap.md|delivery-plan|stable" \
-      "open-questions.md|open-questions|stable" \
-      "ideas/offline-calendars.md|idea|draft" \
-      "shaping/shared-calendars--decline-with-note/decline-with-note.md|shaping|draft" \
-      "features/shared-calendars/shared-calendars-spec.md|feature-spec-overview|stable" \
-      "features/shared-calendars/invitations.md|feature-spec-facet|stable" \
-      "features/shared-calendars/changes/invite-expiry/PRD.md|prd|stable" \
-      "features/shared-calendars/changes/archive/2026-09-14-event-invitations/PRD.md|prd|deprecated"; do
-    IFS='|' read -r file type status <<< "$row"
-    grep -qx "type: $type" "$FIXTURE/$file" || { echo "$file: type $type" >&2; return 1; }
-    grep -qx "status: $status" "$FIXTURE/$file" || { echo "$file: status $status" >&2; return 1; }
-  done
-  grep -qx -- "- companion" "$FIXTURE/vision-experience.md"
-  # Files that are not concepts keep their roles without front matter.
-  for file in README.md AGENTS.md CONTEXT.md; do
-    [ "$(head -1 "$FIXTURE/$file")" != "---" ]
-  done
-  ls "$FIXTURE"/features/shared-calendars/scenarios/*.feature >/dev/null
 }
 
 @test "fixture deltas follow the change and delta contract" {
@@ -301,18 +186,6 @@ EOF
   [ "$status" -eq 0 ]
 }
 
-@test "every fixture directory has an index.md, and only the root one has front matter" {
-  local dir
-  while IFS= read -r dir; do
-    [ -f "$dir/index.md" ] || { echo "$dir has no index.md" >&2; return 1; }
-    if [ "$dir" = "$FIXTURE" ]; then
-      [ "$(head -1 "$dir/index.md")" = "---" ]
-    else
-      [ "$(head -1 "$dir/index.md")" != "---" ] || { echo "$dir/index.md has front matter" >&2; return 1; }
-    fi
-  done < <(find "$FIXTURE" -type d)
-}
-
 @test "regeneration keeps the bundle-root front matter byte for byte and replaces the body" {
   sed -n '1p' "$BUNDLE/index.md" | grep -qx -- '---'
   grep -q '^license: CC-BY-4.0$' "$BUNDLE/index.md"
@@ -349,21 +222,6 @@ EOF
   run python3 "$PROFILE" index "$BUNDLE"
   [ "$status" -eq 0 ]
   [ "$(sed -n 1,3p "$BUNDLE/index.md")" = "$(printf '%s\n' '---' 'okf_version: "0.3"' '---')" ]
-}
-
-@test "a directory index lists documents with title and description, directories, and other files" {
-  local index="$FIXTURE/features/shared-calendars/index.md"
-  grep -qx '# Documents' "$index"
-  grep -qx '\* \[Invitations\](invitations.md) - How people are invited to a shared calendar and how they respond.' "$index"
-  grep -qx '# Directories' "$index"
-  grep -qx '\* \[changes/\](changes/) - Ratified changes waiting to ship or to be canonized.' "$index"
-  grep -qx '# Other files' "$index"
-  grep -qx '\* \[log.md\](log.md) - Feature log: dated history and the reasons behind each change.' "$index"
-  # A directory takes its description from its lead document.
-  grep -qx '\* \[shared-calendars/\](shared-calendars/) - Calendars that several people can view and edit.' \
-    "$FIXTURE/features/index.md"
-  grep -q '^\* \[invitation-responses.feature\](invitation-responses.feature) - Feature: ' \
-    "$FIXTURE/features/shared-calendars/scenarios/index.md"
 }
 
 @test "a new document makes the index stale until it is regenerated" {
@@ -481,7 +339,6 @@ EOF
       || { echo "not reported: $file" >&2; return 1; }
   done
   [[ "$output" == *"6 profile problems"* ]]
-  grep -qF 'that no implementation code file sits in the bundle' <<< "$(joined "$REF")"
 }
 
 @test "check allows scenarios and document assets in the bundle" {

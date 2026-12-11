@@ -1,6 +1,6 @@
 # Fixture: modernizing a feature folder written with 0.1.0
 
-The worked example in `references/modernization.md`, as files. `tests/modernization.bats` checks the converted result against the start state.
+The worked example in `references/modernization.md`, as files. `tests/modernization.bats` runs `scripts/okf-profile.py` and `scripts/open-questions.py` on the converted result.
 
 | Directory | What it holds |
 |-----------|---------------|

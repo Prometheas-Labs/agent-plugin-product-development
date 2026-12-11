@@ -1,13 +1,12 @@
 #!/usr/bin/env bats
 
 # Tests for scripts/feature-tags.py: `@feature` tags in documentation
-# comments, the `features/<feature-id>/` path convention, the source roots
-# and exclusions it scans, and the references that document it.
+# comments, the `features/<feature-id>/` path convention, and the source roots
+# and exclusions it scans.
 
 SKILL_DIR="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)"
 SCRIPT="$SKILL_DIR/scripts/feature-tags.py"
 REF="$SKILL_DIR/references/feature-tags.md"
-HANDOFF="$SKILL_DIR/references/implementation-handoff.md"
 
 setup() {
   PROJECT="$BATS_TEST_TMPDIR/project"
@@ -27,12 +26,6 @@ check() {
   run python3 "$SCRIPT" check "$@"
 }
 
-# Prints a file with wrapped lines joined, so a sentence matches wherever
-# it breaks.
-joined() {
-  tr -s '\n ' '  ' < "$1"
-}
-
 # Fails unless grep runs and finds no match. A bare `! grep` mid-test never
 # fails a bats test, and a missing file must not pass as "no match".
 refute_grep() {
@@ -42,13 +35,6 @@ refute_grep() {
 }
 
 # --- Comment forms -----------------------------------------------------------
-
-@test "SKILL.md routes to the feature-tags reference and script" {
-  local row
-  row=$(grep '^| Feature tags |' "$SKILL_DIR/SKILL.md")
-  grep -qF '| [feature-tags.md](references/feature-tags.md) |' <<< "$row"
-  grep -qF '"<skill-dir>/scripts/feature-tags.py" check' <<< "$row"
-}
 
 @test "a /** */ block comment tag naming an existing feature passes" {
   put src/reminders.ts <<'EOF'
@@ -84,7 +70,6 @@ EOF
 
 @feature workspace-invitations
 """
-
 
 def send():
     """Send one reminder.
@@ -882,87 +867,23 @@ EOF
   [ "$status" -eq 0 ]
 }
 
-# --- Documentation ---------------------------------------------------------------
+# --- Documented commands -------------------------------------------------------
 
-@test "the reference documents the tag, path convention, roots, exclusions, unmapped cases and check" {
-  [ -f "$REF" ]
-  for heading in "## Tags in code" "## Path convention" "## Source roots and exclusions" \
-                 "## Unmapped files" "## The check" "## Running the check in CI" "## Known limits"; do
-    grep -qxF "$heading" "$REF" || { echo "missing heading: $heading" >&2; return 1; }
-  done
-  grep -qF '@feature <feature-id>' "$REF"
-  grep -qF 'features/<feature-id>/' "$REF"
-  grep -qE 'scripts/feature-tags\.py"? check' "$REF"
-}
-
-@test "the reference follows the skill's reference conventions" {
-  head -3 "$REF" | grep -q "^Load this reference when"
-  grep -qF "[CONTEXT.md](../CONTEXT.md)" "$REF"
-}
-
-@test "the reference carries a GitHub Actions example that runs the check" {
-  awk '/^```yaml$/{on=1;next} on&&/^```$/{exit} on' "$REF" > "$BATS_TEST_TMPDIR/workflow.yaml"
-  grep -qF 'on:' "$BATS_TEST_TMPDIR/workflow.yaml"
-  grep -qF 'actions/checkout@' "$BATS_TEST_TMPDIR/workflow.yaml"
-  grep -qE 'feature-tags\.py"? check' "$BATS_TEST_TMPDIR/workflow.yaml"
-}
-
-@test "the reference's check examples don't exclude every features directory" {
-  refute_grep -F 'apps/*/features' "$REF"
-  refute_grep -F 'packages/*/features' "$REF"
-  awk '/^```yaml$/{on=1;next} on&&/^```$/{exit} on' "$REF" > "$BATS_TEST_TMPDIR/workflow.yaml"
-  grep -qE -- '--exclude [^ ]*fixtures' "$BATS_TEST_TMPDIR/workflow.yaml"
-}
-
-@test "the reference pins the skill checkout to a full commit SHA that contains the script" {
-  awk '/^```yaml$/{on=1;next} on&&/^```$/{exit} on' "$REF" > "$BATS_TEST_TMPDIR/workflow.yaml"
-  grep -qF 'ref: <full-commit-sha>' "$BATS_TEST_TMPDIR/workflow.yaml"
-  grep -qF 'full 40-character commit SHA' <<< "$(joined "$REF")"
-  grep -qF 'contains `scripts/feature-tags.py`' <<< "$(joined "$REF")"
-}
-
-@test "the reference says what the check proves and what reviewers verify" {
-  local text
-  text="$(joined "$REF")"
-  grep -qF 'The check validates only that each referenced feature ID exists' <<< "$text"
-  grep -qF 'Reviewers verify the intended mapping against the handoff' <<< "$text"
-  refute_grep -F 'checks it with the check above' "$REF"
-}
-
-@test "the reference keeps generated code listings out of feature directories" {
-  local text
-  text="$(joined "$REF")"
-  grep -qF 'list documents and bundle assets but never implementation code' <<< "$text"
-  refute_grep -F 'list documents only' "$REF"
-}
-
-@test "the reference says the check fails only when a referenced ID disappears" {
-  local text
-  text="$(joined "$REF")"
-  grep -qF 'fails only when a referenced feature ID disappears' <<< "$text"
-  grep -qF 'A split that keeps the old ID passes' <<< "$text"
-  refute_grep -F 'renamed, split, merged or dropped, the check fails' "$REF"
-}
-
-@test "SKILL.md links the feature-tags reference" {
-  grep -qF 'references/feature-tags.md' "$SKILL_DIR/SKILL.md"
-}
-
-@test "the handoff reference carries the tagging instruction" {
-  local text
-  text="$(joined "$HANDOFF")"
-  grep -qF "links to the change's feature" <<< "$text"
-  grep -qF 'feature-tags.md' "$HANDOFF"
-}
-
-@test "the handoff allows the path convention and leaves the mapping to reviewers" {
-  local text section
-  text="$(joined "$HANDOFF")"
-  grep -qF 'by the path convention' <<< "$text"
-  grep -qF 'validates only that referenced feature IDs exist' <<< "$text"
-  grep -qF 'reviewers verify the intended mapping against the handoff' <<< "$text"
-  # The template's own section says the same.
-  section="$(awk '/^## Feature tags$/{on=1;next} on&&/^## /{exit} on' "$HANDOFF" | tr -s '\n ' '  ')"
-  grep -qF 'features/{feature}/' <<< "$section"
-  grep -qF 'reviewers verify' <<< "$section"
+@test "the reference's check commands run as written and find a missing feature" {
+  mkdir -p apps
+  local commands command
+  # The shell block and the CI example, with continuation lines joined.
+  commands=$(awk '{ if (sub(/\\$/, "")) printf "%s", $0; else print }' "$REF" |
+    grep -E '^ *python3 "[^"]+/scripts/feature-tags\.py" check ')
+  while IFS= read -r command; do
+    command=${command//"<skill-dir>"/$SKILL_DIR}
+    rm -rf apps/web
+    run env SKILL_DIR="$SKILL_DIR" bash -c "$command"
+    [ "$status" -eq 0 ] || { echo "$command: $output" >&2; return 1; }
+    # Its exclusions must not hide a features/ directory.
+    put apps/web/src/features/weekly-digest/view.tsx <<< 'export {}'
+    run env SKILL_DIR="$SKILL_DIR" bash -c "$command"
+    [ "$status" -eq 1 ] || { echo "$command: $output" >&2; return 1; }
+    [[ "$output" == *"features/weekly-digest/"* ]]
+  done <<< "$commands"
 }

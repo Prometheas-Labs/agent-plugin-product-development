@@ -9,4 +9,4 @@ The worked example in `references/changes-and-deltas.md` ("Worked example: two p
 | `rebased/decline-with-note/` | `decline-with-note`'s delta rebased onto `FR-03` as `invite-expiry` left it, as confirmed by the maintainer at canonization. |
 | `expected/shared-calendars/` | The bundle after both canonizations. `FR-03` keeps both changes' edits, the stories and scenarios sit at the feature root, and the archive holds both changes with their deltas as ratified. |
 
-The test compares everything except `log.md`, whose entries the canonization workflow writes. A separate test checks that each log runs in date order and that the expected log only appends to the start log.
+The test compares everything except `log.md`, whose entries the canonization workflow writes.
