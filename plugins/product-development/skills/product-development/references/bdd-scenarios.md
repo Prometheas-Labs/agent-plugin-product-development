@@ -15,7 +15,9 @@ A writing sub-agent receives these inputs and this reference, and returns the `.
 ## Output Locations
 
 **Platform-level scenarios** (surface-neutral behavioral contracts):
-Platform-level scenarios are drafted with their change in `shaping/` and move with it into `docs/product/features/{feature}/changes/{change}/scenarios/` when the promotion PR merges. They stay in the change until it is canonized, which moves them to `docs/product/features/{feature}/scenarios/` at the feature root. The feature root holds only scenarios of shipped behavior.
+Platform-level scenarios are drafted with their change in `shaping/` and move with it into `docs/product/features/{feature}/changes/{change}/scenarios/` when the promotion PR merges. They stay in the change until it is canonized. The feature root, `docs/product/features/{feature}/scenarios/`, holds only scenarios of shipped behavior.
+
+Canonization moves a file that shipped as ratified to the feature root. When the file changed, was rebased or shipped only in part, canonization writes the text from its reconciled delta entry there instead, and the change's own file stays in the archived change. A deferred file stays there too ([Reconciling at canonization](changes-and-deltas.md#reconciling-at-canonization)).
 
 Every platform-level scenario file the change adds or revises is a whole-file unit with its own entry in the change's deltas: `ADDED` for a file new to the feature root, `MODIFIED` for a revised one, with the shipped file as base text. To revise a shipped scenario file, put the new version in the change's `scenarios/` under the same name. A scenario file is one spec unit, so the overlap and base checks catch two changes that revise it at once. See `references/changes-and-deltas.md`.
 

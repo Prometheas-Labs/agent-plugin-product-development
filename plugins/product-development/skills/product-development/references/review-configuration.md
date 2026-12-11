@@ -14,6 +14,8 @@ Review passes are optional automated checks that run at a gate before human revi
 
 If no review passes are configured for a gate, the gate is human-only.
 
+The settings only choose which automated passes assist at a gate. They never make the promotion review optional: every promotion PR is reviewed against the checklist in [promotion-review.md](promotion-review.md), whatever is configured ([ratification.md](ratification.md#1-prepare-the-promotion-pr)).
+
 ## Where configuration lives
 
 Configuration lives in two locations, with project-level overriding user-level:
@@ -37,7 +39,6 @@ reviews = ["traceability-audit", "coderabbit:review"]
 
 [workflows]
 use_subagents = true      # Delegate heavy writing to sub-agents
-prd_before_trd = true     # Human approves PRD before TRD
 ```
 
 ### AGENTS.md
@@ -59,4 +60,4 @@ Project-level `settings.toml` overrides user-level per-key. Project-level `AGENT
 
 ### No configuration
 
-If neither config location exists, the skill runs with defaults: human-only gates, no automated review passes, sub-agents used at the agent's discretion based on context size.
+If neither config location exists, the skill runs with defaults: human-only gates, no automated review passes, sub-agents used at the agent's discretion based on context size. The promotion review still runs.

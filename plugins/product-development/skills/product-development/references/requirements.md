@@ -73,7 +73,7 @@ The PRD and the TRD each end with an `## Open Questions` section holding this ta
 |----|----------|----------------|--------|------------|-------------|----------|
 | <a name="oq-1"></a>OQ-1 | [The undecided choice or unchecked assumption] | design / implementation / release / none yet | this change | research / spike / maintainer decision / measurement after shipping | — | — |
 
-A question about the whole product goes in `docs/product/open-questions.md` instead. An answered question leaves the table. Its answer goes into the PRD, TRD or delta of the change that settles it, and into an ADR or a Decision entry in the feature log only when no change record holds it ([When a question is answered](open-questions.md#when-a-question-is-answered)).
+A question about the whole product goes in `docs/product/open-questions.md` instead. An answered question leaves the table. Its answer goes into the PRD, TRD or delta of the change that settles it. Use an ADR or a Decision entry in the feature log only when no change record holds the answer ([When a question is answered](open-questions.md#when-a-question-is-answered)).
 
 ### Constitution alignment check
 

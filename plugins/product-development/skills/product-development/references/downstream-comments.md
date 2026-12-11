@@ -40,4 +40,4 @@ Once the maintainer approves a comment and it is posted:
 - If it records a decision the bundle needs, link it from the change's provenance record.
 - If it is where the maintainer approved a deferral, it can also go in that row's dated **Approval** cell, as `YYYY-MM-DD, [comment](<url>)`.
 
-An active deferral's **Deferred to** links the target's row in the bundle, never a comment. A deferral to work outside `docs/product/` still names a target row inside it, such as a step in the delivery plan, and the validator refuses anything else ([open-questions.md](open-questions.md#deferral)).
+An active deferral's **Deferred to** links the target's row in the bundle, never a comment. A deferral to work outside `docs/product/` still names a target row inside it, such as a step in the delivery plan, and the validator refuses anything else ([open-questions.md](open-questions.md#deferral)). Once the target is answered, [When a question is answered](open-questions.md#when-a-question-is-answered) says which rows to remove and how to rewrite an archived one.

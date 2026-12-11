@@ -62,7 +62,7 @@ Apply only what the maintainer approves.
 
 ### 6. Tell downstream owners
 
-When the ruling affects work that someone else owns later, such as another feature's change or an issue in another repository, draft a comment for that owner ([downstream-comments.md](downstream-comments.md)). A target inside `docs/product/` gets a deferral row instead.
+When the ruling affects work that someone else owns later, such as an issue in this or another repository, draft a comment for that owner ([downstream-comments.md](downstream-comments.md)). A target inside `docs/product/` gets a deferral row instead.
 
 ### 7. Regenerate and continue
 

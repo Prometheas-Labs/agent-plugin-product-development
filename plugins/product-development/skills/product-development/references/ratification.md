@@ -29,7 +29,7 @@ Run these before the promotion PR is opened, and put each result in its body. Ru
 
    The check passes when the command exits 0. On exit 1, do this before the PR is opened: fix any error it reports, such as an invalid table, link or target. Work through any questions it lists with the maintainer ([open-question-triage.md](open-question-triage.md)). Then run it again.
 
-   While feature folders written with 0.1.0 await modernization, exit 0 is not enough. Run the check with `--pending`, and the maintainer also reads those folders' question tables and triages any question that might hold the change ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)).
+   While feature folders written with 0.1.0 await modernization, exit 0 is not enough. Run the check with `--pending`. It passes only when the command exits 0 and the maintainer has read the question tables in each of those folders' `PRD.md` and `TRD.md` and found no question that still holds the change. The maintainer triages any that might ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)).
 4. **Everything else still open.** Preparation also reports anything else that is still open, so the maintainer ratifies knowing what remains. List the change's open implementation-level and release-level questions in the PR body:
 
    ```bash

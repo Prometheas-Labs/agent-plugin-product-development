@@ -43,14 +43,14 @@ The maintainer moves an idea to `shaping/` when they start shaping it. A PRD is 
 5. Draft `PRD.md`, then `TRD.md`, then the deltas under `deltas/`, in `docs/product/shaping/{feature}--{change}/`.
 6. Add user stories under `docs/product/shaping/{feature}--{change}/stories/` and platform-level scenarios under `docs/product/shaping/{feature}--{change}/scenarios/`.
 7. Write surface-specific scenarios under `apps/{surface}/docs/features/{feature}/scenarios/` before promotion.
-8. Run the overlap check and the design-level open-questions check, and show the maintainer the promotion PR's body.
-9. With the maintainer's approval, open the promotion PR, which moves the change into `docs/product/features/{feature}/changes/{change}/` and lists each app-local scenario file the change adds or changes. If the destination already exists, stop and ask instead of overwriting.
+8. Prepare the promotion PR with the product-development skill's ratification workflow (`references/ratification.md` in the installed skill). Run the collision check first: if the destination already exists, stop and ask instead of overwriting. Then run the overlap check, the design-level open-questions check and the promotion review, and show the maintainer the promotion PR's body.
+9. With the maintainer's approval, open the promotion PR, which moves the change into `docs/product/features/{feature}/changes/{change}/` and lists each app-local scenario file the change adds or changes.
 10. Run the overlap check and the design-level open-questions check again just before the promotion PR merges. Its merge ratifies the change.
 11. Once the promotion PR merges, draft the handoff. Send it once the implementation-level open-questions check passes; filing it as the implementation issue waits for the maintainer's approval. Implementation starts only once the handoff has been sent.
 12. Step definitions are created during implementation under the relevant app.
 13. Before the project's ship signal fires, run the release-level open-questions check on the change. Before a delivery-plan step is executed, run it on the step.
 14. When the ship signal fires, land a Shipped entry in the feature log on the default branch.
-15. Then canonize the change with the product-development skill's canonization workflow (`references/canonization.md` in the installed skill): reconcile the deltas with what shipped, run the base check on the reconciled deltas, apply the reconciled deltas to the feature spec, move the story and scenario files they list to the feature root and archive the change under `changes/archive/`.
+15. Then canonize the change with the product-development skill's canonization workflow (`references/canonization.md` in the installed skill): reconcile the deltas with what shipped, run the base check on the reconciled deltas, apply the reconciled deltas to the feature spec, move or write each story and platform-level scenario file they list at the feature root, as its outcome says, and archive the change under `changes/archive/` with the files that did not move. "Reconciling at canonization" in the installed skill's `references/changes-and-deltas.md` says which files move and which are written.
 
 ## Specification evolution
 
