@@ -7,18 +7,21 @@ Rules:
   - relative links and heading anchors resolve
   - SKILL.md reaches every file under references/ by links
   - SKILL.md has a name, a description and a router's size
-  - each document template opens with the front matter okf-profile.py checks
+  - each document template passes okf-profile.py's document check
   - every open-questions table has the columns open-questions.py reads
   - a command runs a shipped script by its installed path
 
 Prints one `file:line: message` per finding and exits 1 when there is any.
-Links, anchors and tables are read with open-questions.py's own functions, so
-the linter and the script agree on them. Python standard library only.
+It reads links, anchors and tables with open-questions.py's own functions and
+front matter with okf-profile.py's, so it agrees with the scripts. Like
+okf-profile.py, it needs PyYAML.
 """
 
 import importlib.util
 import re
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 PLUGIN = "plugins/product-development"
@@ -27,26 +30,35 @@ MAX_CHARS, MAX_LINES = 20_000, 120
 
 CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
 BARE_COMMAND = re.compile(
-    r"\b(?:python3|bash|sh) \"?(?:\./)?(?:scripts/)?(?:(?:open-questions|okf-profile|feature-tags)\.py|init\.sh)\b"
+    r"(?:\b(?:python3|bash|sh) \"?(?:\./)?|(?<![\w./])\./)(?:scripts/)?(?:(?:open-questions|okf-profile|feature-tags)\.py|init\.sh)\b"
 )
 
 sys.dont_write_bytecode = True
-_script = Path(__file__).resolve().parents[1] / "skills/product-development/scripts/open-questions.py"
-_spec = importlib.util.spec_from_file_location("open_questions", _script)
-oq = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(oq)
+
+
+def load_script(name):
+    path = Path(__file__).resolve().parents[1] / "skills/product-development/scripts" / name
+    spec = importlib.util.spec_from_file_location(path.stem.replace("-", "_"), path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+oq, okf = load_script("open-questions.py"), load_script("okf-profile.py")
 
 
 def links(text):
     """Yield (line number, href) for each relative link outside code. An href
-    with a <placeholder> is an example, not a link."""
+    such as <link>, with no path or anchor in the brackets, is a placeholder."""
     lines = [""] * len(text.splitlines())
     for number, line in oq.content_lines(text):
         lines[number - 1] = CODE_SPAN.sub(lambda m: "x" * len(m[0]), line)
     body, refs = "\n".join(lines), oq.references(text)
     for match in oq.REF_LINK.finditer(body):
-        href = oq.link_href(match, refs)
-        if href and not oq.EXTERNAL.match(href) and not href.startswith(("/", "<")):
+        href = oq.link_href(match, refs) or ""
+        if href.startswith("<"):
+            href = href.strip("<>") if re.search(r"[./#]", href) else ""
+        if href and not oq.EXTERNAL.match(href) and not href.startswith("/"):
             yield body.count("\n", 0, match.start()) + 1, href
 
 
@@ -60,37 +72,37 @@ def check_links(path, text):
             findings.append((path, number, f"link {href}: no such file"))
             continue
         linked.add(target)
-        if anchor and (target.is_dir() or anchor not in oq.anchors(target.read_text(encoding="utf-8"))):
+        if anchor and target.suffix == ".md" and anchor not in oq.anchors(target.read_text(encoding="utf-8")):
             findings.append((path, number, f"link {href}: no such heading or anchor"))
     return findings, linked
 
 
-def front_matter(text):
-    """Return the top-level keys of a front matter block, or None without one."""
-    lines = text.splitlines()
-    if lines[:1] != ["---"] or "---" not in lines[1:]:
-        return None
-    pairs = (line.partition(":") for line in lines[1 : lines.index("---", 1)] if line[:1].isalpha())
-    return {key: value.strip() for key, _, value in pairs}
-
-
-def check_front_matter(path, text, required):
-    """required maps each key to its value, or to None for any value."""
-    keys = front_matter(text)
-    if keys is None:
-        return [(path, 1, "no front matter block")]
-    findings = []
-    for key, want in required.items():
-        value = keys.get(key, "")
-        if not value or (want and value != want):
-            findings.append((path, 1, f"front matter needs {key}: {want or '<text>'}"))
-        elif value[0] not in "\"'" and (": " in value or " #" in value):
-            findings.append((path, 1, f"front matter {key} needs quotes: YAML reads ': ' and ' #' as syntax"))
-    return findings
+def check_template(path):
+    """Run the profile check on a document template, at a path that gives its
+    status: a delta is written in shaping/, the others are stable."""
+    kind = path.name.removesuffix(".md.tmpl")
+    with tempfile.TemporaryDirectory() as work:
+        bundle = Path(work).resolve()
+        document = bundle / ("shaping" if kind == "delta" else "") / f"{kind}.md"
+        document.parent.mkdir(exist_ok=True)
+        shutil.copyfile(path, document)
+        problems = [problem.partition(": ")[2] for problem in okf.check_document(bundle, document)]
+        if not problems and okf.front_matter(document)["type"] != kind:
+            problems = [f"type is not '{kind}'"]
+    return [(path, 1, problem) for problem in problems]
 
 
 def check_skill(path, text, linked):
-    findings = check_front_matter(path, text, {"name": path.parent.name, "description": None})
+    findings = []
+    try:
+        keys = okf.front_matter(path) or {}
+    except okf.FrontMatterError as exc:
+        findings.append((path, 1, str(exc)))
+    else:
+        if keys.get("name") != path.parent.name:
+            findings.append((path, 1, f"front matter name is not {path.parent.name}"))
+        if okf.blank(keys.get("description")) or not isinstance(keys["description"], str):
+            findings.append((path, 1, "front matter description is missing or not a string"))
     if len(text) > MAX_CHARS:
         findings.append((path, 1, f"{len(text)} characters; at most {MAX_CHARS}"))
     if len(text.splitlines()) > MAX_LINES:
@@ -135,9 +147,7 @@ def lint(root):
         kind = path.name.removesuffix(".md.tmpl")
         # AGENTS.md, README.md and the logs are not OKF concepts.
         if kind not in ("AGENTS", "README") and not kind.endswith("-log"):
-            required = {"type": kind, "title": None, "description": None}
-            required["status"] = "draft" if kind == "delta" else "stable"
-            findings += check_front_matter(path, path.read_text(encoding="utf-8"), required)
+            findings += check_template(path)
     path = skill / "SKILL.md"
     return findings + check_skill(path, path.read_text(encoding="utf-8"), linked)
 

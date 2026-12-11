@@ -40,6 +40,18 @@ expect_finding() {
   expect_finding "references/second.md:8: link gone.md"
 }
 
+@test "a link to a missing file in angle brackets fails, and a placeholder link passes" {
+  echo 'See [gone](<gone.md>) and [one](<link>).' >> "$SKILL/references/second.md"
+  expect_finding "references/second.md:8: link gone.md"
+}
+
+@test "a link with a fragment to a file that is not Markdown passes" {
+  printf '\377\000' > "$SKILL/references/flow.png"
+  echo 'See [the flow](flow.png#xywh=0,0,9,9).' >> "$SKILL/references/second.md"
+  run python3 "$LINT" "$ROOT"
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+}
+
 @test "a link to a renamed heading fails" {
   sed -i.bak 's/^## Only section$/## Renamed section/' "$SKILL/references/second.md"
   expect_finding "references/first.md:5: link second.md#only-section"
@@ -60,17 +72,25 @@ expect_finding() {
 
 @test "SKILL.md front matter that is missing a key or is not valid YAML fails" {
   sed -i.bak 's/^description: .*/description: Use it for: features./' "$SKILL/SKILL.md"
-  expect_finding "SKILL.md:1: front matter description"
+  expect_finding "SKILL.md:1: front matter is not valid YAML"
   sed -i.bak '/^description: /d' "$SKILL/SKILL.md"
-  expect_finding "SKILL.md:1: front matter needs description"
+  expect_finding "SKILL.md:1: front matter description is missing"
 }
 
-@test "a document template without the front matter the profile check reads fails" {
+@test "a document template that fails the profile check's own rules fails" {
   local template="$SKILL/templates/documents/vision.md.tmpl"
-  sed -i.bak 's/^status: stable$/status: draft/' "$template"
-  expect_finding "templates/documents/vision.md.tmpl:1: front matter needs status: stable"
+  # Quoting a value changes nothing; a number is not a title.
+  sed -i.bak 's/^status: stable$/status: "stable"/' "$template"
+  run python3 "$LINT" "$ROOT"
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+  sed -i.bak 's/^title: .*/title: 42/' "$template"
+  expect_finding "templates/documents/vision.md.tmpl:1: title is not a string"
+  sed -i.bak 's/^title: .*/title: Vision/; s/^status: .*/status: draft/' "$template"
+  expect_finding "templates/documents/vision.md.tmpl:1: status 'draft'"
+  sed -i.bak 's/^type: .*/type: prd/; s/^status: .*/status: stable/' "$template"
+  expect_finding "templates/documents/vision.md.tmpl:1: type is not 'vision'"
   echo '# Vision' > "$template"
-  expect_finding "templates/documents/vision.md.tmpl:1: no front matter"
+  expect_finding "templates/documents/vision.md.tmpl:1: no type"
 }
 
 @test "an open-questions table with other columns fails, in a code block too" {
@@ -81,7 +101,9 @@ expect_finding() {
 @test "a command that runs a shipped script by a bare path fails" {
   echo 'Run `python3 scripts/okf-profile.py check docs/product`.' >> "$SKILL/references/second.md"
   expect_finding "references/second.md:8:"
-  sed -i.bak 's|python3 scripts/okf-profile.py|python3 "<skill-dir>/scripts/okf-profile.py"|' "$SKILL/references/second.md"
+  sed -i.bak 's|python3 scripts/okf-profile.py|./scripts/okf-profile.py|' "$SKILL/references/second.md"
+  expect_finding "references/second.md:8:"
+  sed -i.bak 's|./scripts/okf-profile.py|python3 "<skill-dir>/scripts/okf-profile.py"|' "$SKILL/references/second.md"
   run python3 "$LINT" "$ROOT"
   [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
 }
