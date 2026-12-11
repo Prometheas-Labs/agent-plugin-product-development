@@ -29,7 +29,9 @@ The maintainer moves an idea to `shaping/` when they start shaping it. A PRD is 
 - Every PRD must include a constitution alignment check against every current principle or standard in `./constitution.md` and a vision alignment check against `./vision.md`.
 - Every TRD must reference its corresponding PRD.
 - Every write to GitHub waits for the maintainer's approval: opening a PR, filing an issue, posting a comment, moving a board card. Show the exact content first.
-- Record each open question in the open-questions table of the one document it concerns, with its blocking level, what it blocks and how it will be answered. Product-wide questions go in `./open-questions.md`. Research notes are immutable: a question about a research note's evidence goes in `./open-questions.md` or in the change it concerns, never in the note. Regenerate its index in the same PR that adds, defers, answers or moves a question.
+- Record each open question in the open-questions table of the one document it concerns, with its blocking level, what it blocks and how it will be answered. Product-wide questions go in `./open-questions.md`.
+- Research notes are immutable: a question about a research note's evidence goes in `./open-questions.md` or in the change it concerns, never in the note.
+- Regenerate the index in `./open-questions.md` in the same PR that adds, defers, answers or moves a question.
 - Use the existing feature directories as examples: `calendar-sharing/`, `event-reminders/`.
 
 ## When adding a new feature
@@ -41,14 +43,18 @@ The maintainer moves an idea to `shaping/` when they start shaping it. A PRD is 
 5. Draft `PRD.md`, then `TRD.md`, then the deltas under `deltas/`, in `docs/product/shaping/{feature}--{change}/`.
 6. Add user stories under `docs/product/shaping/{feature}--{change}/stories/` and platform-level scenarios under `docs/product/shaping/{feature}--{change}/scenarios/`.
 7. Write surface-specific scenarios under `apps/{surface}/docs/features/{feature}/scenarios/` before promotion.
-8. Run the overlap check and the design-level open-questions check, and show the maintainer the promotion PR's body. With the maintainer's approval, open the promotion PR, which moves the change into `docs/product/features/{feature}/changes/{change}/` and lists each app-local scenario file it adds or changes. Run the overlap check and the design-level open-questions check again just before it merges. Its merge ratifies the change. If the destination already exists, stop and ask instead of overwriting.
-9. Once the promotion PR merges, draft the handoff. Send it once the implementation-level open-questions check passes; filing it as the implementation issue waits for the maintainer's approval. Implementation starts only once the handoff has been sent.
-10. Step definitions are created during implementation under the relevant app.
-11. Before the project's ship signal fires, run the release-level open-questions check on the change; before a delivery-plan step is executed, run it on the step. When the ship signal fires, land a Shipped entry in the feature log on the default branch, then canonize the change with the product-development skill's canonization workflow (`references/canonization.md` in the installed skill): reconcile the deltas with what shipped, run the base check on the reconciled deltas, apply the reconciled deltas to the feature spec, move the story and scenario files they list to the feature root and archive the change under `changes/archive/`.
+8. Run the overlap check and the design-level open-questions check, and show the maintainer the promotion PR's body.
+9. With the maintainer's approval, open the promotion PR, which moves the change into `docs/product/features/{feature}/changes/{change}/` and lists each app-local scenario file the change adds or changes. If the destination already exists, stop and ask instead of overwriting.
+10. Run the overlap check and the design-level open-questions check again just before the promotion PR merges. Its merge ratifies the change.
+11. Once the promotion PR merges, draft the handoff. Send it once the implementation-level open-questions check passes; filing it as the implementation issue waits for the maintainer's approval. Implementation starts only once the handoff has been sent.
+12. Step definitions are created during implementation under the relevant app.
+13. Before the project's ship signal fires, run the release-level open-questions check on the change. Before a delivery-plan step is executed, run it on the step.
+14. When the ship signal fires, land a Shipped entry in the feature log on the default branch.
+15. Then canonize the change with the product-development skill's canonization workflow (`references/canonization.md` in the installed skill): reconcile the deltas with what shipped, run the base check on the reconciled deltas, apply the reconciled deltas to the feature spec, move the story and scenario files they list to the feature root and archive the change under `changes/archive/`.
 
 ## Specification evolution
 
-A change to requirements, stories or scenarios is drafted in `docs/product/shaping/{feature}--{change}/` and ratified by a promotion PR, like a new feature. Only edits that don't change meaning (typos, links, clarifications) go directly into ratified documents. PRDs and TRDs have no changelog: each feature's `log.md` records its history and reasons, and `features/log.md` records feature splits, merges and drops, dropped changes, and promotion PRs closed without merging. For evolution strategies per artifact type, consult the product-development methodology documentation (installed at `.agents/local-skills/product-development/docs/METHODOLOGY.md` or `.agents/skills/product-development/docs/METHODOLOGY.md`).
+A change to requirements, stories or scenarios is drafted in `docs/product/shaping/{feature}--{change}/` and ratified by a promotion PR, like a new feature. Only edits that don't change meaning (typos, links, clarifications) go directly into ratified documents. PRDs and TRDs have no changelog: each feature's `log.md` records its history and reasons, and `features/log.md` records feature splits, merges and drops, dropped changes, and promotion PRs closed without merging. For evolution strategies per artifact type, consult the product-development skill's methodology (`docs/METHODOLOGY.md` in the installed skill).
 
 ## Project conventions
 

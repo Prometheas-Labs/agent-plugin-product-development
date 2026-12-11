@@ -32,7 +32,10 @@ apps/{surface}/docs/features/{feature}/scenarios/
 └── ...
 ```
 
-Write surface-specific scenarios with the change, before promotion. The change accounts for app-local scenario files separately: it lists each one it adds or changes in the `## App-local scenario files` section of the relevant delta, with the file's base text when it existed before the change, and the promotion PR lists them too ([changes-and-deltas.md](changes-and-deltas.md#app-local-scenario-files)). If canonization defers one, the canonization PR restores it from that base text, or deletes it when the change added it and there is no base to restore.
+Write surface-specific scenarios with the change, before promotion. The change accounts for app-local scenario files separately ([changes-and-deltas.md](changes-and-deltas.md#app-local-scenario-files)):
+
+- The `## App-local scenario files` section of the relevant delta lists each one the change adds or changes, with the file's base text when it existed before the change.
+- The promotion PR lists them too.
 
 **Step definitions** (test automation, always app-local):
 ```
@@ -85,7 +88,7 @@ Feature: {Feature name from PRD}
 - **Acceptance criteria map to scenarios.** Each acceptance criterion from a user story should have at least one corresponding scenario.
 - **Tag surface-specific scenarios.** Use `@mobile`, `@tv`, `@web` tags at the Feature or Scenario level for surface-specific files.
 - **Preserve foundation constraints.** Add scenario coverage for constitutional behaviors when relevant, and do not weaken `MUST` or `MUST NOT` language.
-- **Preserve vision intent.** Scenario language should continue to reflect the approved target users, value proposition, and surface expectations.
+- **Preserve vision intent.** Scenario language should continue to reflect the approved vision's spirit, who it is for and the problems it solves, and the surface expectations in its companion documents.
 
 ### Example: Platform-level scenario
 

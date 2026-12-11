@@ -48,9 +48,17 @@ Recommend one, concisely, with the reason:
 
 Apply only what the maintainer approves.
 
-- **Answered:** write the answer in its one home, the PRD, TRD or delta of the change that settles it. An ADR or a Decision entry in the feature log is the home only when no change record holds it. Then remove the row and apply the register's cleanup in the same PR ([open-questions.md](open-questions.md#homes)): a deferred question is answered at its target, at the end of its chain, and every row deferred to it, directly or through other rows, goes too, so no row is left deferred to a removed row. A linked row in the change archive stays as history; rewrite its **Deferred to** cell to keep the original destination as plain text and link the answer's home. A choice of technology follows [tech-decisions.md](tech-decisions.md); a claim about a law, regulation or standard follows [compliance-research.md](compliance-research.md). An answer that changes the meaning of a ratified document is a revision of the change, drafted in `shaping/` ([changes-and-deltas.md](changes-and-deltas.md#changing-a-ratified-change)).
-- **Kept open:** set its **Blocking level** and **Resolution** cells.
-- **Deferred:** a deferral is recorded, needs maintainer approval, and names where the question went. Fill **Deferred to** with a link to the target's row and **Approval** with the date and where the maintainer approved it. Create the target row with its back-link, creating the target document if it doesn't exist yet ([open-questions.md](open-questions.md#deferral)). An approved deferral satisfies the current check.
+**Answered.** Write the answer in its one home and clean up the rows, all in one PR, with the steps in [When a question is answered](open-questions.md#when-a-question-is-answered). They cover the rows deferred to this one and any linked row in the change archive. Some answers follow another reference as well:
+
+| The answer | Follow |
+|------------|--------|
+| Chooses a technology | [tech-decisions.md](tech-decisions.md) |
+| Makes a claim about a law, regulation or standard | [compliance-research.md](compliance-research.md) |
+| Changes the meaning of a ratified document | [Changing a ratified change](changes-and-deltas.md#changing-a-ratified-change): it is a revision of the change, drafted in `shaping/`, not an edit to the ratified document |
+
+**Kept open.** Set its **Blocking level** and **Resolution** cells.
+
+**Deferred.** A deferral needs the maintainer's approval. Record it with the steps in [Deferral](open-questions.md#deferral): the target's row with its back-link, and the original row's **Deferred to** and **Approval** cells. An approved deferral satisfies the current check.
 
 ### 6. Tell downstream owners
 

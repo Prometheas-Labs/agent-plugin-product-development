@@ -22,7 +22,7 @@ The document templates in `templates/documents/` are not part of setup: later wo
 
 ### When Setup runs, and how it resumes
 
-Setup runs once per project. Skip it only when every scaffold file exists, `docs/product/README.md`, `docs/product/AGENTS.md`, `docs/product/ideas/AGENTS.md`, `docs/product/shaping/AGENTS.md`, `docs/product/features/AGENTS.md` and `docs/product/open-questions.md`, and so does the bundle root, `docs/product/index.md`.
+Setup runs once per project. Skip it only when all six scaffold files in the table above exist, and so does the bundle root, `docs/product/index.md`.
 
 - If a scaffold file is missing, for example after an interrupted run, re-run `"<skill-dir>/scripts/init.sh" .` from the project root. It never overwrites, so it fills only the gaps.
 - If only `docs/product/index.md` is missing, Setup stopped before index generation, for example because `python3` lacks PyYAML and `okf-profile.py` exited 2: resume there with a `python3` that has PyYAML ([Post-initialization](#post-initialization)).
@@ -87,26 +87,21 @@ If the user doesn't have examples yet, the defaults are reasonable placeholders 
 
 After running the script:
 
-1. Generate the OKF indexes from the project root, both after agent orchestration and after standalone execution. They include the bundle root, `docs/product/index.md`, which declares `okf_version: "0.3"`; without it the profile check fails ([okf-profile.md](okf-profile.md#indexes)). The script prints this step instead of running it, because `okf-profile.py` needs PyYAML and, on a rerun over feature folders written with 0.1.0, must name them with `--pending` ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)):
+1. Generate the OKF indexes from the project root, however you ran the script. They include the bundle root, `docs/product/index.md`, which declares `okf_version: "0.3"`; without it the profile check fails ([okf-profile.md](okf-profile.md#indexes)).
 
    ```bash
    python3 "<skill-dir>/scripts/okf-profile.py" index docs/product
    python3 "<skill-dir>/scripts/okf-profile.py" check docs/product
    ```
 
-   On a project upgrading from 0.1.0, run only `index` here. Its constitution and vision have no front matter until the modernization guide's setup adds it, and its feature folders are still in the 0.1.0 layout, so the check fails until then. After that step, regenerate the indexes and then run the check, both with one `--pending` for each feature folder not yet converted; the front matter moves the constitution and vision into the root index, so the earlier index is stale ([modernization.md](modernization.md#how-it-runs)).
+   The script prints this step instead of running it, because `okf-profile.py` needs PyYAML, and a rerun over feature folders written with 0.1.0 must name each with `--pending`. Setup is unfinished until `docs/product/index.md` exists, even with every scaffold file in place.
 
-   Run them with a `python3` that has PyYAML: the project's dev shell if it provides one, a virtual environment with PyYAML installed, or `nix-shell -p 'python3.withPackages (ps: [ ps.pyyaml ])'`. Without PyYAML, `okf-profile.py` exits 2 and writes nothing. Setup is unfinished until `docs/product/index.md` exists, even with every scaffold file in place; the route in `SKILL.md` resumes it at this step.
+   - **PyYAML.** Run both commands with a `python3` that has it: the project's dev shell if it provides one, a virtual environment with PyYAML installed, or `nix-shell -p 'python3.withPackages (ps: [ ps.pyyaml ])'`. Without PyYAML, `okf-profile.py` exits 2 and writes nothing.
+   - **A project upgrading from 0.1.0.** Run only `index` here, with one `--pending` for each feature folder written with 0.1.0 ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)). The check fails until the modernization guide's setup adds front matter to the constitution and vision. After that step, regenerate the indexes, because the front matter moves both documents into the root index, and then run the check. Give both commands one `--pending` for each feature folder not yet converted ([modernization.md](modernization.md#how-it-runs)).
 
-2. Review the generated files and adjust wording if needed
-3. Run the Product Constitution workflow before the Product Vision workflow
-4. Create and approve versioned `docs/product/constitution.md` through the Constitution Grill (use the immutable + supersede evolution strategy)
-5. Run the Product Vision workflow before the first PRD
-6. Create approved, versioned `docs/product/vision.md` through the Vision Grill (use the immutable + supersede evolution strategy)
-7. Draft the first PRD, in `docs/product/shaping/`, only after the Foundation Gate passes
+2. Review the generated files and adjust wording if needed.
+3. Create and approve versioned `docs/product/constitution.md` through the Constitution Grill ([product-constitution.md](product-constitution.md#constitution-grill-workflow)).
+4. Then create approved, versioned `docs/product/vision.md` through the Vision Grill ([product-vision.md](product-vision.md#vision-grill-workflow)).
+5. Draft the first PRD, in `docs/product/shaping/`, only after the Foundation Gate passes: both documents exist, approved and with version metadata. The gate blocks drafting a PRD, not ideas or shaping. Ideas, discovery and design exploration may happen before it passes.
 
-When running the Constitution Grill or Vision Grill, prefer `grill-with-docs` if it is installed. If it is missing, notify the user up front, recommend installing it for doc-aware interrogation, and continue with the built-in fallback only if the user declines installation or asks to proceed.
-
-The constitution is not generated by the initialization script because governance principles require human approval. The vision is not scaffolded because it requires project-specific interrogation through the Vision Grill. These documents are the foundation that all PRDs reference, so they should be written deliberately rather than scaffolded.
-
-The Foundation Gate blocks drafting a PRD, not ideas or shaping. Ideas, discovery and design exploration may happen before it passes, but the first Requirements PRD cannot start until `docs/product/constitution.md` is approved with version metadata and approved, versioned `docs/product/vision.md` exists.
+The script scaffolds neither foundation document. Governance principles require human approval, and the vision requires project-specific interrogation.

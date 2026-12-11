@@ -23,7 +23,7 @@ First feature PRD work is blocked until both foundation documents exist and are 
 - `docs/product/constitution.md` — approved product governance principles with version metadata.
 - `docs/product/vision.md` — approved, versioned product north star.
 
-Do not draft the first feature PRD while either document is missing, unapproved, or unversioned. The Foundation Gate blocks drafting a PRD, not ideas or shaping. Clear requirements may skip brainstorming only after the Foundation Gate passes; they still need an approved shaping document before Requirements.
+Do not draft the first feature PRD while either document is missing, unapproved, or unversioned. The Foundation Gate blocks drafting a PRD, not ideas or shaping.
 
 Run the Vision workflow after Product Constitution approval. The vision must reconcile against the approved constitution and cannot weaken constitutional principles.
 
@@ -59,7 +59,12 @@ Continue with the fallback workflow only if the user declines installation or ex
    The synthesis holds the provenance: who said what, and where. With the user's approval it is saved as a research note. Its labels never appear in the vision, and its open questions go to the open-questions register.
 4. Ask only for information that cannot be reasonably discovered from repo evidence. Ask one question at a time.
 5. Draft candidate vision material from the evidence and interview answers.
-6. Steer material that belongs outside the core to its own document as it comes up: ship order to the delivery plan, market context and evidence to a research note, surface experience, architecture direction and business goals to a companion document, governing rules to the constitution, and unresolved items to the open-questions register. Tell the user where each piece goes. The core keeps only its six parts.
+6. As material that belongs outside the core comes up, steer it to its own document and tell the user where each piece goes. The core keeps only its six parts.
+   - Ship order: the delivery plan.
+   - Market context and evidence: a research note.
+   - Surface experience, architecture direction and business goals: a companion document.
+   - Governing rules: the constitution.
+   - Unresolved items: the open-questions register.
 7. Run a source-evidence pass. If evidence is thin, label the item as an assumption instead of inventing certainty.
 8. Run a red-team review that challenges target users, problem framing, differentiation, principles, what the product is not, the north-star metric, business constraints, and assumptions.
 9. Revise the draft and present the vision, its companion documents, research notes, register entries, the research synthesis, red-team findings, and any proposed side-effect docs for user ratification.
@@ -118,7 +123,10 @@ tags:
 ---
 ```
 
-A companion opens with a link back to the vision and must agree with it. A companion is not versioned with the vision: the maintainer approves each change to it, and a change that would contradict the core waits for a new vision version. Architecture direction that engineering owns goes in engineering docs outside `docs/product/`, such as ADRs, which the vision links as external links. A constraint that is a governing rule goes in the constitution through a constitution amendment (`references/product-constitution.md`).
+- A companion opens with a link back to the vision and must agree with it.
+- A companion is not versioned with the vision: the maintainer approves each change to it. A change that would contradict the core waits for a new vision version.
+- Architecture direction that engineering owns goes in engineering docs outside `docs/product/`, such as ADRs, which the vision links as external links.
+- A constraint that is a governing rule goes in the constitution through a [constitution amendment](product-constitution.md#amendment-behavior).
 
 The delivery plan, `docs/product/roadmap.md` (type `delivery-plan`), is the product's intended order of what ships, with the conditions each step must meet. It holds no tasks or owners. Each step is a `##` heading, so a release-level open question can name the step by path and anchor, such as `roadmap.md#invitation-expiry`:
 
@@ -206,9 +214,30 @@ A vision written to the earlier eleven-part anatomy, or one that has grown into 
 
 "What the product is not" is new. Draft it from the old vision's exclusions and non-goals, and ask the maintainer for anything missing. Add the Decided label to each statement the maintainer confirms as settled.
 
-If the old vision has an Open Questions table, move each live question to the register, `docs/product/open-questions.md`, as a new row with the register's next never-issued ID, or to the document it now concerns. Keep each row's Blocks targets, except `this document`: in the vision it meant the vision, and in the new home it would name that document instead. Replace it with what the question holds, such as `vision.md`, a change as `{feature}/{change}` or a delivery-plan step, and ask the maintainer when that is unclear. Rebase the row's outgoing relative links so they resolve from its new document, and point a bare `#oq-N` link, which meant a row in the vision, at that question's new row. Update every link that pointed at `vision.md#oq-N`, such as a `Deferred from` back-link, to the new row, and run `python3 "<skill-dir>/scripts/open-questions.py" index docs/product` from the project root in the same PR, where `<skill-dir>` is the directory that holds this skill's `SKILL.md`, with one `--pending` for each feature folder written with 0.1.0 that awaits modernization ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)). The archived copy keeps its table as history: the script leaves snapshot tables out of the index and the checks, so a question there no longer blocks anything.
+### Moving its open questions
 
-Present the slimmed vision together with its companions, research notes, delivery plan and register entries, and show where each part of the old vision went, so nothing is dropped without the maintainer seeing it. The maintainer approves the slimmed vision as a new version, and the old one stays archived under `docs/product/visions/`, following the version rules below: a split that keeps the strategic meaning is a minor version, and one in which the maintainer changes direction is a major version. Moving a constraint into the constitution is a constitution amendment, approved separately through the Product Constitution workflow.
+If the old vision has an Open Questions table, do this for each live question in it, all in the same PR:
+
+1. Move the question to the register, `docs/product/open-questions.md`, as a new row with the register's next never-issued ID, or to the document it now concerns.
+2. Keep the row's Blocks targets, except `this document`: in the vision it meant the vision, and in the new home it would name that document instead. Replace it with what the question holds, such as `vision.md`, a change as `{feature}/{change}` or a delivery-plan step. Ask the maintainer when that is unclear.
+3. Rebase the row's outgoing relative links so they resolve from its new document. Point a bare `#oq-N` link, which meant a row in the vision, at that question's new row.
+4. Update every link that pointed at `vision.md#oq-N`, such as a `Deferred from` back-link, to the new row.
+
+Then regenerate the index from the project root, in that PR. Give the command one `--pending` for each feature folder written with 0.1.0 that awaits modernization ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)). `<skill-dir>` is the directory that holds this skill's `SKILL.md`.
+
+```bash
+python3 "<skill-dir>/scripts/open-questions.py" index docs/product
+```
+
+The old vision's archived copy keeps its table as history: the script leaves snapshot tables out of the index and the checks, so a question there no longer blocks anything.
+
+### Approving the split
+
+Present the slimmed vision together with its companions, research notes, delivery plan and register entries. Show where each part of the old vision went, so nothing is dropped without the maintainer seeing it.
+
+The maintainer approves the slimmed vision as a new version, and the old one stays archived under `docs/product/visions/`. A split that keeps the strategic meaning is a minor version. One in which the maintainer changes direction is a major version ([Versioning and approval](#versioning-and-approval)).
+
+Moving a constraint into the constitution is a constitution amendment, approved separately through the Product Constitution workflow.
 
 ## Versioning and approval
 
@@ -243,8 +272,9 @@ Version rules:
 - Pivots supersede prior approved versions; they do not silently rewrite history.
 - Immutable approved copies live under `docs/product/visions/vision-vX.Y.Z.md`.
 - `docs/product/vision.md` is the current pointer containing the latest approved version. Its `Snapshot:` line links this version's archived immutable copy; its `Supersedes:` line links the previous version's copy, or says `None`.
-- When superseding, archive the old approved version, update supersession metadata, and then update `docs/product/vision.md` to the new approved version.
-- A snapshot sits one directory down from `vision.md`, so rebase each relative link in the copy when you create it: `research/…` becomes `../research/…`, `roadmap.md` becomes `../roadmap.md`, and a link into `visions/` loses that prefix. Set the copy's `status` to `deprecated`, as the OKF profile requires for history (`references/okf-profile.md`). This is a manual step: no script checks links in a snapshot, so a stale snapshot link never fails a check.
+- When superseding, make sure the old approved version has its archived copy, and then update `docs/product/vision.md` to the new approved version, its `Supersedes:` line included. Never edit the old copy to point forward.
+
+When you create a copy, rebase each relative link in it, because it sits one directory down from `vision.md`: `research/…` becomes `../research/…`, `roadmap.md` becomes `../roadmap.md`, and a link into `visions/` loses that prefix. Do this by hand: no script checks links in a snapshot, so a stale snapshot link never fails a check.
 
 The source guide describes the product vision as a living document. In this skill, the immutable-plus-supersede strategy overrides that language for approved strategic meaning. The vision can evolve, but approved strategic meaning changes through versioned supersession.
 

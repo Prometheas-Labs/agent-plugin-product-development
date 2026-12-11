@@ -104,6 +104,7 @@ Version: 1.0.0
 Status: Approved
 Approved: YYYY-MM-DD
 Supersedes: None
+Archived copy: [constitution-v1.0.0](constitutions/constitution-v1.0.0.md)
 ```
 
 OKF `status` follows the path, not the approval: the current `docs/product/constitution.md` is `stable`, and every immutable copy in `docs/product/constitutions/` is `deprecated`, the copy of the current version included. Write each copy with `status: deprecated`; the body's `Status: Approved` line still records its approval.
@@ -118,7 +119,8 @@ Version rules:
 - Governance changes supersede prior approved versions; they do not silently rewrite history.
 - Immutable approved copies live under `docs/product/constitutions/constitution-vX.Y.Z.md`.
 - `docs/product/constitution.md` is the current pointer containing the latest approved version and a link to the archived immutable copy.
-- The archived copy sits one directory down, so rebase each relative link in it to resolve from `constitutions/`: `vision.md` becomes `../vision.md`, and a link into `constitutions/` loses that prefix. Set the copy's `status` to `deprecated`, as the OKF profile requires for history (`references/okf-profile.md`). This is a manual step: no script checks links in a snapshot, so a stale snapshot link never fails a check.
+
+When you create a copy, rebase each relative link in it to resolve from `constitutions/`, because it sits one directory down: `vision.md` becomes `../vision.md`, and a link into `constitutions/` loses that prefix. Do this by hand: no script checks links in a snapshot, so a stale snapshot link never fails a check.
 
 ## Amendment behavior
 
