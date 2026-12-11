@@ -148,7 +148,6 @@ reviews = ["traceability-audit", "coderabbit:review"]
 
 [workflows]
 use_subagents = true
-prd_before_trd = true
 ```
 
 Available review types:
@@ -156,7 +155,7 @@ Available review types:
 | Review | What it checks |
 | --- | --- |
 | `constitution-check` | PRD/TRD alignment with project governance principles |
-| `traceability-audit` | Every requirement is covered by a story; every story by a scenario |
+| `traceability-audit` | Every functional requirement is covered by a story; every story by a scenario |
 | `coderabbit:review` | General document quality via CodeRabbit |
 | Any skill name | Runs the named skill as a review pass |
 
