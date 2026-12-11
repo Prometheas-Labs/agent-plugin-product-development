@@ -4,7 +4,7 @@ Load this reference when you record, defer, answer or check an open question in 
 
 An open question is an unchecked assumption or an undecided choice. Record it in the one document it concerns, with what it blocks and how it will be answered. Every question carries a blocking level, so a question that stops ratification looks different from one that can wait until after launch.
 
-This reference defines what the checks read. The ratification and handoff workflows run them, and [open-question-triage.md](open-question-triage.md) says how the maintainer works through the questions they find.
+This reference defines what the checks read. The ratification and handoff workflows run the design-level and implementation-level checks, and [the release check](#the-release-check) is below. [open-question-triage.md](open-question-triage.md) says how the maintainer works through the questions they find.
 
 ## What each question records
 
@@ -188,7 +188,7 @@ python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product {feature}/
 python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product roadmap.md#<step> --level release
 ```
 
-- The check passes when the command exits 0. On exit 1, work through the listed questions with the maintainer ([open-question-triage.md](open-question-triage.md)), then run it again.
+- The check passes when the command exits 0. On exit 1, fix any error it reports, such as an invalid table, link or target. Work through any questions it lists with the maintainer ([open-question-triage.md](open-question-triage.md)). Then run it again.
 - When a delivery-plan step fires a change's ship signal, both checks must pass.
 - Whoever fires the ship signal runs the check, on the current tree. When merging the implementation PR is the ship signal, the implementation workflow runs it before that merge.
 - While feature folders written with 0.1.0 await modernization, exit 0 is [not enough](#while-modernization-is-in-progress).
@@ -217,7 +217,7 @@ What the commands do with `--pending`:
 | A row in a table still in the 0.1.0 format | Skipped |
 | A valid row in a pending folder | Counts: it is indexed, and `blocking` sees it |
 | A question link, or a Blocks target that names a document, between a pending folder and anything outside the pending folders, in either direction | Checked |
-| A question link or Blocks target between pending folders, or within one | Not checked |
+| A question link or Blocks target between pending folders, or within one | Not validated where it stands. A link that a valid row puts in the generated index must still resolve, or `index` and `check` refuse to run. |
 
 The commands refuse, with exit status 2, a `--pending` that names a folder not in the 0.1.0 layout. That is a folder with a feature overview, `{feature}-spec.md`, or a `changes/` directory, one with no `PRD.md`, or one whose `PRD.md` or `TRD.md` has front matter. `scripts/okf-profile.py` takes the same `--pending` ([okf-profile.md](okf-profile.md#checks)).
 

@@ -13,7 +13,7 @@ The handoff gives the implementation workflow:
 - **The affected feature spec** ([below](#affected-feature-spec)).
 - **Answers since ratification:** each answer the maintainer approved after the merge, with the question it answers.
 - **The foundation documents:** the approved constitution and vision, with their versions.
-- **The project's ship signal** and any open release-level questions, with the release checks that must pass before the signal fires.
+- **The project's ship signal** and any open release-level questions, with the release checks that must pass before the signal fires: the change's, and the step's when a delivery-plan step fires it.
 - **Boundaries:** the non-goals and boundaries from the PRD's provenance record, so the implementation workflow knows what to leave alone.
 - **The tagging instruction:** new code for the change links to the change's feature by an `@feature` tag, or by the path convention for a file that can't hold a comment, such as an asset. Code for a feature-qualified delta links to the target feature ([feature-tags.md](feature-tags.md#tagging-new-code)). The feature-tag check validates only that referenced feature IDs exist, so reviewers verify the mapping against the handoff.
 
@@ -73,7 +73,7 @@ Questions can be added after the draft was written, so run the implementation-le
    python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product {feature}/{change} --level implementation
    ```
 
-   It fails on any open `design`, `implementation` or `none yet` question that names the change without an approved deferral ([open-questions.md](open-questions.md#blocking-level)). On exit 1, work through the listed questions with the maintainer ([open-question-triage.md](open-question-triage.md)), then run it again.
+   It fails on any open `design`, `implementation` or `none yet` question that names the change without an approved deferral ([open-questions.md](open-questions.md#blocking-level)). On exit 1, fix any error it reports, such as an invalid table, link or target. Work through any questions it lists with the maintainer ([open-question-triage.md](open-question-triage.md)). Then run it again.
 
    While feature folders written with 0.1.0 await modernization, run it with `--pending`. Exit 0 is then not enough: the maintainer must also read those folders' question tables ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)).
 2. Add the answers approved since the draft.
@@ -84,7 +84,7 @@ Questions can be added after the draft was written, so run the implementation-le
    ```
 
    When a delivery-plan step fires the ship signal, list the questions from the step's check too ([open-questions.md](open-questions.md#the-release-check)).
-4. With the maintainer's approval, give the handoff to the implementation workflow, for example by filing it as the implementation issue. Filing the issue, posting downstream comments and moving board cards each need the maintainer's approval, whichever workflow does them (`SKILL.md`, GitHub Writes).
+4. Give the handoff to the implementation workflow, for example by filing it as the implementation issue. Filing the issue, posting downstream comments and moving board cards each need the maintainer's approval, whichever workflow does them (`SKILL.md`, GitHub Writes).
 
 ## The ship signal and the release check
 

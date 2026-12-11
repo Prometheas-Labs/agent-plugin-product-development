@@ -129,7 +129,7 @@ Never write a delta for a reserved `index.md` or `log.md`. If canonization finds
 - A story or scenario file it adds sits in the change under `{feature-id}/stories/` or `{feature-id}/scenarios/`.
 - Checks and reports name a unit in another feature with its feature, such as `calendar-links/FR-01`, and a change in another feature the same way, such as `calendar-links/link-expiry`.
 
-List each story and scenario file the change adds or revises in the delta of the facet whose behavior it covers. Template: `templates/documents/delta.md.tmpl`.
+List each story and platform-level scenario file the change adds or revises in the delta of the facet whose behavior it covers. Template: `templates/documents/delta.md.tmpl`.
 
 ### Format
 
@@ -143,7 +143,7 @@ A delta has up to five sections. `DOCUMENT` comes first and `App-local scenario 
 | `## REMOVED` | One `###` per unit | `Base text:` and the unit as it stood when the delta was written |
 | `## App-local scenario files` | One `###` per file | See [App-local scenario files](#app-local-scenario-files) |
 
-An entry's heading is the unit's ID, or a whole-file unit's path relative to the feature root.
+Under `ADDED`, `MODIFIED` and `REMOVED`, an entry's heading is the unit's ID, or a whole-file unit's path relative to the feature root.
 
 **Whole-file units** hold less, because the file in the change's `stories/` or `scenarios/` is the new text. An `ADDED` file's entry is only its heading. A `MODIFIED` file's entry holds only `Base text:`, as a `REMOVED` one does. At canonization a reconciled entry may carry the file's text as well ([Reconciling at canonization](#reconciling-at-canonization)).
 
@@ -255,10 +255,10 @@ The overlap check compares these paths too.
 
 The shaping item a deferral creates starts from the file at the promotion PR's merge commit.
 
-**Check before you restore, delete or rewrite a file.** If a check fails, stop, and the maintainer reconciles the file.
+**Check before you restore, delete or rewrite a file.** If a check fails at canonization, stop, and the maintainer reconciles the file.
 
 1. For every such file: it still reads as it did at the merge commit, `git show <merge-sha>:<path>`. If it doesn't, another change has edited it since.
-2. For a deferral: the recorded base text equals the file at the merge commit's first parent, and a file you would delete is absent there. Otherwise the base is stale, and putting it back would undo another change's revision.
+2. For a deferral, or a dropped Ratified change: the recorded base text equals the file at the merge commit's first parent, and a file you would delete is absent there. Otherwise the base is stale, and putting it back would undo another change's revision.
 
 **Dropping a Ratified change** undoes its app-local edits in the drop PR, since the promotion PR made them on the default branch. For each file the ratified deltas list:
 
@@ -290,7 +290,7 @@ features/shared-calendars/
 
 ### Reconciling at canonization
 
-Canonization accounts for each story and scenario file, as it does for each requirement, and writes the outcome into the reconciled deltas ([canonization.md](canonization.md#1-coverage-check)). "Carries text" below means `Text:` for an added file and `New text:` for a revised one.
+Canonization accounts for each story and platform-level scenario file, as it does for each requirement, and writes the outcome into the reconciled deltas ([canonization.md](canonization.md#1-coverage-check)). "Carries text" below means `Text:` for an added file and `New text:` for a revised one.
 
 | Outcome | Entry in the reconciled delta | At the feature root | The change's own file |
 |---------|-------------------------------|---------------------|-----------------------|
@@ -300,7 +300,7 @@ Canonization accounts for each story and scenario file, as it does for each requ
 | Partly shipped | Carries only the shipped scenarios as text | Written from that text | Stays in the archived change, for the shaping item |
 | Deferred | Dropped | Unchanged | Stays in the archived change; the shaping item starts from a copy |
 
-- **A scenario file is one whole-file unit**, whatever its scenarios' outcomes. If every scenario in it is deferred, the file is deferred. If only some are, it is partly shipped.
+- **A platform-level scenario file is one whole-file unit**, whatever its scenarios' outcomes. If every scenario in it is deferred, the file is deferred. If only some are, it is partly shipped.
 - **Never move the change's own file when its entry carries text.** That would publish the expectation that did not ship.
 - **Rebase** a revised file that fails the base check because its feature-root version drifted, usually when another change canonized an edit to it. The maintainer confirms any change in meaning.
 - **Split a story the same way** when only some of its acceptance criteria shipped.
@@ -338,7 +338,7 @@ Compare units by feature and ID: `FR-01` in `shared-calendars` and `FR-01` in `c
 - is added with an ID the receiving feature's spec or change archive already uses;
 - is a whole-file unit, or an app-local scenario path, that another change also touches.
 
-Put the report in the promotion PR, or one line saying that no overlap was found:
+Report to the maintainer in the promotion PR, with this table or one line saying that no overlap was found:
 
 ```markdown
 | Unit | This change | Other change | Other change's state |

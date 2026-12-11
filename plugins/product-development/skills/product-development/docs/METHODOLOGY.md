@@ -33,7 +33,7 @@ A feature lives in its own feature bundle, `docs/product/features/{feature}/`, i
 - The **feature spec**, a feature overview plus facet specs, describes shipped behavior only, in durable tense ([feature-bundles.md](../references/feature-bundles.md#feature-spec)).
 - A **change** is one bounded addition to or revision of a feature, including its first version. Every PRD and TRD describes a change ([changes-and-deltas.md](../references/changes-and-deltas.md)).
 - A change's **deltas** list the spec units it adds, modifies or removes. Each modified or removed unit records its base text.
-- A **spec unit** is an independently changeable section of the feature spec with a stable ID, such as `FR-12` invitation expiry or `MEM-02` membership status transitions, or a whole scenario file. A story file that a change adds or revises is handled the same way.
+- A **spec unit** is an independently changeable section of the feature spec with a stable ID, such as `FR-12` invitation expiry or `MEM-02` membership status transitions, or a whole platform-level scenario file. A story file that a change adds or revises is handled the same way.
 - **Canonization** makes a shipped change part of the feature spec ([canonization.md](../references/canonization.md)).
 - The **feature log** records each feature's dated history and reasons. The **lineage log** records feature splits, merges and drops, dropped changes, and promotion PRs closed without merging.
 
@@ -79,15 +79,11 @@ Two changes to one feature can be in flight together. Two checks keep the second
 
 The document is never modified after approval. When the specification must change, a new version supersedes it.
 
-**Mechanism:** The new document includes a header indicating what it supersedes. The old document receives a header indicating what supersedes it. Both remain in the repository for historical reference.
+**Mechanism:** Each approved version has an immutable copy, in `docs/product/constitutions/` or `docs/product/visions/`. `constitution.md` and `vision.md` hold the latest approved version. The new version's `Supersedes:` line names the version it replaces; nobody edits the old copy to point forward. Both remain in the repository for historical reference. The version rules are in [product-constitution.md](../references/product-constitution.md#versioning-and-approval) and [product-vision.md](../references/product-vision.md#versioning-and-approval).
 
 ```markdown
-**Supersedes:** constitution-v1.0.0.md
-```
-
-```markdown
-**Superseded by:** constitution-v2.0.0.md
-**Status:** Archived
+Version: 2.0.0
+Supersedes: [visions/vision-v1.0.0.md](visions/vision-v1.0.0.md)
 ```
 
 **Use for:** Governance documents, where changes are rare, consequential and need deliberate review. A quiet edit to the constitution undermines its authority.
@@ -136,9 +132,10 @@ The specification is tied to automated tests. When behavior changes, the specifi
 
 ## Feature Log Conventions
 
-The feature log replaces the changelog tables that PRDs and TRDs used to end with. Change events ("replaces X", "added Y") go there, never in spec prose. [feature-bundles.md](../references/feature-bundles.md#feature-log) owns its events, entry format and links, and those of the [lineage log](../references/feature-bundles.md#lineage-log). Two conventions apply to every entry:
+The feature log replaces the changelog tables that PRDs and TRDs used to end with. Change events ("replaces X", "added Y") go there, never in spec prose. [feature-bundles.md](../references/feature-bundles.md#feature-log) owns its events, entry format and links, and those of the [lineage log](../references/feature-bundles.md#lineage-log). These conventions apply as well:
 
 - The reason matters more than the description. Git diff shows *what* changed, but not *why*.
+- Consequential decisions also get an ADR, linked from the entry.
 - Minor corrections (typos, formatting) do not need entries.
 
 ## Classifying a Change
