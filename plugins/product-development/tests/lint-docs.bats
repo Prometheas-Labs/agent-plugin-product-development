@@ -45,9 +45,10 @@ expect_finding() {
   expect_finding "references/second.md:8: link gone.md"
 }
 
-@test "a link with a fragment to a file that is not Markdown passes" {
+@test "a link with a fragment to a directory or a file that is not Markdown passes" {
   printf '\377\000' > "$SKILL/references/flow.png"
-  echo 'See [the flow](flow.png#xywh=0,0,9,9).' >> "$SKILL/references/second.md"
+  mkdir "$SKILL/references/dir.md"
+  echo 'See [the flow](flow.png#xywh=0,0,9,9) and [a directory](dir.md#part).' >> "$SKILL/references/second.md"
   run python3 "$LINT" "$ROOT"
   [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
 }
@@ -91,6 +92,10 @@ expect_finding() {
   expect_finding "templates/documents/vision.md.tmpl:1: type is not 'vision'"
   echo '# Vision' > "$template"
   expect_finding "templates/documents/vision.md.tmpl:1: no type"
+  # The profile accepts a CONTEXT.md without a type, so the linter reports it.
+  rm "$template"
+  echo '# Context' > "$SKILL/templates/documents/CONTEXT.md.tmpl"
+  expect_finding "templates/documents/CONTEXT.md.tmpl:1: type is not 'CONTEXT'"
 }
 
 @test "an open-questions table with other columns fails, in a code block too" {
@@ -103,7 +108,10 @@ expect_finding() {
   expect_finding "references/second.md:8:"
   sed -i.bak 's|python3 scripts/okf-profile.py|./scripts/okf-profile.py|' "$SKILL/references/second.md"
   expect_finding "references/second.md:8:"
-  sed -i.bak 's|./scripts/okf-profile.py|python3 "<skill-dir>/scripts/okf-profile.py"|' "$SKILL/references/second.md"
+  # Naming the file is not running it.
+  echo 'The check is in `./scripts/okf-profile.py`.' >> "$SKILL/references/second.md"
+  expect_finding "references/second.md:8:"
+  sed -i.bak '8s|./scripts/okf-profile.py|python3 "<skill-dir>/scripts/okf-profile.py"|' "$SKILL/references/second.md"
   run python3 "$LINT" "$ROOT"
   [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
 }

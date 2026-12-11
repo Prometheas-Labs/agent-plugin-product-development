@@ -29,9 +29,9 @@ SKILL = f"{PLUGIN}/skills/product-development"
 MAX_CHARS, MAX_LINES = 20_000, 120
 
 CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
-BARE_COMMAND = re.compile(
-    r"(?:\b(?:python3|bash|sh) \"?(?:\./)?|(?<![\w./])\./)(?:scripts/)?(?:(?:open-questions|okf-profile|feature-tags)\.py|init\.sh)\b"
-)
+SCRIPT = r"(?:scripts/)?(?:(?:open-questions|okf-profile|feature-tags)\.py|init\.sh)\b"
+# After `./`, only a script with an argument is a command; alone it names the file.
+BARE_COMMAND = re.compile(rf'\b(?:python3|bash|sh) "?(?:\./)?{SCRIPT}|(?<![\w./])\./{SCRIPT} +[^\s`]')
 
 sys.dont_write_bytecode = True
 
@@ -72,7 +72,9 @@ def check_links(path, text):
             findings.append((path, number, f"link {href}: no such file"))
             continue
         linked.add(target)
-        if anchor and target.suffix == ".md" and anchor not in oq.anchors(target.read_text(encoding="utf-8")):
+        if not anchor or target.suffix != ".md" or not target.is_file():
+            continue
+        if anchor not in oq.anchors(target.read_text(encoding="utf-8", errors="replace")):
             findings.append((path, number, f"link {href}: no such heading or anchor"))
     return findings, linked
 
@@ -87,7 +89,7 @@ def check_template(path):
         document.parent.mkdir(exist_ok=True)
         shutil.copyfile(path, document)
         problems = [problem.partition(": ")[2] for problem in okf.check_document(bundle, document)]
-        if not problems and okf.front_matter(document)["type"] != kind:
+        if not problems and (okf.front_matter(document) or {}).get("type") != kind:
             problems = [f"type is not '{kind}'"]
     return [(path, 1, problem) for problem in problems]
 
@@ -134,7 +136,7 @@ def check_lines(path, text):
 def lint(root):
     skill = root / SKILL
     pages = [*root.glob("*.md"), *(root / "docs").rglob("*.md"), *(root / PLUGIN).rglob("*.md")]
-    pages = sorted(page for page in pages if skill / "tests" not in page.parents)
+    pages = sorted(page for page in pages if page.is_file() and skill / "tests" not in page.parents)
     templates = sorted((skill / "templates").rglob("*.tmpl"))
     findings, linked = [], {}
     for path in pages:

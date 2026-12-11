@@ -19,7 +19,8 @@ from pathlib import Path
 
 # Types with no document template, so people copy the example.
 EXPECTED = ("constitution", "research-note", "story")
-FRONT_MATTER = re.compile(r"^---\n[\w-]+:", re.MULTILINE)
+# A lowercase key, so a thematic break before "Note: ..." is not front matter.
+FRONT_MATTER = re.compile(r"^---\n(?:#.*\n)*[a-z][\w-]*:", re.MULTILINE)
 FENCE = re.compile(r"^(\s*)(`{3,}|~{3,})")
 
 
