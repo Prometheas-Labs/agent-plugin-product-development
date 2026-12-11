@@ -142,15 +142,20 @@ should reflect the target project's domain.
 
 ## Running Tests
 
+Tests check what code does, and `lint-docs.py` checks the format of the
+product-development docs. Never write a test that looks for a phrase in a
+document: rewording a sentence must not fail anything.
+
 ```bash
 nix develop -c bats tests/marketplace-package.bats
+nix develop -c python3 plugins/product-development/tools/lint-docs.py
+nix develop -c bats plugins/product-development/tests/lint-docs.bats
 nix develop -c bats plugins/product-development/tests/plugin-package.bats
 nix develop -c bats plugins/product-development/skills/product-development/tests/init.bats
 nix develop -c bats plugins/product-development/skills/product-development/tests/feature-evolution.bats
 nix develop -c bats plugins/product-development/skills/product-development/tests/open-questions.bats
 nix develop -c bats plugins/product-development/skills/product-development/tests/board-mapping.bats
 nix develop -c bats plugins/product-development/skills/product-development/tests/okf-profile.bats
-nix develop -c bats plugins/product-development/skills/product-development/tests/vision-anatomy.bats
 nix develop -c bats plugins/product-development/skills/product-development/tests/lifecycle-review-handoff.bats
 nix develop -c bats plugins/product-development/skills/product-development/tests/canonization.bats
 nix develop -c bats plugins/product-development/skills/product-development/tests/feature-tags.bats
@@ -185,7 +190,8 @@ agent-plugins/
     │   ├── agents/shared/
     │   ├── commands/shared/
     │   ├── skills/product-development/
-    │   └── tests/plugin-package.bats
+    │   ├── tests/                ← plugin package and docs linter suites
+    │   └── tools/lint-docs.py    ← docs linter
     ├── branch-guard/
     │   ├── README.md
     │   ├── hooks/

@@ -292,11 +292,6 @@ assert_adapter_files_are_thin() {
       echo "adapter file exceeds ${line_limit} lines: $file has $line_count" >&2
       return 1
     }
-
-    ! grep -Eq '^#{1,6}[[:space:]]+(Foundation Gate|Product Constitution|Product Vision|Requirements|User Stories|Scenarios|TRD)\b' "$file" || {
-      echo "adapter file duplicates methodology heading: $file" >&2
-      return 1
-    }
   done < <(find "$directory" -type f)
 }
 
@@ -480,34 +475,10 @@ assert_adapter_files_are_thin() {
   assert_no_manifest_hook_declarations "${files[@]}"
 }
 
-@test "shared commands route to canonical methodology" {
+@test "every command and agent wrapper names the skill it routes to" {
   while IFS= read -r file; do
     assert_file_exists "$file"
-    assert_file_contains "$file" "product-development skill"
-    grep -Eq 'canonical methodology|canonical skill|skills/product-development/SKILL.md' "$file" || {
-      echo "command wrapper does not route to canonical skill: $file" >&2
-      return 1
-    }
-  done < <(shared_command_paths)
-}
-
-@test "shared agents route to canonical methodology" {
-  while IFS= read -r file; do
-    assert_file_exists "$file"
-    grep -Eq 'product-development skill|canonical methodology|skills/product-development/SKILL.md' "$file" || {
-      echo "agent wrapper does not route to canonical skill: $file" >&2
-      return 1
-    }
-  done < <(shared_agent_paths)
-}
-
-@test "adapter files do not duplicate methodology headings" {
-  while IFS= read -r file; do
-    assert_file_exists "$file"
-    ! grep -Eq '^#+ (Foundation Gate|Product Constitution|Product Vision|Requirements Workflow|Technical Design|User Stories|Scenarios|Acceptance Criteria)' "$file" || {
-      echo "adapter file duplicates methodology heading: $file" >&2
-      return 1
-    }
+    assert_file_contains "$file" "skills/product-development/SKILL.md"
   done < <(
     shared_command_paths
     shared_agent_paths

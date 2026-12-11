@@ -9,4 +9,4 @@ The worked example in `references/canonization.md`, as files. `tests/canonizatio
 | `expected/features/availability/` | The bundle after canonization. The feature spec and the feature-root stories and scenarios hold only what shipped; the archive holds the ratified deltas unchanged apart from their status, with the deferred story and scenario. The log gains the Canonized entry. |
 | `expected/shaping/availability--travel-time-zones/` | The shaping item the deferral starts, with a copy of the deferred story. |
 
-The test compares the bundle with `expected/` except for `log.md`, whose entries the canonization workflow writes; separate tests check the log and the shaping item.
+The test compares the bundle with `expected/` except for `log.md`, whose entries the canonization workflow writes.

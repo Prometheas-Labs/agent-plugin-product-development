@@ -1,34 +1,23 @@
 #!/usr/bin/env bats
 
-# Tests for modernization: the reference that converts a feature folder
-# written with skill 0.1.0 into a feature bundle, the profile-check rule for
-# archived originals, and the synthetic 0.1.0 fixture with its converted
-# result. The conversion is the maintainer's work, so the fixture's expected
-# state is written by hand; these tests check it against the start state.
+# Runs both scripts' --pending and archived-original rules on the modernization
+# fixture: a 0.1.0 bundle, and the same bundle with one feature converted.
 
 # The suite imports tests/helpers/deltas.py; never leave a bytecode cache
 # beside it.
 export PYTHONDONTWRITEBYTECODE=1
 
 SCRIPT_DIR="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
-REF="$SCRIPT_DIR/references/modernization.md"
 PROFILE="$SCRIPT_DIR/scripts/okf-profile.py"
 OPEN_QUESTIONS="$SCRIPT_DIR/scripts/open-questions.py"
 VALIDATOR="$SCRIPT_DIR/tests/vendor/okf/validate.py"
 DELTAS="$SCRIPT_DIR/tests/helpers/deltas.py"
 FIXTURE="$SCRIPT_DIR/tests/fixtures/modernization"
-START="$FIXTURE/start"
-EXPECTED="$FIXTURE/expected"
-OLD="$START/docs/product/features/event-reminders"
-BUNDLE_EXPECTED="$EXPECTED/docs/product"
+BUNDLE_EXPECTED="$FIXTURE/expected/docs/product"
 FEATURE="$BUNDLE_EXPECTED/features/event-reminders"
-ARCHIVE="$FEATURE/changes/archive/2026-04-20-initial"
 SHAPING="$BUNDLE_EXPECTED/shaping/event-reminders--sms-reminders"
-RESEARCH="$BUNDLE_EXPECTED/research/2026-03-16-reminder-survey.md"
 # A second 0.1.0 feature folder, not yet converted.
-OTHER_OLD="$START/docs/product/features/calendar-sharing"
-OTHER="$BUNDLE_EXPECTED/features/calendar-sharing"
+OTHER_OLD="$FIXTURE/start/docs/product/features/calendar-sharing"
 
 setup() {
   WORK="$(mktemp -d)"
@@ -44,27 +33,6 @@ refute_grep() {
   local rc=0
   grep "$@" >/dev/null || rc=$?
   [ "$rc" -eq 1 ] || { echo "refute_grep $* exited $rc" >&2; return 1; }
-}
-
-# Prints a file with wrapped lines joined, so a sentence matches wherever
-# it breaks.
-joined() {
-  tr -s '\n ' '  ' < "$1"
-}
-
-# The text of one numbered step of the reference, wrapped lines joined. A
-# heading inside a code fence doesn't end the step.
-step() {
-  awk -v n="$1" '
-    /^(```|~~~)/ { fence = !fence }
-    !fence && /^##/ { on = ($0 ~ "^### " n "\\. ") }
-    on' "$REF" | tr -s '\n ' '  '
-}
-
-# Prints the rows of a 0.1.0 changelog table as Date|Change|Rationale.
-changelog_rows() {
-  sed -n '/^## Changelog$/,$p' "$1" | grep -E '^\| [0-9]{4}-[0-9]{2}-[0-9]{2} \|' |
-    sed -E 's/^\| *//; s/ *\|$//; s/ *\| */|/g'
 }
 
 # Prints the entries of a delta, as the delta helper parses them, one per
@@ -95,57 +63,6 @@ for e in deltas.parse_delta(Path(delta)):
         sys.exit(0)
 sys.exit(1)
 EOF
-}
-
-# Prints each entry of a feature log on one line, its parts joined by tabs:
-# the date heading, the entry's first line and each sub-bullet.
-log_entries() {
-  awk '
-    /^## / { if (e != "") print e; e = ""; date = substr($0, 4); next }
-    /^- / { if (e != "") print e; e = date "\t" $0; next }
-    /^  - / { if (e != "") e = e "\t" $0; next }
-    END { if (e != "") print e }
-  ' "$1"
-}
-
-# Fails unless LOG has exactly one Recorded in 0.1.0 entry for each row of
-# the original PRD's and TRD's changelogs, under the row's date, naming the
-# document whose changelog held it and, within that same entry, its
-# rationale; and no other Recorded in 0.1.0 entries.
-check_log_rows() {
-  local log="$1" doc date change rationale want entries rows=0
-  entries=$(log_entries "$log")
-  for doc in PRD TRD; do
-    while IFS='|' read -r date change rationale; do
-      rows=$((rows + 1))
-      want="$date"$'\t'"- **Recorded in 0.1.0:** $change"$'\t'"  - Document: $doc changelog, [archived](changes/archive/2026-04-20-initial/$doc.md)"
-      [ "$rationale" = "—" ] || want="$want"$'\t'"  - Reason: $rationale"
-      [ "$(grep -cxF -- "$want" <<< "$entries")" -eq 1 ] || { echo "missing entry: $doc $date $change" >&2; return 1; }
-    done <<< "$(changelog_rows "$OLD/$doc.md")"
-  done
-  [ "$(grep -c $'\t''- \*\*Recorded in 0\.1\.0:\*\* ' <<< "$entries")" -eq "$rows" ] || { echo "unexpected Recorded in 0.1.0 entries" >&2; return 1; }
-}
-
-# Fails unless the parsed delta adds FR-5 with the text carried forward
-# from the original FR-4.
-check_sms_delta() {
-  local text fr4
-  text=$(delta_field "$1" ADDED FR-5 Text) || { echo "no ADDED FR-5 entry" >&2; return 1; }
-  fr4=$(sed -n 's/^| FR-4 | \(.*\) | Could |$/\1/p' "$OLD/PRD.md")
-  [ -n "$fr4" ]
-  [ "$(head -1 <<< "$text")" = "### FR-5 SMS reminders" ] || { echo "FR-5 heading: $text" >&2; return 1; }
-  grep -qF -- "$fr4" <<< "$text" || { echo "FR-5 text lacks FR-4: $text" >&2; return 1; }
-  [ "$(delta_field "$1" ADDED FR-5 Section)" = "Requirements" ]
-}
-
-# Prints a file without its front matter block and the blank line after it.
-body() {
-  sed '1,/^---$/d' "$1" | sed '1{/^$/d;}'
-}
-
-# Prints a scenario file without the scenarios that mention SMS.
-without_sms_scenarios() {
-  awk -v RS= -v ORS='\n\n' '!/SMS/' "$1"
 }
 
 # Copies the converted bundle and generates its indexes in the scope of the
@@ -211,7 +128,7 @@ EOF
 # fewest steps the profile accepts: the originals archived byte for byte, an
 # overview, and a log whose Modernized entry links the archive.
 convert_other() {
-  local feature="$BUNDLE/features/calendar-sharing" date="${1:-2026-03-02}"
+  local feature="$BUNDLE/features/calendar-sharing" date="2026-03-02"
   mkdir -p "$feature/changes/archive/$date-initial"
   mv "$feature/PRD.md" "$feature/TRD.md" "$feature/changes/archive/$date-initial/"
   cat > "$feature/calendar-sharing-spec.md" <<'EOF'
@@ -255,258 +172,6 @@ status: stable
 |----|----------|----------------|--------|------------|-------------|----------|
 | <a name="oq-1"></a>OQ-1 | Does an invitee get the event's reminders before accepting? | design | event-reminders/invitee-reminders | maintainer decision | — | — |
 EOF
-}
-
-# --- The modernization reference ---
-
-@test "modernization reference documents the seven steps in order" {
-  [ -f "$REF" ]
-  local steps
-  steps=$(grep -n '^### [1-7]\. ' "$REF" | cut -d: -f2-)
-  [ "$steps" = "$(printf '%s\n' \
-    '### 1. Archive the originals' \
-    '### 2. Derive the feature spec from what shipped' \
-    '### 3. Rule on each mismatch' \
-    '### 4. Carry the unbuilt work forward' \
-    '### 5. Convert the history' \
-    '### 6. Move plans out' \
-    '### 7. Retire artifacts with approval')" ]
-  grep -q "one feature folder at a time" <<< "$(joined "$REF")"
-}
-
-@test "step 1 archives the originals byte for byte, without front matter, skipped by the profile checks" {
-  local text
-  text=$(step 1)
-  grep -qF 'changes/archive/YYYY-MM-DD-initial/' <<< "$text"
-  grep -q "byte for byte" <<< "$text"
-  grep -q "first change" <<< "$text"
-  grep -q "no OKF front matter" <<< "$text"
-  grep -q "not concepts" <<< "$text"
-  grep -q "skip them" <<< "$text"
-  grep -q "generated \`index.md\` lists them" <<< "$text"
-  grep -q "feature-log entry records the move" <<< "$text"
-}
-
-@test "step 1 dates the archive without a Created header from the initial changelog row, else the creation commit" {
-  local text
-  text=$(step 1)
-  grep -qF "the PRD's \`**Created:**\` header" <<< "$text"
-  grep -q "the date of the changelog's initial row" <<< "$text"
-  grep -q "else the date of the commit that created the PRD" <<< "$text"
-  grep -qF 'git log --diff-filter=A --follow --format=%as' <<< "$text"
-}
-
-@test "step 2 derives the feature spec from shipped behavior only, with stable IDs" {
-  local text
-  text=$(step 2)
-  grep -q "from the code and the original documents" <<< "$text"
-  grep -q "shipped behavior only" <<< "$text"
-  grep -q "stable ID" <<< "$text"
-}
-
-@test "step 2 applies the rulings to stories and scenarios and splits what shipped in part" {
-  local text
-  text=$(step 2)
-  grep -q "Each mismatch ruling applies to stories and scenarios" <<< "$text"
-  grep -q "A story or scenario file that shipped only in part is split" <<< "$text"
-  grep -q "deferred acceptance criteria" <<< "$text"
-  grep -qF 'apps/{surface}/docs/features/{feature}/scenarios/' <<< "$text"
-  grep -qF '`## App-local scenario files`' <<< "$text"
-  # "Moves unchanged" holds only for a file that shipped in full and agrees with the code.
-  grep -q "shipped in full and agrees with the code moves unchanged" <<< "$text"
-  text=$(step 3)
-  grep -q "every story and scenario that asserts it" <<< "$text"
-  text=$(step 4)
-  grep -q "List every story and scenario file the change carries in its delta" <<< "$text"
-  grep -qF '`MODIFIED`, with the feature-root file as base text' <<< "$text"
-}
-
-@test "step 3 has the maintainer rule on each mismatch, logged, with an ADR when consequential" {
-  local text
-  text=$(step 3)
-  grep -q "the maintainer decides which is right" <<< "$text"
-  grep -q "Each ruling becomes a feature-log entry" <<< "$text"
-  grep -q "consequential one also becomes an ADR" <<< "$text"
-}
-
-@test "step 4 carries unbuilt work forward as one change in shaping/, without 0.1.0 approval" {
-  local text
-  text=$(step 4)
-  grep -q "never shipped become one change in \`shaping/\`" <<< "$text"
-  grep -q "deltas against the new spec" <<< "$text"
-  grep -q "Approval under 0.1.0 doesn't carry over" <<< "$text"
-  grep -q "only through its own promotion PR" <<< "$text"
-}
-
-@test "step 4 moves live open questions, rebases inbound links and regenerates the index" {
-  local text
-  text=$(step 4)
-  grep -q "Rebase every inbound link to a moved question" <<< "$text"
-  grep -qF '../PRD.md#oq-1' <<< "$text"
-  grep -qF 'open-questions.py" index --pending {unconverted} docs/product' <<< "$text"
-  # History never blocks a live check: the archived originals' own links
-  # are not followed, and they are never edited; links into them are.
-  grep -q "doesn't follow the question links inside the archived originals" <<< "$text"
-  grep -q "never fails a check" <<< "$text"
-  grep -q "don't edit them" <<< "$text"
-  grep -q "A live document's link into the archive is checked like any other" <<< "$text"
-  refute_grep -q "as an open decision" <<< "$text"
-}
-
-@test "step 5 converts changelogs, decision ledgers and market details" {
-  local text
-  text=$(step 5)
-  grep -q "Changelog rows become \`log.md\` entries" <<< "$text"
-  grep -q "Decision-ledger files become ADRs, for consequential decisions, or feature-log entries, for the rest" <<< "$text"
-  grep -qF 'docs/product/research/' <<< "$text"
-  grep -q "Market and positioning details go to research notes" <<< "$text"
-}
-
-@test "step 6 moves plans out of the repository after saving what is durable" {
-  local text
-  text=$(step 6)
-  grep -q "leave the repository" <<< "$text"
-  grep -q "Anything durable in them goes to the feature spec, an ADR or the log first" <<< "$text"
-}
-
-@test "step 7 retires each artifact only with the maintainer's approval, once its content lives elsewhere" {
-  local text
-  text=$(step 7)
-  grep -q "The maintainer approves each retirement" <<< "$text"
-  grep -q "retires only once its content is in the feature spec" <<< "$text"
-  grep -q "retires once its content is in a shaping document, an ADR or the log" <<< "$text"
-}
-
-@test "the reference checks each conversion in scope, and the whole bundle after the last one" {
-  local text
-  text=$(joined "$REF")
-  grep -qF 'okf-profile.py" check --pending {unconverted} docs/product' <<< "$text"
-  grep -q "skip only the feature folders they name" <<< "$text"
-  grep -q "After the last conversion, run the whole-bundle commands" <<< "$text"
-  grep -qF 'okf-profile.py" check docs/product' <<< "$text"
-  grep -qF 'okf-validate.py docs/product' <<< "$text"
-}
-
-@test "a folder in which nothing shipped stays unconverted, its originals kept, until the maintainer rules" {
-  local text
-  text=$(joined "$REF")
-  grep -q "If nothing in the folder shipped, it stays unconverted" <<< "$text"
-  grep -qF "named with \`--pending\`" <<< "$text"
-  grep -q "until the maintainer rules where its originals are preserved" <<< "$text"
-  grep -q "Nothing retires or rewrites its originals" <<< "$text"
-  # Once ruled, its requirements are shaped as the feature's first change.
-  grep -q "the feature's first change" <<< "$text"
-  grep -q "no \`x-amends\`" <<< "$text"
-  grep -q "no existing spec as their base" <<< "$text"
-  # No default that retires the originals.
-  refute_grep -q "originals retire under step 7" <<< "$text"
-}
-
-@test "setup reconciles the AGENTS.md and README.md that 0.1.0 installed, keeping the project's guidance" {
-  local text
-  text=$(joined "$REF")
-  grep -qF 'Reconcile `docs/product/AGENTS.md` and `docs/product/README.md`' <<< "$text"
-  grep -q "never overwrites them" <<< "$text"
-  grep -q "keeping the project's own guidance" <<< "$text"
-  grep -qF 'templates/AGENTS.md.tmpl' <<< "$text"
-}
-
-@test "finishing shows the validator with index and check, and when the board item reaches Shaping" {
-  # The first command block of the finishing section.
-  local block
-  block=$(awk '
-    /^## / { on = ($0 == "## Finishing the modernization PR") }
-    on && /^```/ { if (inside) exit; inside = 1; next }
-    on && inside' "$REF")
-  grep -qF 'okf-profile.py" index --pending {unconverted} docs/product' <<< "$block"
-  refute_grep -qF 'okf-profile.py" index docs/product' <<< "$block"
-  grep -qF 'okf-profile.py" check --pending {unconverted} docs/product' <<< "$block"
-  grep -qF 'python3 /tmp/okf-validate.py docs/product' <<< "$block"
-  grep -qF 'open-questions.py" check --pending {unconverted} docs/product' <<< "$block"
-  local text
-  text=$(joined "$REF")
-  grep -q "gets an item in Shaping after the modernization PR merges" <<< "$text"
-  grep -q "once the maintainer approves the board write" <<< "$text"
-  grep -qF '[board-mapping.md](board-mapping.md#board-moves)' <<< "$text"
-}
-
-@test "engineering references stay outside docs/product/" {
-  grep -q "stay outside \`docs/product/\`" <<< "$(joined "$REF")"
-}
-
-@test "the reference uses the glossary's terms and names no real project" {
-  local text
-  text=$(joined "$REF")
-  grep -q "CONTEXT.md" <<< "$text"
-  # The glossary avoids "migration" and "upgrade" for modernization.
-  refute_grep -qiE "\bmigrat|\bupgrad" "$REF"
-  refute_grep -qiE "\bphase\b" "$REF"
-  # Every feature it names is one of the fixture's synthetic ones or a placeholder.
-  local named
-  named=$(grep -oE 'features/[A-Za-z0-9{}<>_-]+' "$REF" | sort -u | grep -vxE 'features/(\{feature\}|event-reminders|calendar-sharing)' || true)
-  [ -z "$named" ] || { echo "unexpected features: $named" >&2; return 1; }
-  # Its only links outside the skill are example URLs.
-  refute_grep -qE 'https?://' <<< "$(grep -oE 'https?://[^ )]+' "$REF" | grep -v '^https://example\.com' || true)"
-  grep -qF "tests/fixtures/modernization/" <<< "$text"
-}
-
-@test "SKILL.md links the modernization reference and routes 0.1.0 specs to it" {
-  grep -qF '](references/modernization.md)' "$SCRIPT_DIR/SKILL.md"
-  grep -qE '^\| Modernization \| [^|]*0\.1\.0[^|]* \| .* \| \[modernization\.md\]\(references/modernization\.md\) \|$' "$SCRIPT_DIR/SKILL.md"
-  grep -q "modernize" <<< "$(sed -n '3p' "$SCRIPT_DIR/SKILL.md")"
-}
-
-@test "the OKF profile reference documents archived originals and points to the modernization guide" {
-  local text
-  text=$(joined "$SCRIPT_DIR/references/okf-profile.md")
-  grep -qF '[modernization.md](modernization.md)' <<< "$text"
-  refute_grep -q "is #46" <<< "$text"
-  grep -q "archived original" <<< "$text"
-  grep -qF 'changes/archive/YYYY-MM-DD-initial/' <<< "$text"
-  # The archived originals are identified explicitly, not by location alone.
-  grep -qF 'only `PRD.md` and `TRD.md`' <<< "$text"
-  grep -qF 'no `deltas/`' <<< "$text"
-  grep -qF 'Modernized entry' <<< "$text"
-  # The checks for a conversion in progress, with the 0.1.0 folders pending.
-  grep -qF 'check --pending {unconverted} docs/product' <<< "$text"
-  # Index generation takes the same scope, so it writes nothing in the
-  # folders not yet converted.
-  grep -qF 'index --pending {unconverted} docs/product' <<< "$text"
-}
-
-@test "one note covers the gates while modernization is in progress, and each gate links it next to its check" {
-  local refs="$SCRIPT_DIR/references" note
-  note=$(awk '/^## / { on = ($0 == "## While modernization is in progress") } on' "$refs/open-questions.md" | tr -s '\n ' '  ')
-  [ -n "$note" ]
-  grep -qF 'blocking --pending {unconverted} docs/product {feature}/{change}' <<< "$note"
-  grep -q "one \`--pending\` for every feature folder still in the 0.1.0 layout" <<< "$note"
-  grep -q "Every converted folder is still validated" <<< "$note"
-  grep -q "the maintainer reads the original question tables in each pending folder" <<< "$note"
-  grep -q "missing from the generated index" <<< "$note"
-  grep -q "Before accepting a pass" <<< "$note"
-  # It has one home; the others link it.
-  refute_grep -rq "^#* While modernization is in progress" "$refs" --exclude=open-questions.md
-  refute_grep -q "^#* While modernization is in progress" "$SCRIPT_DIR/SKILL.md"
-  local link='open-questions.md#while-modernization-is-in-progress' section
-  grep -qF "]($link)" "$REF"
-  # Ratification: the design-level check, step 3.
-  section=$(awk '/^[0-9]+\. / { on = /^3\. / } on' "$refs/ratification.md")
-  grep -qF 'open-questions.py" blocking' <<< "$section"
-  grep -qF "]($link)" <<< "$section"
-  # The handoff: when it is sent, and the release check.
-  for heading in "## When it is sent" "## The ship signal and the release check"; do
-    section=$(awk -v h="$heading" '/^## / { on = ($0 == h) } on' "$refs/implementation-handoff.md")
-    grep -qF 'open-questions.py" blocking' <<< "$section" || { echo "$heading: no check" >&2; return 1; }
-    grep -qF "]($link)" <<< "$section" || { echo "$heading: no link" >&2; return 1; }
-  done
-  # SKILL.md's release check.
-  section=$(grep '^| Release Check |' "$SCRIPT_DIR/SKILL.md")
-  grep -qF 'open-questions.py" blocking' <<< "$section"
-  grep -qF "](references/$link)" <<< "$section"
-}
-
-@test "docs/development.md runs this suite" {
-  grep -qF 'nix develop -c bats plugins/product-development/skills/product-development/tests/modernization.bats' "$REPO_ROOT/docs/development.md"
 }
 
 # --- Archived originals in the profile checks ---
@@ -729,18 +394,6 @@ EOF
   refute_grep -qF "[features/calendar-sharing/PRD.md#oq-1]" "$BUNDLE/open-questions.md"
 }
 
-@test "the pending contract says valid rows count and 0.1.0 rows are read by hand, in one voice" {
-  local note mod skill
-  note=$(awk '/^## / { on = ($0 == "## While modernization is in progress") } on' "$SCRIPT_DIR/references/open-questions.md" | tr -s '\n ' '  ')
-  mod=$(joined "$SCRIPT_DIR/references/modernization.md")
-  skill=$(joined "$SCRIPT_DIR/SKILL.md")
-  grep -q "A valid row in a pending folder counts: it is indexed, and \`blocking\` sees it" <<< "$note"
-  grep -q "Rows in a table still in the 0.1.0 format are skipped" <<< "$note"
-  refute_grep -q "invisible to \`blocking\`" <<< "$note"
-  grep -q "a valid row there counts, indexed and seen by \`blocking\`" <<< "$mod"
-  grep -q "the rows of tables still in the 0.1.0 format" <<< "$skill"
-}
-
 @test "open-questions: a feature converted earlier stays validated and indexed while another is pending" {
   indexed_bundle
   convert_other
@@ -945,121 +598,10 @@ EOF
   done
 }
 
-# --- The fixture: the 0.1.0 start state ---
-
-@test "fixture start: the 0.1.0 folder has a changelog table, a status field and a committed plan" {
-  local doc
-  for doc in "$OLD/PRD.md" "$OLD/TRD.md"; do
-    [ "$(head -1 "$doc")" != "---" ]
-    grep -qx "\*\*Status:\*\* Implemented" "$doc"
-    grep -qx "## Changelog" "$doc"
-    grep -qx "| Date | Change | Rationale |" "$doc"
-  done
-  ls "$START"/docs/plans/*.md >/dev/null
-  grep -q "^# .*Implementation Plan" "$START"/docs/plans/*.md
-}
-
-@test "fixture start: one requirement never shipped, one disagrees with the code, one market detail" {
-  local code="$START/src/reminders/schedule.ts"
-  # FR-4 asks for SMS; the code ships push only.
-  grep -q "^| FR-4 | .*SMS" "$OLD/PRD.md"
-  grep -qx 'export const CHANNELS = \["push"\] as const;' "$code"
-  # FR-2 says 30 minutes; the code says 10.
-  grep -q "^| FR-2 | The reminder arrives 30 minutes before" "$OLD/PRD.md"
-  grep -qx "export const REMINDER_LEAD_MINUTES = 10;" "$code"
-  # A market detail in the Problem section.
-  grep -q "Competing shared-calendar apps remind only the person who created the event" "$OLD/PRD.md"
-}
-
-@test "fixture start: 0.1.0 installed AGENTS.md and README.md, with its instructions and the project's own guidance" {
-  local docs="$START/docs/product"
-  grep -qF 'Create `docs/product/features/{feature}/PRD.md`.' "$docs/AGENTS.md"
-  grep -q "update in place and append to the changelog" "$docs/AGENTS.md"
-  grep -qF '`features/{feature}/PRD.md` — product requirements' "$docs/README.md"
-  grep -qx "## Project conventions" "$docs/AGENTS.md"
-  grep -qx "## Project notes" "$docs/README.md"
-}
-
-@test "fixture start: a live open question in the PRD, linked from the story and the TRD" {
-  grep -qF '| <a name="oq-1"></a>OQ-1 | Does a member have to agree to SMS reminders' "$OLD/PRD.md"
-  grep -qF '[OQ-1](../PRD.md#oq-1)' "$OLD/stories/US-001-get-reminded.md"
-  grep -qF '[PRD OQ-1](PRD.md#oq-1)' "$OLD/TRD.md"
-}
-
 # --- The fixture: the converted result ---
 
-@test "converted: the original PRD and TRD sit in the archive, byte-identical and without front matter" {
-  local doc
-  for doc in PRD.md TRD.md; do
-    cmp "$OLD/$doc" "$ARCHIVE/$doc"
-    [ "$(head -1 "$ARCHIVE/$doc")" != "---" ]
-  done
-  # Named for the original documents' date, holding only the originals.
-  grep -qx "\*\*Created:\*\* 2026-04-20" "$OLD/PRD.md"
-  [ "$(ls "$ARCHIVE")" = "$(printf '%s\n' PRD.md TRD.md)" ]
-  # The 0.1.0 folder keeps no PRD or TRD at the feature root.
-  [ ! -e "$FEATURE/PRD.md" ] && [ ! -e "$FEATURE/TRD.md" ]
-}
-
-@test "converted: the feature spec covers only shipped behavior" {
-  local spec=("$FEATURE/event-reminders-spec.md" "$FEATURE/reminders.md" "$FEATURE/stories" "$FEATURE/scenarios")
-  # Units derived from the original PRD's shipped requirements, IDs kept.
-  local units
-  units=$(grep -oE '^### [A-Z]+-[0-9]+' "$FEATURE/reminders.md" "$FEATURE/event-reminders-spec.md" | sed 's/.*### //' | sort)
-  [ "$units" = "$(printf '%s\n' FR-1 FR-2 FR-3)" ]
-  local id
-  for id in $units; do grep -q "^| $id | " "$OLD/PRD.md"; done
-  # The requirement that never shipped is nowhere in the spec.
-  refute_grep -rqi "sms\|FR-4" "${spec[@]}"
-  # FR-2 states what the code does, as the maintainer ruled.
-  local lead
-  lead=$(sed -n 's/^export const REMINDER_LEAD_MINUTES = \([0-9]*\);$/\1/p' "$START/src/reminders/schedule.ts")
-  grep -q "The reminder arrives $lead minutes before the event starts." "$FEATURE/reminders.md"
-  refute_grep -rq "30 minutes" "${spec[@]}"
-  # Durable tense: no change events in the spec.
-  refute_grep -rqiwE "now|no longer|formerly|will" "$FEATURE/event-reminders-spec.md" "$FEATURE/reminders.md"
-}
-
-@test "fixture start: the story and the scenario file assert the documents' lead time and carry an unshipped criterion" {
-  local story="$OLD/stories/US-001-get-reminded.md" scenario="$OLD/scenarios/event-reminders.feature"
-  grep -qx -- "- \[x\] The reminder arrives 30 minutes before the event starts." "$story"
-  grep -q -- "^- \[ \] Without the app installed, I get the reminder by SMS." "$story"
-  grep -qx "    When it is 13:30" "$scenario"
-  grep -q "Scenario: A member without the app is reminded by SMS" "$scenario"
-}
-
-@test "converted: stories and scenarios reach the feature root with the ruling applied and only what shipped" {
+@test "converted: the delta lists the split story and scenario as whole-file units whose base text matches" {
   local story="stories/US-001-get-reminded.md" scenario="scenarios/event-reminders.feature"
-  grep -qx "type: story" "$FEATURE/$story"
-  grep -qx "status: stable" "$FEATURE/$story"
-  refute_grep -q "^\*\*Status:\*\*" "$FEATURE/$story"
-  # The FR-2 ruling, the code is right, reaches the story and the scenario.
-  grep -qx -- "- \[x\] The reminder arrives 10 minutes before the event starts." "$FEATURE/$story"
-  grep -qx "    When it is 13:50" "$FEATURE/$scenario"
-  refute_grep -q "30 minutes\|13:30" "$FEATURE/$story" "$FEATURE/$scenario"
-  # The unshipped SMS criterion and scenario are split off.
-  refute_grep -qi "sms" "$FEATURE/$story" "$FEATURE/$scenario"
-  refute_grep -q "^- \[ \]" "$FEATURE/$story"
-  # Apart from the ruling and the split, each keeps its text.
-  [ "$(grep -v '^\*\*Status:\*\*' "$OLD/$story" | grep -v 'SMS' | sed 's/30 minutes/10 minutes/; s/, FR-4$//')" = "$(body "$FEATURE/$story")" ]
-  [ "$(without_sms_scenarios "$OLD/$scenario" | sed 's/30 minutes/10 minutes/; s/13:30/13:50/')" = "$(cat "$FEATURE/$scenario")" ]
-}
-
-@test "converted: the change carries the split story and scenario file, listed in its delta as whole-file units" {
-  local story="stories/US-001-get-reminded.md" scenario="scenarios/event-reminders.feature"
-  grep -qx "type: story" "$SHAPING/$story"
-  grep -qx "status: draft" "$SHAPING/$story"
-  # The change's story is the shipped story plus the deferred criterion,
-  # which now traces to FR-5.
-  [ "$(diff <(body "$FEATURE/$story") <(body "$SHAPING/$story") | grep '^[<>]')" = "$(printf '%s\n' \
-    '< **PRD Requirement:** FR-1, FR-2, FR-3' \
-    '> **PRD Requirement:** FR-1, FR-2, FR-3, FR-5' \
-    '> - [ ] Without the app installed, I get the reminder by SMS. Consent is open: [OQ-1](../sms-reminders.md#oq-1).')" ]
-  # The change's scenario file is the shipped file plus the SMS scenario.
-  [ "$(without_sms_scenarios "$SHAPING/$scenario")" = "$(cat "$FEATURE/$scenario")" ]
-  grep -q "Scenario: A member without the app is reminded by SMS" "$SHAPING/$scenario"
-  # Both are MODIFIED whole-file units; the base check compares their base
-  # text with the feature root.
   local entries
   entries=$(delta_entries "$SHAPING/deltas/reminders.delta.md")
   grep -qxF "MODIFIED|$story|file" <<< "$entries"
@@ -1069,49 +611,11 @@ EOF
   [ "$status" -eq 0 ]
 }
 
-@test "converted: the requirement that never shipped is a change in shaping/" {
-  local doc="$SHAPING/sms-reminders.md" delta="$SHAPING/deltas/reminders.delta.md"
-  grep -qx "type: shaping" "$doc"
-  grep -qx "status: draft" "$doc"
-  grep -qx "x-amends: event-reminders" "$doc"
-  grep -qF '"A member without the app installed gets the reminder by SMS."' "$doc"
-  grep -q "that approval does not carry over" <<< "$(joined "$doc")"
-  grep -qx "type: delta" "$delta"
-  grep -qx "status: draft" "$delta"
-  # FR-4 stays in the archive as provenance; the delta adds the next free ID.
-  check_sms_delta "$delta"
-  refute_grep -q "FR-4" "$delta"
-  run python3 "$DELTAS" base-check "$FEATURE" "$SHAPING"
-  echo "$output"
-  [ "$status" -eq 0 ]
-  # Nothing is ratified: the feature holds no change but the archive.
-  [ "$(ls "$FEATURE/changes")" = "archive" ]
-  [ "$(ls "$FEATURE/changes/archive")" = "2026-04-20-initial" ]
+@test "converted: the delta adds the requirement that never shipped" {
+  [ "$(delta_field "$SHAPING/deltas/reminders.delta.md" ADDED FR-5 Section)" = "Requirements" ]
 }
 
-@test "converted: the delta check fails when the delta does not add FR-5" {
-  local delta="$WORK/reminders.delta.md"
-  sed 's/^## ADDED$/## ADDITIONS/' "$SHAPING/deltas/reminders.delta.md" > "$delta"
-  ! cmp -s "$delta" "$SHAPING/deltas/reminders.delta.md"
-  # The heading and text are still there, but the parser yields no ADDED entry.
-  grep -qx "### FR-5 SMS reminders" "$delta"
-  run check_sms_delta "$delta"
-  echo "$output"
-  [ "$status" -eq 1 ]
-  grep -qF "no ADDED FR-5 entry" <<< "$output"
-}
-
-@test "converted: the open question moved to the shaping document, inbound links rebased, and the open-questions check passes" {
-  local doc="$SHAPING/sms-reminders.md"
-  grep -qF '| <a name="oq-1"></a>OQ-1 | Does a member have to agree to SMS reminders before the first one is sent?' "$doc"
-  grep -qF '| design | this change | research | — | — |' "$doc"
-  # The inbound link from the story points at the question's new home.
-  grep -qF '[OQ-1](../sms-reminders.md#oq-1)' "$SHAPING/stories/US-001-get-reminded.md"
-  refute_grep -rqF '../PRD.md#oq-1' "$BUNDLE_EXPECTED/shaping" "$FEATURE/stories" "$FEATURE/scenarios"
-  # The TRD's link to the PRD's question still resolves inside the archive.
-  grep -qF '[PRD OQ-1](PRD.md#oq-1)' "$ARCHIVE/TRD.md"
-  # The register's index lists the moved question.
-  grep -qF 'shaping/event-reminders--sms-reminders/sms-reminders.md#oq-1' "$BUNDLE_EXPECTED/open-questions.md"
+@test "converted: the open-questions check passes, and fails on an inbound link left at the question's old path" {
   indexed_bundle
   run python3 "$OPEN_QUESTIONS" check --pending calendar-sharing "$BUNDLE"
   echo "$output"
@@ -1125,119 +629,12 @@ EOF
   grep -qF "link ../PRD.md#oq-1 does not resolve" <<< "$output"
 }
 
-@test "converted: the market detail ends up in a research note" {
-  grep -qx "type: research-note" "$RESEARCH"
-  grep -qx "status: stable" "$RESEARCH"
-  local text
-  text=$(joined "$RESEARCH")
-  grep -q "Competing shared-calendar apps remind only the person who created the event" <<< "$text"
-  grep -q "31 said a member had missed a shared event" <<< "$text"
-  # It left the documents that keep behavior and shaping.
-  refute_grep -rqi "competing\|survey" "$FEATURE/event-reminders-spec.md" "$FEATURE/reminders.md" "$FEATURE/stories" "$SHAPING"
-}
-
-@test "converted: the log carries every changelog row" {
-  local log="$FEATURE/log.md"
-  [ "$( (changelog_rows "$OLD/PRD.md"; changelog_rows "$OLD/TRD.md") | wc -l)" -eq 4 ]
-  check_log_rows "$log"
-  # Dated headings, oldest first, one per day.
-  local dates
-  dates=$(sed -n 's/^## \([0-9-]*\)$/\1/p' "$log")
-  [ "$dates" = "$(sort -u <<< "$dates")" ]
-}
-
-@test "converted: the log check fails when a changelog row's entry is missing or its document or rationale moves" {
-  local log="$WORK/log.md"
-  # The TRD's Initial version entry deleted: the PRD's has the same text.
-  awk '/^- \*\*Recorded in 0\.1\.0:\*\* Initial version$/ { n++; if (n == 2) { skip = 1; next } }
-       skip && /^  - / { next } { skip = 0; print }' "$FEATURE/log.md" > "$log"
-  [ "$(grep -c "Initial version" "$log")" -eq 1 ]
-  run check_log_rows "$log"
-  echo "$output"
-  [ "$status" -eq 1 ]
-  grep -qF "missing entry: TRD 2026-04-20 Initial version" <<< "$output"
-  # The two 2026-05-11 entries' reasons swapped: each is still in the day's
-  # section, but no longer in its own entry.
-  local a="  - Reason: Members who declined an event were still reminded, and some turned reminders off altogether."
-  local b="  - Reason: Follows the PRD change that added FR-3."
-  awk -v a="$a" -v b="$b" '$0 == a { print b; next } $0 == b { print a; next } { print }' "$FEATURE/log.md" > "$log"
-  ! cmp -s "$log" "$FEATURE/log.md"
-  [ "$(sort "$log")" = "$(sort "$FEATURE/log.md")" ]
-  run check_log_rows "$log"
-  echo "$output"
-  [ "$status" -eq 1 ]
-}
-
-@test "converted: the log carries the mismatch ruling and the modernization" {
-  local log="$FEATURE/log.md"
-  local ruling
-  ruling=$(sed -n '/^- \*\*Decision:\*\* FR-2 reminder lead time$/,/^- \*\*/p' "$log")
-  grep -q "^  - Mismatch: The original PRD says the reminder arrives 30 minutes" <<< "$ruling"
-  grep -q "^  - Ruling: The code is right." <<< "$ruling"
-  grep -q "^  - Ruled by: the maintainer" <<< "$ruling"
-  local entry
-  entry=$(sed -n '/^- \*\*Modernized:\*\* event-reminders$/,$p' "$log")
-  grep -qF "  - Archive: [2026-04-20-initial](changes/archive/2026-04-20-initial/)" <<< "$entry"
-  grep -qF 'shaping/event-reminders--sms-reminders/' <<< "$entry"
-  grep -qF 'research/2026-03-16-reminder-survey.md' <<< "$entry"
-  grep -q "^  - Retired: .*The maintainer approved the retirement" <<< "$entry"
-}
-
-@test "converted: AGENTS.md and README.md follow the current templates and keep the project's own guidance" {
-  local docs="$BUNDLE_EXPECTED" file
-  # No 0.1.0 instruction is left active.
-  refute_grep -qF 'features/{feature}/PRD.md' "$docs/AGENTS.md" "$docs/README.md"
-  refute_grep -qi "update in place\|append to the changelog" "$docs/AGENTS.md" "$docs/README.md"
-  # The project's own guidance is kept, as written.
-  [ "$(sed -n '/^## Project conventions$/,$p' "$docs/AGENTS.md")" = "$(sed -n '/^## Project conventions$/,$p' "$START/docs/product/AGENTS.md")" ]
-  [ "$(sed -n '/^## Project notes$/,$p' "$docs/README.md")" = "$(sed -n '/^## Project notes$/,$p' "$START/docs/product/README.md")" ]
-  # Apart from it, each is the current template as init.sh renders it for
-  # this repository, and the rest of the scaffold is in place.
-  local repo="$WORK/repo"
-  cp -R "$START" "$repo"
-  rm "$repo/docs/product/AGENTS.md" "$repo/docs/product/README.md"
-  run bash "$SCRIPT_DIR/scripts/init.sh" "$repo" --project-name "Shared Calendar" --surfaces mobile --non-interactive
-  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
-  [ "$(sed '/^## Project conventions$/,$d' "$docs/AGENTS.md")" = "$(cat "$repo/docs/product/AGENTS.md")" ]
-  [ "$(sed '/^## Project notes$/,$d' "$docs/README.md")" = "$(cat "$repo/docs/product/README.md")" ]
-  for file in features/AGENTS.md ideas/AGENTS.md shaping/AGENTS.md; do
-    cmp "$repo/docs/product/$file" "$docs/$file"
-  done
-  grep -qx "type: open-questions" "$docs/open-questions.md"
-}
-
-@test "converted: no plan remains, and its durable content was kept first" {
-  [ ! -e "$EXPECTED/docs/plans" ]
-  refute_grep -rqi "implementation plan$" "$EXPECTED"
-  refute_grep -rq "^## Task [0-9]" "$EXPECTED"
-  # The plan's lead-time finding is the ruling's reason; its SMS note is in
-  # the shaping document.
-  grep -q "five of six testers had forgotten a reminder" "$FEATURE/log.md"
-  grep -q "SMS provider contract was not signed" "$SHAPING/sms-reminders.md"
-  # The code is unchanged.
-  cmp "$START/src/reminders/schedule.ts" "$EXPECTED/src/reminders/schedule.ts"
-}
-
-@test "converted: every concept's OKF type and status match its path" {
+@test "converted: the profile check counts the concepts and lists the archived originals" {
   indexed_bundle
   run python3 "$PROFILE" check --pending calendar-sharing "$BUNDLE"
   echo "$output"
   [ "$status" -eq 0 ]
   [[ "$output" == *"profile checks passed: 13 documents"* ]]
-  local row file type status
-  for row in \
-      "features/event-reminders/event-reminders-spec.md|feature-spec-overview|stable" \
-      "features/event-reminders/reminders.md|feature-spec-facet|stable" \
-      "features/event-reminders/stories/US-001-get-reminded.md|story|stable" \
-      "shaping/event-reminders--sms-reminders/sms-reminders.md|shaping|draft" \
-      "shaping/event-reminders--sms-reminders/deltas/reminders.delta.md|delta|draft" \
-      "shaping/event-reminders--sms-reminders/stories/US-001-get-reminded.md|story|draft" \
-      "research/2026-03-16-reminder-survey.md|research-note|stable" \
-      "open-questions.md|open-questions|stable"; do
-    IFS='|' read -r file type status <<< "$row"
-    grep -qx "type: $type" "$BUNDLE/$file" || { echo "$file: type $type" >&2; return 1; }
-    grep -qx "status: $status" "$BUNDLE/$file" || { echo "$file: status $status" >&2; return 1; }
-  done
   # The archive's index lists the originals, which are not concepts.
   local index="$BUNDLE/features/event-reminders/changes/archive/2026-04-20-initial/index.md"
   grep -qF "* [PRD.md](PRD.md) - Archived original" "$index"
@@ -1245,7 +642,6 @@ EOF
 }
 
 @test "converted: the second feature folder is untouched, and only it fails the whole-bundle check" {
-  diff -r "$OTHER_OLD" "$OTHER"
   indexed_bundle
   finish_conversion
   # The finishing commands wrote nothing in the folder not yet converted.
@@ -1268,14 +664,8 @@ EOF
 }
 
 @test "converted: after the last conversion, the whole-bundle profile check and the pinned validator pass" {
-  # calendar-sharing has no Created header: its archive takes the date of
-  # its changelog's initial row.
-  refute_grep -q '^\*\*Created:\*\*' "$OTHER_OLD/PRD.md"
-  local date
-  date=$(changelog_rows "$OTHER_OLD/PRD.md" | awk -F'|' '$2 == "Initial version" { print $1 }')
-  [ "$date" = "2026-03-02" ]
   indexed_bundle
-  convert_other "$date"
+  convert_other
   [ -f "$BUNDLE/features/calendar-sharing/changes/archive/2026-03-02-initial/PRD.md" ]
   cmp "$OTHER_OLD/PRD.md" "$BUNDLE/features/calendar-sharing/changes/archive/2026-03-02-initial/PRD.md"
   python3 "$PROFILE" index "$BUNDLE" >/dev/null
@@ -1300,41 +690,23 @@ EOF
   [[ "$output" == *"0 errors"* ]]
 }
 
-# --- Other workflows while modernization is in progress ---
+# --- Documented commands ---
 
-# Prints the open-questions and profile index and check commands in the
-# fenced blocks of FILE between the lines matching START and END.
-reference_commands() {
-  sed -n "/$2/,/$3/p" "$1" |
-    awk '/^ *```/ { fence = !fence; next } fence { sub(/^ +/, ""); print }' |
-    grep -E '^python3 "<skill-dir>/scripts/(open-questions|okf-profile)\.py" (index|check) '
-}
-
-@test "fixture: the promotion and canonization index and check commands, as written, pass with a folder pending" {
-  local commands command before after
-  commands=$(reference_commands "$SCRIPT_DIR/references/ratification.md" '^5\. \*\*Indexes' '^6\. \*\*Promotion review')
-  commands+=$'\n'$(reference_commands "$SCRIPT_DIR/references/canonization.md" '^### 4\. Archive the change' '^### 5\. ')
-  [ "$(grep -c . <<< "$commands")" -eq 6 ] || { echo "$commands" >&2; return 1; }
-  mkdir -p "$WORK/docs"
-  cp -R "$BUNDLE_EXPECTED" "$WORK/docs/product"
-  before=$(cd "$WORK/docs/product/features/calendar-sharing" && find . -type f -exec shasum {} + | sort)
-  while IFS= read -r command; do
-    command=${command//"<skill-dir>"/$SCRIPT_DIR}
-    command=${command//"{unconverted}"/calendar-sharing}
-    run bash -c 'cd "$1" && eval "$2"' _ "$WORK" "$command"
-    [ "$status" -eq 0 ] || { echo "$command: $output" >&2; return 1; }
-  done <<< "$commands"
-  # Nothing was written into the folder not yet converted.
-  after=$(cd "$WORK/docs/product/features/calendar-sharing" && find . -type f -exec shasum {} + | sort)
-  [ "$before" = "$after" ]
-  [ -f "$WORK/docs/product/features/event-reminders/index.md" ]
-}
-
-@test "every workflow that runs an open-questions or profile command links the shared note on pending folders" {
-  local file
-  for file in SKILL.md references/ratification.md references/canonization.md references/open-question-triage.md \
-      references/product-vision.md references/implementation-handoff.md references/okf-profile.md references/initialization.md; do
-    grep -qF 'open-questions.md#while-modernization-is-in-progress' "$SCRIPT_DIR/$file" \
-      || { echo "$file: no link to the shared note" >&2; return 1; }
+@test "the references' index and check commands pass as written with a folder pending" {
+  local file commands command ran=0
+  for file in "$SCRIPT_DIR"/references/*.md; do
+    commands=$(grep -E '^ *python3 "<skill-dir>/scripts/(open-questions|okf-profile)\.py" (index|check) --pending \{unconverted\}' "$file") || continue
+    rm -rf "$WORK/docs" && mkdir "$WORK/docs"
+    cp -R "$BUNDLE_EXPECTED" "$WORK/docs/product"
+    while IFS= read -r command; do
+      command=${command//"<skill-dir>"/$SCRIPT_DIR}
+      command=${command//"{unconverted}"/calendar-sharing}
+      run bash -c 'cd "$1" && eval "$2"' _ "$WORK" "$command"
+      [ "$status" -eq 0 ] || { echo "$file: $command: $output" >&2; return 1; }
+      ran=$((ran + 1))
+    done <<< "$commands"
+    # Nothing was written into the folder not yet converted.
+    diff -r "$OTHER_OLD" "$WORK/docs/product/features/calendar-sharing"
   done
+  [ "$ran" -gt 0 ]
 }

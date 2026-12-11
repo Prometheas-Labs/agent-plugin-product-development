@@ -1,16 +1,11 @@
 #!/usr/bin/env bats
 
-# Tests for open questions: the reference, the PRD and TRD table columns,
-# the check points named in the workflows, and scripts/open-questions.py,
-# which generates the index in docs/product/open-questions.md and runs the
-# check points.
+# Tests for scripts/open-questions.py, which generates the index in
+# docs/product/open-questions.md and runs the check points.
 
 SCRIPT_DIR="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
 OQ="$SCRIPT_DIR/scripts/open-questions.py"
-REF="$SCRIPT_DIR/references/open-questions.md"
 FIXTURE="$SCRIPT_DIR/tests/fixtures/open-questions/bundle"
-HEADER='| ID | Question | Blocking level | Blocks | Resolution | Deferred to | Approval |'
 
 setup() {
   WORK="$(mktemp -d)"
@@ -30,12 +25,6 @@ refute_grep() {
   local rc=0
   grep "$@" >/dev/null || rc=$?
   [ "$rc" -eq 1 ] || { echo "refute_grep $* exited $rc" >&2; return 1; }
-}
-
-# Prints a file with wrapped lines joined, so a sentence matches wherever
-# it breaks.
-joined() {
-  tr -s '\n ' '  ' < "$1"
 }
 
 # Prints the generated index block of the register.
@@ -64,164 +53,6 @@ assert_index_links_resolve() {
     count=$((count + 1))
   done < <(index_block | grep -oE '\]\([^)]+\)' | sed -E 's/^\]\((.*)\)$/\1/')
   [ "$count" -gt 0 ] || { echo "no index links found" >&2; return 1; }
-}
-
-# --- The reference ---
-
-@test "the reference defines the four blocking levels with their check points" {
-  [ -f "$REF" ]
-  local text
-  text=$(joined "$REF")
-  grep -qE '^\| `design` \| Ratification of the change \| When the promotion PR is prepared, and again just before it merges \|' "$REF"
-  grep -qE '^\| `implementation` \| Sending the handoff \| Before the handoff is sent \|' "$REF"
-  grep -qE '^\| `release` \| The ship decision, or a step in the delivery plan \| Before the ship signal fires, by whoever fires it\.' "$REF"
-  grep -qE '^\| `none yet` \| Nothing yet \| Must be classified before the change.s next check \|' "$REF"
-  grep -q "When merging the implementation PR is the ship signal, the implementation workflow checks before that merge" <<< "$text"
-}
-
-@test "the reference lists the resolution methods and the measurement rule" {
-  local text
-  text=$(joined "$REF")
-  for method in research spike "maintainer decision" "measurement after shipping"; do
-    grep -q "\`$method\`" "$REF" || { echo "missing resolution $method" >&2; return 1; }
-  done
-  grep -q "A question answered by measurement after shipping can't block that same ship decision" <<< "$text"
-}
-
-@test "the reference defines IDs with HTML anchors, applicability, deferral and homes" {
-  local text
-  text=$(joined "$REF")
-  grep -q '`OQ-3`' "$REF"
-  grep -qF '<a name="oq-3"></a>' "$REF"
-  grep -q "a table row creates no link target on its own" <<< "$text"
-  grep -qF '`<document path>#oq-3`' "$REF"
-  grep -q "the next never-issued number in its document" <<< "$text"
-  grep -q "Git history" <<< "$text"
-  grep -q "A product-wide release question blocks only the targets it names" <<< "$text"
-  grep -q "An approved deferral satisfies the current check" <<< "$text"
-  grep -q "The target gets its own row that links back to the original" <<< "$text"
-  grep -q '`docs/product/open-questions.md`' "$REF"
-  grep -q "type \`open-questions\`" <<< "$text"
-  grep -q "so it has exactly one home" <<< "$text"
-  grep -qF "$HEADER" "$REF"
-}
-
-@test "the reference has a worked example from creation through deferral to the answer" {
-  local example
-  example=$(sed -n '/^## Worked example/,/^## [^W]/p' "$REF")
-  [ -n "$example" ]
-  grep -q "Created" <<< "$example"
-  grep -q "Deferred" <<< "$example"
-  grep -q "Canonized" <<< "$example"
-  grep -q "Answered" <<< "$example"
-  # The archived row keeps its original destination and links the answer's
-  # one home, the follow-up change's PRD.
-  grep -qF "| extend-invitations OQ-1; answered in [extend-invitations PRD, FR-04](../../../../../shaping/shared-calendars--extend-invitations/PRD.md) |" <<< "$example"
-  refute_grep -q "log.md#" <<< "$example"
-  grep -q "scripts/open-questions.py" <<< "$example"
-}
-
-@test "a research note is immutable, so a question about its evidence lives elsewhere" {
-  local homes agents
-  homes=$(sed -n '/^## Homes/,/^## /p' "$REF" | tr -s '\n ' '  ')
-  grep -qi "research notes are the exception" <<< "$homes"
-  grep -q "never in the note" <<< "$homes"
-  agents=$(tr -s '\n ' '  ' < "$SCRIPT_DIR/templates/AGENTS.md.tmpl")
-  grep -q "research note" <<< "$agents"
-  grep -q "never in the note" <<< "$agents"
-}
-
-@test "an answer has one home, and links to it follow the document when it moves" {
-  local homes
-  homes=$(sed -n '/^## Homes/,/^## /p' "$REF" | tr -s '\n ' '  ')
-  grep -q "only when no change record holds it" <<< "$homes"
-  grep -q "keeps the original destination" <<< "$homes"
-  refute_grep -q "never moves" <<< "$homes"
-  grep -q "a feature merge can delete a feature bundle" <<< "$homes"
-  grep -q "lineage-log entry" <<< "$homes"
-  # Every row in an answered deferral chain goes, not only the first and last.
-  grep -q "every row deferred to it, directly or through other rows" <<< "$homes"
-  # A dropped settling change falls back to the lineage log like a merge.
-  grep -q "the change that settled it is dropped and its PRD deleted" <<< "$homes"
-}
-
-@test "SKILL.md links the reference and lists the script and the register template" {
-  grep -qF '](references/open-questions.md)' "$SCRIPT_DIR/SKILL.md"
-  grep -qF '"<skill-dir>/scripts/open-questions.py"' "$SCRIPT_DIR/SKILL.md"
-  # The setup guide lists the template each scaffold file renders from.
-  grep -q '^| `docs/product/open-questions.md` | .* | `templates/open-questions.md.tmpl`' "$SCRIPT_DIR/references/initialization.md"
-}
-
-@test "the PRD and TRD templates' open-questions tables carry the register columns" {
-  local req="$SCRIPT_DIR/references/requirements.md" prd trd
-  prd=$(sed -n '/^## PRD Structure/,/^## TRD Structure/p' "$req")
-  trd=$(sed -n '/^## TRD Structure/,/^## Quality Criteria/p' "$req")
-  grep -q "Open Questions" <<< "$prd"
-  grep -q "Open Questions" <<< "$trd"
-  grep -qF "$HEADER" "$req"
-  grep -q "references/open-questions.md" <<< "$prd"
-  grep -q "references/open-questions.md" <<< "$trd"
-}
-
-@test "ratification, handoff and ship guidance each name the level they check" {
-  local skill="$SCRIPT_DIR/SKILL.md" promotion planning
-  promotion=$(grep '^| Promotion |' "$skill")
-  planning=$(grep '^| Handoff |' "$skill")
-  [ -n "$promotion" ] && [ -n "$planning" ]
-  grep -q "design-level" <<< "$promotion"
-  grep -q "implementation-level" <<< "$planning"
-  grep -q "handoff" <<< "$planning"
-  grep -q "design-level" "$SCRIPT_DIR/templates/AGENTS.md.tmpl"
-  grep -q "release-level" "$SCRIPT_DIR/templates/AGENTS.md.tmpl"
-  grep -q "design-level" "$SCRIPT_DIR/references/changes-and-deltas.md"
-  grep -q "release-level" "$SCRIPT_DIR/references/changes-and-deltas.md"
-}
-
-@test "the release check is a pre-ship entry point; the ship signal triggers only recording and canonization" {
-  local skill="$SCRIPT_DIR/SKILL.md" release ship
-  release=$(grep '^| Release Check |' "$skill")
-  ship=$(grep '^| Ship Signal and Canonization |' "$skill")
-  [ -n "$release" ] && [ -n "$ship" ]
-  grep -q '^| Release Check | About to fire the ship signal' <<< "$release"
-  grep -q "release-level" <<< "$release"
-  grep -qF 'open-questions.py" blocking' <<< "$release"
-  grep -q '^| Release Check | [^|]* | Do not fire the ship signal until' <<< "$release"
-  grep -q "^| Ship Signal and Canonization | Ship signal fired for a ratified change" <<< "$ship"
-  refute_grep -qi "before the ship signal fires" <<< "$ship"
-  refute_grep -q "release-level" <<< "$ship"
-  grep -qE '^\| Release Check \| About to fire the ship signal for a ratified change[,.]' "$skill"
-}
-
-@test "the release check also runs before a delivery-plan step, by the step's path and anchor" {
-  local skill="$SCRIPT_DIR/SKILL.md" release
-  release=$(grep '^| Release Check |' "$skill")
-  grep -q "delivery-plan step" <<< "$release"
-  grep -qF 'python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product roadmap.md#broader-rollout --level release' <<< "$release"
-  grep -q "run both checks" <<< "$release"
-  # The step's check also lists the questions that block the whole delivery plan.
-  grep -q "lists the delivery plan's own \`this document\` questions as well as the questions that name that step" <<< "$(joined "$REF")"
-  grep -q "blocks every step in it" <<< "$(joined "$REF")"
-  grep -qE '^\| Release Check \| [^|]*or to execute a step in the delivery plan\. \|' "$skill"
-  grep -q "A step in the delivery plan is checked before the step is executed" <<< "$(joined "$REF")"
-}
-
-@test "the skill description triggers on the pre-ship Release Check" {
-  sed -n '2,/^---$/p' "$SCRIPT_DIR/SKILL.md" | grep -q '^description: .*run the pre-ship Release Check'
-}
-
-@test "the skill description triggers on executing a delivery-plan step" {
-  sed -n '2,/^---$/p' "$SCRIPT_DIR/SKILL.md" | grep -q '^description: .*execute a delivery-plan step (for example a rollout)'
-}
-
-@test "IDs are allocated from history that follows the document across moves" {
-  local text
-  text=$(joined "$REF")
-  grep -qF '`git log --follow -p -- <document>`' <<< "$text"
-  grep -q "moved but the move is not yet committed, also check the history of its prior path" <<< "$text"
-}
-
-@test "docs/development.md lists this suite" {
-  grep -qF "nix develop -c bats plugins/product-development/skills/product-development/tests/open-questions.bats" "$REPO_ROOT/docs/development.md"
 }
 
 # --- Index generator ---
@@ -543,13 +374,6 @@ MD
   [[ "$output" == *"roadmap.md#no-such-step"*"does not resolve"* ]]
 }
 
-@test "the reference says a renamed heading updates its Blocks cells in the same PR" {
-  local text
-  text=$(joined "$REF")
-  grep -q "Renaming a heading that a Blocks cell names, or moving its document, updates those Blocks cells in the same PR" <<< "$text"
-  grep -q "a Blocks target that names a document or a step that does not resolve" <<< "$text"
-}
-
 @test "a question table with or without outer pipes holds its change" {
   local form
   for form in 's/^//' 's/^|//; s/|$//' 's/^|//'; do
@@ -722,13 +546,6 @@ SNAP
   [ "$output" = "$before_output" ] || { echo "output: $output" >&2; return 1; }
   run "$OQ" index "$B"
   [ "$status" -eq 0 ] || { echo "status $status: $output" >&2; return 1; }
-}
-
-@test "the reference treats foundation snapshots as history" {
-  homes="$(joined "$REF")"
-  grep -qF 'docs/product/visions/' <<< "$homes"
-  grep -qF 'docs/product/constitutions/' <<< "$homes"
-  grep -qF 'snapshot' <<< "$homes"
 }
 
 @test "check reports a stale index and writes nothing" {
@@ -986,15 +803,12 @@ expect_refused() {
   [ "$status" -eq 0 ]
 }
 
-@test "--help says valid rows in a pending folder still count and only 0.1.0 tables are skipped" {
-  local command text
+@test "--help works for every command and lists --pending" {
+  local command
   for command in index check blocking; do
     run python3 "$OQ" "$command" --help
-    [ "$status" -eq 0 ]
-    text=$(tr -s '\n ' '  ' <<< "$output")
-    grep -qF "valid rows there still count" <<< "$text" || { echo "$command: $output" >&2; return 1; }
-    grep -qF "rows of tables still in the 0.1.0 format are skipped" <<< "$text"
-    refute_grep -qF "skip features/FEATURE/" <<< "$text"
+    [ "$status" -eq 0 ] || { echo "$command: $output" >&2; return 1; }
+    [[ "$output" == *"--pending"* ]] || { echo "$command: $output" >&2; return 1; }
   done
 }
 
