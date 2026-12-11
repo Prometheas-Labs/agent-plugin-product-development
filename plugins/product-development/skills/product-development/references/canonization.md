@@ -33,7 +33,7 @@ Account for each item in the change as shipped, changed or deferred:
 
 - each spec unit in its deltas: the `ADDED`, `MODIFIED` and `REMOVED` entries;
 - each story file;
-- each scenario in each scenario file, with its own outcome. The scenarios' outcomes decide the file's entry: if every scenario in the file is deferred, the reconciled deltas drop its entry and the file stays in the archived change ([changes-and-deltas.md](changes-and-deltas.md#deferred-stories-and-scenarios)). Otherwise the file is still applied as one whole-file unit, its entry carrying only the shipped scenarios, as the text they reconcile to;
+- each scenario in each scenario file, with its own outcome. The scenarios' outcomes decide the file's entry ([changes-and-deltas.md](changes-and-deltas.md#reconciling-at-canonization));
 - each `DOCUMENT` entry;
 - each app-local scenario file the deltas list.
 
@@ -50,7 +50,7 @@ Base the accounting on the evidence the Shipped entry links and on what the impl
 - **Changed:** it went live with a different meaning. A change in meaning needs the maintainer's approval of the text that shipped. An edit that keeps the meaning, such as clearer wording, is not a change.
 - **Deferred:** it did not go live. Each deferred item becomes a shaping item: a shaping document in `shaping/{feature}--{change}/`, with `x-amends: {feature}`, that starts from copies of the deferred text and files and links the archived change. Name the new change for what it delivers. It is shaped, ratified and canonized like any other change; nothing in it is ratified yet. A deferred spec unit keeps its ID in the archive as provenance, and IDs are never reused ([feature-bundles.md](feature-bundles.md#spec-units)): when the follow-up change's delta is drafted, it assigns the next free ID to a deferred addition. A deferred modification or removal keeps targeting the existing unit's ID: a deferred revision to `FR-02` still modifies `FR-02`.
 
-Then write the reconciled deltas, the deltas to be applied: deferred units are left out, and changed units carry the approved text. A story or scenario file that is partly shipped, or a whole-file unit that changed in meaning or was rebased, carries its reconciled text in its entry, so canonization writes that text at the feature root instead of moving the ratified file; it, an app-local file and a `DOCUMENT` entry are reconciled as [changes-and-deltas.md](changes-and-deltas.md#deferred-stories-and-scenarios) describes. The ratified deltas stay as they were, for the archive. The reconciled deltas are working copies: the canonization PR shows their effect on the feature spec, its body holds the accounting, and the Canonized log entry records the outcome.
+Then write the reconciled deltas, the deltas to be applied: leave out deferred units, and give changed units the approved text. Reconcile each story file, scenario file and `DOCUMENT` entry, and each app-local scenario file, as [changes-and-deltas.md](changes-and-deltas.md#reconciling-at-canonization) describes. The ratified deltas stay as they were, for the archive. The reconciled deltas are working copies: the canonization PR shows their effect on the feature spec, its body holds the accounting, and the Canonized log entry records the outcome.
 
 ### 2. Base check
 
@@ -62,7 +62,7 @@ Run it again against the latest feature spec on the default branch just before t
 
 ### 3. Apply the reconciled deltas
 
-Apply the reconciled deltas to the feature spec, and move the story and scenario files the reconciled deltas list to the feature root. A whole-file unit whose reconciled entry carries text, because it was split, changed or rebased, is written from that text at the feature root, and the change's own file stays with the change; a deferred file stays with the change. App-local scenario files are restored or rewritten as the contract says; they don't move.
+Apply the reconciled deltas to the feature spec. Move or write each story and scenario file they list at the feature root, as its outcome says ([changes-and-deltas.md](changes-and-deltas.md#reconciling-at-canonization)). Restore, delete or rewrite app-local scenario files as the contract says, after its checks ([changes-and-deltas.md](changes-and-deltas.md#app-local-scenario-files)); they don't move.
 
 Check the result before going on:
 
