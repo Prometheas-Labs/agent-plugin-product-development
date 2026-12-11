@@ -12,7 +12,7 @@ setup() {
   cp -R "$FIXTURE" "$WORK/product"
   B="$WORK/product"
   INVITE="shaping/shared-calendars--invite-expiry/PRD.md"
-  EXTEND="shaping/shared-calendars--extend-invitations/shaping.md"
+  EXTEND="shaping/shared-calendars--extend-invitations/extend-invitations.md"
 }
 
 teardown() {
@@ -129,12 +129,12 @@ assert_index_links_resolve() {
   run "$OQ" index "$B"
   [ "$status" -eq 1 ]
   [[ "$output" == *"$EXTEND"*"PRD.md#oq-2"*"does not resolve"* ]]
-  [[ "$output" == *"$moved"*"shaping.md#oq-1"*"does not resolve"* ]]
+  [[ "$output" == *"$moved"*"extend-invitations.md#oq-1"*"does not resolve"* ]]
   cmp "$WORK/before.md" "$B/open-questions.md"
 
   # The promotion PR updates them like any other link in the bundle.
   sed -i.bak 's#(\.\./shared-calendars--invite-expiry/PRD\.md#(../../features/shared-calendars/changes/invite-expiry/PRD.md#' "$B/$EXTEND"
-  sed -i.bak 's#(\.\./shared-calendars--extend-invitations/shaping\.md#(../../../../shaping/shared-calendars--extend-invitations/shaping.md#' "$B/$moved"
+  sed -i.bak 's#(\.\./shared-calendars--extend-invitations/extend-invitations\.md#(../../../../shaping/shared-calendars--extend-invitations/extend-invitations.md#' "$B/$moved"
   rm "$B/$EXTEND.bak" "$B/$moved.bak"
   run "$OQ" index "$B"
   [ "$status" -eq 0 ]
@@ -156,7 +156,7 @@ assert_index_links_resolve() {
   mkdir -p "$B/features/shared-calendars/changes"
   mv "$B/shaping/shared-calendars--invite-expiry" "$B/features/shared-calendars/changes/invite-expiry"
   sed -i.bak 's#(\.\./shared-calendars--invite-expiry/PRD\.md#(../../features/shared-calendars/changes/invite-expiry/PRD.md#' "$B/$EXTEND"
-  sed -i.bak 's#(\.\./shared-calendars--extend-invitations/shaping\.md#(../../../../shaping/shared-calendars--extend-invitations/shaping.md#' "$B/$moved"
+  sed -i.bak 's#(\.\./shared-calendars--extend-invitations/extend-invitations\.md#(../../../../shaping/shared-calendars--extend-invitations/extend-invitations.md#' "$B/$moved"
   rm "$B/$EXTEND.bak" "$B/$moved.bak"
   run "$OQ" index "$B"
   [ "$status" -eq 0 ]
@@ -167,7 +167,7 @@ assert_index_links_resolve() {
   run "$OQ" index "$B"
   [ "$status" -eq 1 ]
   [[ "$output" == *"$EXTEND"*"invite-expiry/PRD.md#oq-2 does not resolve"* ]]
-  [[ "$output" == *"$archived"*"shaping.md#oq-1 does not resolve"* ]]
+  [[ "$output" == *"$archived"*"extend-invitations.md#oq-1 does not resolve"* ]]
   sed -i.bak 's#changes/invite-expiry/PRD\.md#changes/archive/2026-12-02-invite-expiry/PRD.md#' "$B/$EXTEND"
   sed -i.bak 's#(\.\./\.\./\.\./\.\./shaping/#(../../../../../shaping/#' "$B/$archived"
   rm "$B/$EXTEND.bak" "$B/$archived.bak"
@@ -183,7 +183,7 @@ assert_index_links_resolve() {
   sed -i.bak '/name="oq-1"/d' "$B/$EXTEND" && rm "$B/$EXTEND.bak"
   run "$OQ" index "$B"
   [ "$status" -eq 1 ]
-  [[ "$output" == *"$archived"*"shaping.md#oq-1 does not resolve"* ]]
+  [[ "$output" == *"$archived"*"extend-invitations.md#oq-1 does not resolve"* ]]
   printf '%s\n' '# PRD: extend expired invitations' '' '| ID | Requirement |' '|----|-------------|' \
     '| FR-04 | An organizer can extend an expired invitation once, by 7 days. |' \
     > "$B/shaping/shared-calendars--extend-invitations/PRD.md"
@@ -203,8 +203,8 @@ assert_index_links_resolve() {
 @test "reference-style question links are checked, count as back-links and render inline" {
   sed -i.bak 's#\[invite-expiry OQ-2\](\.\./shared-calendars--invite-expiry/PRD\.md\#oq-2)#[invite-expiry OQ-2][oq-2]#' "$B/$EXTEND"
   printf '\n%s\n' '[oq-2]: ../shared-calendars--invite-expiry/PRD.md#oq-2' >> "$B/$EXTEND"
-  sed -i.bak 's#\[extend-invitations OQ-1\](\.\./shared-calendars--extend-invitations/shaping\.md\#oq-1)#[extend-invitations OQ-1][target]#' "$B/$INVITE"
-  printf '\n%s\n' '[target]: ../shared-calendars--extend-invitations/shaping.md#oq-1' >> "$B/$INVITE"
+  sed -i.bak 's#\[extend-invitations OQ-1\](\.\./shared-calendars--extend-invitations/extend-invitations\.md\#oq-1)#[extend-invitations OQ-1][target]#' "$B/$INVITE"
+  printf '\n%s\n' '[target]: ../shared-calendars--extend-invitations/extend-invitations.md#oq-1' >> "$B/$INVITE"
   rm "$B/$EXTEND.bak" "$B/$INVITE.bak"
   grep -qF '[invite-expiry OQ-2][oq-2]' "$B/$EXTEND"
   run "$OQ" index "$B"
@@ -219,12 +219,12 @@ assert_index_links_resolve() {
   run "$OQ" check "$B"
   [ "$status" -eq 1 ]
   [[ "$output" == *"$EXTEND"*"invite-expiry/PRD.md#oq-2 does not resolve"* ]]
-  [[ "$output" == *"features/shared-calendars/changes/invite-expiry/PRD.md"*"shaping.md#oq-1 does not resolve"* ]]
+  [[ "$output" == *"features/shared-calendars/changes/invite-expiry/PRD.md"*"extend-invitations.md#oq-1 does not resolve"* ]]
 }
 
 @test "titled question links are checked, count as back-links and render with their titles" {
   sed -i.bak 's@\[invite-expiry OQ-2\](\.\./shared-calendars--invite-expiry/PRD\.md#oq-2)@[invite-expiry OQ-2](../shared-calendars--invite-expiry/PRD.md#oq-2 "Expiry")@' "$B/$EXTEND"
-  sed -i.bak 's@\[extend-invitations OQ-1\](\.\./shared-calendars--extend-invitations/shaping\.md#oq-1)@[extend-invitations OQ-1](../shared-calendars--extend-invitations/shaping.md#oq-1 "Extension")@' "$B/$INVITE"
+  sed -i.bak 's@\[extend-invitations OQ-1\](\.\./shared-calendars--extend-invitations/extend-invitations\.md#oq-1)@[extend-invitations OQ-1](../shared-calendars--extend-invitations/extend-invitations.md#oq-1 "Extension")@' "$B/$INVITE"
   rm "$B/$EXTEND.bak" "$B/$INVITE.bak"
   run "$OQ" index "$B"
   [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
@@ -632,7 +632,7 @@ expect_refused() {
 }
 
 @test "a deferral whose target row does not link back is refused" {
-  expect_refused '| <a name="oq-1"></a>OQ-1 | Can a note be edited? | design | this change | maintainer decision | [extend-invitations OQ-1](../shared-calendars--extend-invitations/shaping.md#oq-1) | 2026-11-18, https://example.com/review/1 |' \
+  expect_refused '| <a name="oq-1"></a>OQ-1 | Can a note be edited? | design | this change | maintainer decision | [extend-invitations OQ-1](../shared-calendars--extend-invitations/extend-invitations.md#oq-1) | 2026-11-18, https://example.com/review/1 |' \
     "does not link back"
 }
 
@@ -662,7 +662,7 @@ expect_refused() {
   # extend-invitations OQ-1 is deferred back to invite-expiry OQ-2, and
   # each row links back to the other.
   sed -i.bak 's@| design | this change | maintainer decision | — | — |$@| design | this change | maintainer decision | [invite-expiry OQ-2](../shared-calendars--invite-expiry/PRD.md#oq-2) | 2026-11-19, #12 |@' "$B/$EXTEND"
-  sed -i.bak 's@expired? | design |@expired? Deferred from [extend-invitations OQ-1](../shared-calendars--extend-invitations/shaping.md#oq-1). | design |@' "$B/$INVITE"
+  sed -i.bak 's@expired? | design |@expired? Deferred from [extend-invitations OQ-1](../shared-calendars--extend-invitations/extend-invitations.md#oq-1). | design |@' "$B/$INVITE"
   rm "$B/$EXTEND.bak" "$B/$INVITE.bak"
   run "$OQ" blocking "$B" shared-calendars/extend-invitations --level design
   [ "$status" -eq 1 ]
@@ -673,7 +673,7 @@ expect_refused() {
 @test "a deferral chain that ends in an open question counts" {
   # extend-invitations OQ-1 is deferred onward to a row in decline-with-note.
   local decline="shaping/shared-calendars--decline-with-note/PRD.md"
-  printf '%s\n' '| <a name="oq-1"></a>OQ-1 | Can an organizer extend an invitation that has expired? Deferred from [extend-invitations OQ-1](../shared-calendars--extend-invitations/shaping.md#oq-1). | design | this change | maintainer decision | — | — |' \
+  printf '%s\n' '| <a name="oq-1"></a>OQ-1 | Can an organizer extend an invitation that has expired? Deferred from [extend-invitations OQ-1](../shared-calendars--extend-invitations/extend-invitations.md#oq-1). | design | this change | maintainer decision | — | — |' \
     >> "$B/$decline"
   sed -i.bak 's@| design | this change | maintainer decision | — | — |$@| design | this change | maintainer decision | [decline-with-note OQ-1](../shared-calendars--decline-with-note/PRD.md#oq-1) | 2026-11-19, #12 |@' "$B/$EXTEND"
   rm "$B/$EXTEND.bak"
@@ -687,7 +687,7 @@ expect_refused() {
 @test "answering a three-row deferral chain removes every row in it" {
   # invite-expiry OQ-2 -> extend-invitations OQ-1 -> decline-with-note OQ-1.
   local decline="shaping/shared-calendars--decline-with-note/PRD.md"
-  printf '%s\n' '| <a name="oq-1"></a>OQ-1 | Can an organizer extend an invitation that has expired? Deferred from [extend-invitations OQ-1](../shared-calendars--extend-invitations/shaping.md#oq-1). | design | this change | maintainer decision | — | — |' \
+  printf '%s\n' '| <a name="oq-1"></a>OQ-1 | Can an organizer extend an invitation that has expired? Deferred from [extend-invitations OQ-1](../shared-calendars--extend-invitations/extend-invitations.md#oq-1). | design | this change | maintainer decision | — | — |' \
     >> "$B/$decline"
   sed -i.bak 's@| design | this change | maintainer decision | — | — |$@| design | this change | maintainer decision | [decline-with-note OQ-1](../shared-calendars--decline-with-note/PRD.md#oq-1) | 2026-11-19, #12 |@' "$B/$EXTEND"
   rm "$B/$EXTEND.bak"

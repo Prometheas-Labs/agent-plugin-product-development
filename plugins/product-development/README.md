@@ -59,7 +59,8 @@ agent reports where the board has drifted and corrects it only with the
 maintainer's approval.
 
 When a change is ratified, the skill drafts its handoff to the implementation
-workflow and sends it once no implementation-level open question remains.
+workflow and sends it once the implementation-level open-questions check passes
+([what passing takes](skills/product-development/references/implementation-handoff.md#when-to-send-it)).
 Implementation belongs to that workflow, such as the
 [`delivery-engineering`](../delivery-engineering) plugin, or the project's own.
 The skill writes no implementation plan: execution plans stay out of Git. It
@@ -125,7 +126,8 @@ remote control.
 ## Configuration
 
 Configuration is optional. Without it, the skill runs with human-only gates and
-no automated review passes.
+no automated review passes. The promotion review always runs, whatever is
+configured.
 
 Config locations:
 
@@ -148,7 +150,6 @@ reviews = ["traceability-audit", "coderabbit:review"]
 
 [workflows]
 use_subagents = true
-prd_before_trd = true
 ```
 
 Available review types:
@@ -156,7 +157,7 @@ Available review types:
 | Review | What it checks |
 | --- | --- |
 | `constitution-check` | PRD/TRD alignment with project governance principles |
-| `traceability-audit` | Every requirement is covered by a story; every story by a scenario |
+| `traceability-audit` | Every functional requirement is covered by a story; every story by a scenario |
 | `coderabbit:review` | General document quality via CodeRabbit |
 | Any skill name | Runs the named skill as a review pass |
 
@@ -183,9 +184,13 @@ Product specs evolve through ratified changes:
 - A change's PRD and TRD are its dated record, so planning tense is fine in
   them. They have no changelog: each feature's `log.md` records its history and
   reasons, and `features/log.md` records feature splits, merges and drops.
-- A change keeps its own stories and scenarios until canonization moves them to
-  the feature root. Each file is a unit in the change's deltas, so a deferred
-  one stays with the archived change.
+- A change keeps its own stories and platform-level scenarios until
+  canonization moves or writes each file to the feature root,
+  [as its outcome says](skills/product-development/references/changes-and-deltas.md#reconciling-at-canonization).
+  A deferred file stays with the archived change.
+- App-local scenarios stay in their app. The promotion PR edits them in place,
+  and the deltas
+  [account for them separately](skills/product-development/references/changes-and-deltas.md#app-local-scenario-files).
 - BDD scenarios are living and self-verifying; when behavior changes, scenarios
   update and the test suite validates the spec.
 - Governance docs such as constitution and vision are never edited after

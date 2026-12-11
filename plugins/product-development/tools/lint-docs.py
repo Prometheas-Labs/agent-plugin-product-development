@@ -31,7 +31,7 @@ MAX_CHARS, MAX_LINES = 20_000, 120
 CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
 SCRIPT = r"(?:scripts/)?(?:(?:open-questions|okf-profile|feature-tags)\.py|init\.sh)\b"
 # After `./`, only a script with an argument is a command; alone it names the file.
-BARE_COMMAND = re.compile(rf'\b(?:python3|bash|sh) "?(?:\./)?{SCRIPT}|(?<![\w./])\./{SCRIPT} +[^\s`]')
+BARE_COMMAND = re.compile(rf'\b(?:python3|bash|sh) "?(?:\./)?{SCRIPT}|(?<![\w./])\./{SCRIPT}[ \t]+[^\s`]')
 
 sys.dont_write_bytecode = True
 

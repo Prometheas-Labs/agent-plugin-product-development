@@ -14,7 +14,7 @@ A writing sub-agent receives these inputs and this reference, and returns the st
 
 ## Output Location
 
-Stories are drafted with their change in `shaping/` and move with it into `docs/product/features/{feature}/changes/{change}/stories/` when the promotion PR merges. They stay in the change until it is canonized, which moves them to `docs/product/features/{feature}/stories/` at the feature root, beside the stories of other shipped behavior.
+Draft stories with their change, in `shaping/`. [Story Lifecycle](#story-lifecycle) says where they go when the promotion PR merges and when the change is canonized.
 
 ```
 docs/product/shaping/{feature}--{change}/stories/
@@ -100,7 +100,9 @@ A story has no status field of its own. Its OKF `status` follows from its path, 
 
 - In `shaping/{feature}--{change}/stories/` while the change is Shaping or In review
 - In `features/{feature}/changes/{change}/stories/` while the change is Ratified or Shipped
-- In `features/{feature}/stories/` at the feature root once the change is Canonized
+- In `features/{feature}/stories/` at the feature root, beside the stories of other shipped behavior, once the change is Canonized and the story has shipped
+
+Canonization moves a story that shipped as ratified to the feature root. When the story changed, was rebased or shipped only in part, canonization writes the text from its reconciled delta entry there instead, and the change's own file stays in the archived change. A deferred story stays there too ([Reconciling at canonization](changes-and-deltas.md#reconciling-at-canonization)).
 
 Every story file the change adds or revises is a whole-file unit with its own entry in the change's deltas: `ADDED` for a file new to the feature root, `MODIFIED` for a revised one, with the shipped file as base text. To revise a shipped story, a change carries the new version in its own `stories/` under the same name. To withdraw one, the change lists it as a removed whole-file unit. See `references/changes-and-deltas.md`.
 

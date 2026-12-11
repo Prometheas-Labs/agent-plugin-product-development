@@ -12,7 +12,7 @@ Until the last folder is converted, the folders still in the 0.1.0 layout fail t
 
 - The commands skip only the feature folders they name and check everything else, the features converted earlier included.
 - Never name the folder being converted, or one converted earlier: both scripts refuse a folder that is not in the 0.1.0 layout.
-- The gates run the same way meanwhile, and a gate needs more than exit 0: the maintainer also reads the question tables the commands skip ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)).
+- The gates run the same way meanwhile, and a gate needs more than exit 0: the maintainer also reads the question tables the commands skip and finds no question that holds the target ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)).
 - After the last conversion nothing is pending, and the whole bundle is checked ([Finishing the modernization PR](#finishing-the-modernization-pr)).
 
 ### Before step 1

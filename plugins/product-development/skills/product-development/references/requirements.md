@@ -73,7 +73,7 @@ The PRD and the TRD each end with an `## Open Questions` section holding this ta
 |----|----------|----------------|--------|------------|-------------|----------|
 | <a name="oq-1"></a>OQ-1 | [The undecided choice or unchecked assumption] | design / implementation / release / none yet | this change | research / spike / maintainer decision / measurement after shipping | — | — |
 
-A question about the whole product goes in `docs/product/open-questions.md` instead. An answered question leaves the table; its answer goes into the requirements, an ADR or the feature log.
+A question about the whole product goes in `docs/product/open-questions.md` instead. An answered question leaves the table. Its answer goes into the PRD, TRD or delta of the change that settles it. Use an ADR or a Decision entry in the feature log only when no change record holds the answer ([When a question is answered](open-questions.md#when-a-question-is-answered)).
 
 ### Constitution alignment check
 
@@ -159,7 +159,7 @@ A PRD and a TRD are the record of one change, not living documents. A change to 
 
 - A later revision of the feature is a new change with its own PRD, TRD and deltas, not an edit to an earlier change's documents.
 - PRDs and TRDs have no changelog section. The reason for each change is in the PRD, and the feature log (`references/feature-bundles.md`) records when it was ratified, shipped and canonized.
-- When a change would replace most of a feature's spec units, it is a fundamental change: its deltas replace them, or it is a lineage event (split, merge or drop) recorded in the lineage log. Fundamentally changing the privacy or consent model, or replacing the underlying technology, usually lands here.
+- A change that would replace most of a feature's spec units is a fundamental change ([Classifying the work](changes-and-deltas.md#classifying-the-work)).
 
 ## Templates
 

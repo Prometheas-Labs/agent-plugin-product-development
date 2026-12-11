@@ -75,7 +75,7 @@ Questions can be added after the draft was written, so run the implementation-le
 
    It fails on any open `design`, `implementation` or `none yet` question that names the change without an approved deferral ([open-questions.md](open-questions.md#blocking-level)). On exit 1, fix any error it reports, such as an invalid table, link or target. Work through any questions it lists with the maintainer ([open-question-triage.md](open-question-triage.md)). Then run it again.
 
-   While feature folders written with 0.1.0 await modernization, run it with `--pending`. Exit 0 is then not enough: the maintainer must also read those folders' question tables ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)).
+   While feature folders written with 0.1.0 await modernization, run it with `--pending`. The check then passes only when the command exits 0 and the maintainer, reading those folders' question tables by hand, finds no question that holds the change ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)).
 2. Add the answers approved since the draft.
 3. List the open release-level questions and record the commit you ran the check on, which is the commit the handoff is sent from. These questions hold the ship decision, not the handoff:
 
@@ -163,7 +163,7 @@ New code for this change carries `@feature {feature}`, or sits under `features/{
 
 <If a delivery-plan step fires the ship signal: roadmap.md#<step>, the step the signal executes.> This signal executes the delivery-plan step `roadmap.md#<step>`, so run both checks: the change's, above, and the step's, `python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product roadmap.md#<step> --level release`. Both must exit 0.
 
-<If any feature folder written with 0.1.0 still awaits modernization:> Run each check with one `--pending` for each feature folder written with 0.1.0 still awaiting modernization: <the folders>. The checks skip their 0.1.0 rows, so the maintainer reads the 0.1.0 question tables in those folders by hand: before sending, to list any open release question that applies below, and again before firing, to triage any question that might hold the change or the step. See the skill's `references/open-questions.md#while-modernization-is-in-progress`.
+<If any feature folder written with 0.1.0 still awaits modernization:> Run each check with one `--pending` for each feature folder written with 0.1.0 still awaiting modernization: <the folders>. The checks skip their 0.1.0 rows, so the maintainer reads the 0.1.0 question tables in those folders by hand: before sending, to list any open release question that applies below, and again before firing. Each check passes only when it exits 0 and the maintainer, after triaging any question that might hold the change or the step, finds none that does. See the skill's `references/open-questions.md#while-modernization-is-in-progress`.
 
 Open release-level questions, as of `<sha>`, the commit this handoff was sent from<, from both checks when a step fires the signal><, and from the 0.1.0 question tables the maintainer reviewed by hand in the folders still awaiting modernization>:
 

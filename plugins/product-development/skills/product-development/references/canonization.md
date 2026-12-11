@@ -50,7 +50,7 @@ Account for each item in the change as shipped, changed or deferred:
 - each `DOCUMENT` entry;
 - each app-local scenario file the deltas list.
 
-Base the accounting on the evidence the Shipped entry links and on what the implementation workflow reports. Cite that evidence; don't redo the implementation workflow's own checks. Propose the accounting to the maintainer as a table:
+Base the accounting on the evidence the Shipped entry links and on what the implementation workflow reports. To find the code that belongs to the feature, use its [feature tags](feature-tags.md). Cite the evidence; don't redo the implementation workflow's own checks. Propose the accounting to the maintainer as a table:
 
 ```markdown
 | Item | Outcome | Evidence or reason |

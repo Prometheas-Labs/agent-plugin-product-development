@@ -25,13 +25,22 @@ Say "No findings" for a section with none. Do not edit the PR.
 - [ ] Shaping content is not treated as binding. No ratified document cites a shaping document, an idea or a spike as the authority for a requirement. Links into `shaping/` are deferral targets or provenance, never requirements. ADRs and contracts the shaping document linked keep their own authority.
 - [ ] The shaping document moves with the change or is absorbed into the PRD, and the PRD keeps the provenance record ([changes-and-deltas.md](changes-and-deltas.md#provenance)).
 - [ ] No document says code, a spike or a prototype admits the spec. Behavior that exists only in code still enters through this PR.
-- [ ] Outside `changes/{change}/`, the PR deletes the change's shaping directory and touches only: the Ratified entry in the feature log, the open-questions index, the generated OKF indexes (`index.md`) of the directories it changes, links into moved documents, the target rows of deferrals the maintainer approved, the app-local scenario files it lists and, for a new feature, the metadata-only feature overview, `log.md` and `changes/`. When a split creates a feature, it also adds the Feature split entry in the lineage log, `features/log.md` ([feature-bundles.md](feature-bundles.md#no-stub-bundles)). Both indexes are regenerated before this review, so the diff under review is the one that merges ([ratification.md](ratification.md#1-prepare-the-promotion-pr)).
+- [ ] Outside `changes/{change}/`, the PR deletes the change's shaping directory and touches only:
+  - the Ratified entry in the feature log;
+  - the open-questions index, and the generated OKF indexes (`index.md`) of the directories it changes;
+  - links into moved documents;
+  - the target rows of deferrals the maintainer approved;
+  - the app-local scenario files it lists;
+  - for a new feature, the metadata-only feature overview, `log.md` and `changes/`;
+  - when a split creates a feature, the Feature split entry the PR must add to the lineage log, `features/log.md` ([feature-bundles.md](feature-bundles.md#no-stub-bundles)).
+- [ ] The open-questions index and the OKF indexes were regenerated before this review, so the diff under review is the one that merges ([ratification.md](ratification.md#1-prepare-the-promotion-pr)).
 - [ ] Every moved document has OKF `status: stable`. No document carries a status field or changelog of its own ([feature-bundles.md](feature-bundles.md)).
 
 ### Deltas
 
 - [ ] Each `MODIFIED` and `REMOVED` entry targets a real spec unit: its ID or whole-file path exists in the target feature spec, and its recorded base text matches the unit there, ignoring trailing whitespace.
-- [ ] Each `ADDED` ID is free in the target feature, across its spec, its change archive and the changes in flight, unless the same change removes it there ([a move](changes-and-deltas.md#moving-a-unit)). Each `Section:` matches exactly one heading in the target document. A heading path, such as `Guests > Requirements`, must match exactly one heading. Only a plain heading title may match none. A plain title that matches no heading starts a new section at the end of the document, as an added unit in a facet spec the change writes does. A title or heading path that matches more than one heading is refused, and so is a heading path that matches none ([changes-and-deltas.md](changes-and-deltas.md#format)).
+- [ ] Each `ADDED` ID is free in the target feature, across its spec, its change archive and the changes in flight, unless the same change removes it there ([a move](changes-and-deltas.md#moving-a-unit)).
+- [ ] Each `Section:` anchor is valid for the target document ([changes-and-deltas.md](changes-and-deltas.md#format)). A heading path, such as `Guests > Requirements`, matches exactly one heading. A plain title matches one heading, or none: then the unit starts a new section at the end of the document, as in a facet spec the change writes. An anchor that matches more than one heading fails, and so does a heading path that matches none.
 - [ ] Every requirement the PRD adds, revises or removes has a delta entry with the same ID, and every delta entry traces to the PRD.
 - [ ] Every story and scenario file in the change is a whole-file unit in a delta, and every app-local scenario file the change adds or changes is listed. A revised app-local file's recorded base text matches the file on the PR's base branch; an app-local scenario file the change adds has no base text and is absent there ([changes-and-deltas.md](changes-and-deltas.md#app-local-scenario-files)).
 - [ ] A delta that writes a new facet spec opens with a `DOCUMENT` entry. A delta against another feature uses the feature-qualified target, `deltas/{feature-id}/{facet}.delta.md`.

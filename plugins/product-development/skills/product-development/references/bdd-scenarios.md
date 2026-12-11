@@ -15,7 +15,9 @@ A writing sub-agent receives these inputs and this reference, and returns the `.
 ## Output Locations
 
 **Platform-level scenarios** (surface-neutral behavioral contracts):
-Platform-level scenarios are drafted with their change in `shaping/` and move with it into `docs/product/features/{feature}/changes/{change}/scenarios/` when the promotion PR merges. They stay in the change until it is canonized, which moves them to `docs/product/features/{feature}/scenarios/` at the feature root. The feature root holds only scenarios of shipped behavior.
+Platform-level scenarios are drafted with their change in `shaping/` and move with it into `docs/product/features/{feature}/changes/{change}/scenarios/` when the promotion PR merges. They stay in the change until it is canonized. The feature root, `docs/product/features/{feature}/scenarios/`, holds only scenarios of shipped behavior.
+
+Canonization moves a file that shipped as ratified to the feature root. When the file changed, was rebased or shipped only in part, canonization writes the text from its reconciled delta entry there instead, and the change's own file stays in the archived change. A deferred file stays there too ([Reconciling at canonization](changes-and-deltas.md#reconciling-at-canonization)).
 
 Every platform-level scenario file the change adds or revises is a whole-file unit with its own entry in the change's deltas: `ADDED` for a file new to the feature root, `MODIFIED` for a revised one, with the shipped file as base text. To revise a shipped scenario file, put the new version in the change's `scenarios/` under the same name. A scenario file is one spec unit, so the overlap and base checks catch two changes that revise it at once. See `references/changes-and-deltas.md`.
 
@@ -32,7 +34,10 @@ apps/{surface}/docs/features/{feature}/scenarios/
 └── ...
 ```
 
-Write surface-specific scenarios with the change, before promotion. The change accounts for app-local scenario files separately: it lists each one it adds or changes in the `## App-local scenario files` section of the relevant delta, with the file's base text when it existed before the change, and the promotion PR lists them too ([changes-and-deltas.md](changes-and-deltas.md#app-local-scenario-files)). If canonization defers one, the canonization PR restores it from that base text, or deletes it when the change added it and there is no base to restore.
+Write surface-specific scenarios with the change, before promotion. The change accounts for app-local scenario files separately ([changes-and-deltas.md](changes-and-deltas.md#app-local-scenario-files)):
+
+- The `## App-local scenario files` section of the relevant delta lists each one the change adds or changes, with the file's base text when it existed before the change.
+- The promotion PR lists them too.
 
 **Step definitions** (test automation, always app-local):
 ```
@@ -85,7 +90,7 @@ Feature: {Feature name from PRD}
 - **Acceptance criteria map to scenarios.** Each acceptance criterion from a user story should have at least one corresponding scenario.
 - **Tag surface-specific scenarios.** Use `@mobile`, `@tv`, `@web` tags at the Feature or Scenario level for surface-specific files.
 - **Preserve foundation constraints.** Add scenario coverage for constitutional behaviors when relevant, and do not weaken `MUST` or `MUST NOT` language.
-- **Preserve vision intent.** Scenario language should continue to reflect the approved target users, value proposition, and surface expectations.
+- **Preserve vision intent.** Scenario language should continue to reflect the approved vision's spirit, who it is for and the problems it solves, and the surface expectations in its companion documents.
 
 ### Example: Platform-level scenario
 

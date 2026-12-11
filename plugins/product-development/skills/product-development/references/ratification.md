@@ -2,13 +2,22 @@
 
 Load this reference when you prepare a change's promotion PR, check it before the maintainer merges it, or act on its merge. It covers the ratification checks and what follows the merge. Terms follow the skill's glossary, [CONTEXT.md](../CONTEXT.md).
 
-Ratification is the maintainer's approval of a change, recorded by merging its promotion PR. No status edits and no changelog entries: a change's state comes from its path, and its history goes in the feature log (`log.md`). The promotion PR moves the change from `shaping/{feature}--{change}/` to `features/{feature}/changes/{change}/` and writes a Ratified entry in the feature log (`log.md`) ([feature-bundles.md](feature-bundles.md#feature-log)). What the promotion PR moves and creates is under [The move](#the-move) below and in [changes-and-deltas.md](changes-and-deltas.md#change-directory). Code alone never admits a spec, so a change whose code has already shipped still goes through promotion.
+Ratification is the maintainer's approval of a change, recorded by merging its promotion PR. No status edits and no changelog entries: a change's state comes from its path, and its history goes in the feature log (`log.md`).
+
+Code alone never admits a spec, so a change whose code has already shipped still goes through promotion.
 
 ## 1. Prepare the promotion PR
 
-**Shaping on the default branch.** The approved change must already be on the default branch in `shaping/{feature}--{change}/`, with every document the promotion PR moves: its shaping document, PRD, TRD, deltas, stories and platform-level scenarios. If any is missing there or differs from its approved version, land it first, in a PR of its own that the maintainer approves opening and merges, and branch the promotion PR from the result. The promotion PR then shows the move from `shaping/` to `features/`, which board mapping reads to find promotions, and a promotion PR closed without merging leaves the change in `shaping/`, back at Shaping ([board-mapping.md](board-mapping.md#closed-promotion-prs)).
+**Shaping on the default branch.** The approved change must already be on the default branch in `shaping/{feature}--{change}/`, with every document the promotion PR moves: its shaping document, PRD, TRD, deltas, stories and platform-level scenarios.
 
-Run these before the PR is opened, and put each result in its body. Run the scripts from the project root; `<skill-dir>` is the directory that holds this skill's `SKILL.md`, wherever the plugin is installed ([okf-profile.md](okf-profile.md#indexes)).
+If any document is missing there or differs from its approved version:
+
+1. Land it first, in a PR of its own. The maintainer approves opening that PR, and merges it.
+2. Branch the promotion PR from the result.
+
+The promotion PR then shows the move from `shaping/` to `features/`, which board mapping reads to find promotions. A promotion PR closed without merging leaves the change in `shaping/`, back at Shaping ([board-mapping.md](board-mapping.md#closed-promotion-prs)).
+
+Run these before the promotion PR is opened, and put each result in its body. Run the scripts from the project root; `<skill-dir>` is the directory that holds this skill's `SKILL.md`, wherever the plugin is installed ([okf-profile.md](okf-profile.md#indexes)).
 
 1. **Collision check.** Check before moving anything. If the change is named `archive` (reserved for the change archive), `features/{feature}/changes/{change}/` already exists, the change name is used in the change archive, or a new feature's bundle already exists, stop and ask the maintainer. Never overwrite a ratified document during promotion.
 2. **Overlap check.** Compare the change's deltas with every other change in flight that touches the same features ([changes-and-deltas.md](changes-and-deltas.md#overlap-check)). Put its report table in the PR body, or one line saying no overlap was found.
@@ -18,7 +27,9 @@ Run these before the PR is opened, and put each result in its body. Run the scri
    python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product {feature}/{change} --level design
    ```
 
-   Exit 0 passes. On exit 1, work through the listed questions with the maintainer in [open-question-triage.md](open-question-triage.md) before the PR is opened. While feature folders written with 0.1.0 await modernization, the check runs with `--pending` and the maintainer triages their questions too ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)).
+   The check passes when the command exits 0. On exit 1, do this before the PR is opened: fix any error it reports, such as an invalid table, link or target. Work through any questions it lists with the maintainer ([open-question-triage.md](open-question-triage.md)). Then run it again.
+
+   While feature folders written with 0.1.0 await modernization, exit 0 is not enough. Run the check with `--pending`. It passes only when the command exits 0 and the maintainer has read the question tables in each of those folders' `PRD.md` and `TRD.md` and found no question that still holds the change. The maintainer triages any that might ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)).
 4. **Everything else still open.** Preparation also reports anything else that is still open, so the maintainer ratifies knowing what remains. List the change's open implementation-level and release-level questions in the PR body:
 
    ```bash
@@ -39,9 +50,11 @@ Run these before the PR is opened, and put each result in its body. Run the scri
 
 ### The move
 
-With the maintainer's approval, open a promotion PR that moves the change's approved documents from `docs/product/shaping/{feature}--{change}/` into `docs/product/features/{feature}/changes/{change}/`, sets their OKF `status` to `stable`, and adds a Ratified entry to the feature log. For a new feature, the PR also creates the feature bundle: a metadata-only feature overview that claims no behavior, `log.md` and `changes/`. The first canonization writes the complete overview and the facet specs ([feature-bundles.md](feature-bundles.md)). The PR also lists each app-local scenario file under `apps/{surface}/docs/features/{feature}/scenarios/` that the change adds or changes, so the maintainer ratifies surface-specific scenarios with the rest of the change. The maintainer reviews it and orders or combines any overlapping changes.
+The promotion PR does everything listed under [Change directory](changes-and-deltas.md#change-directory). It moves the change's approved documents from `docs/product/shaping/{feature}--{change}/` into `docs/product/features/{feature}/changes/{change}/`, sets their OKF `status` to `stable`, adds a Ratified entry to the feature log and deletes the shaping directory. For a new feature, it also creates the feature bundle.
 
-Before you open the PR, show the maintainer the PR body and wait for their approval. Opening it is a write to GitHub and waits for the maintainer's approval (`SKILL.md`, GitHub Writes).
+It also lists each app-local scenario file under `apps/{surface}/docs/features/{feature}/scenarios/` that the change adds or changes, so the maintainer ratifies surface-specific scenarios with the rest of the change.
+
+Before you open the PR, show the maintainer the PR body and wait for their approval, as for every [write to GitHub](../SKILL.md#github-writes). The maintainer reviews the PR and orders or combines any overlapping changes.
 
 A promotion PR body carries:
 
@@ -70,7 +83,12 @@ A promotion PR body carries:
 
 ## 2. Check again before the merge
 
-Run both checks again, the overlap check and the design-level check, just before the maintainer merges, against the PR's final head and the current `features/` tree. Update the PR branch from the PR's base branch first, the branch it merges into, so changes ratified there while this PR was open are counted, and run both checks on the resulting final head. If the branch moves again before the merge, update and run both again. Record the commit and both results in the PR.
+Just before the maintainer merges, run the overlap check and the design-level check again, against the PR's final head and the current `features/` tree:
+
+1. Update the PR branch from the PR's base branch, the branch it merges into, so changes ratified there while this PR was open are counted.
+2. Run both checks on the resulting final head.
+3. If the branch moves again before the merge, update and run both again.
+4. Record the commit and both results in the PR.
 
 A new overlap or a newly open design-level question goes back to the maintainer, who orders or combines the changes, or settles or defers the question, before the merge.
 
