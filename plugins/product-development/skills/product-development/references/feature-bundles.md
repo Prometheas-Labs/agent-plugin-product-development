@@ -8,7 +8,7 @@ Load this reference when you create, read or change anything under `docs/product
 
 Every product document carries front matter with `type`, `title`, `description` and `status`, and may carry `tags`. `README.md` and `AGENTS.md` have no `type`, so they are not OKF concepts and keep their roles. `.feature` files are assets.
 
-`type` comes from a closed list: `constitution`, `vision`, `research-note`, `idea`, `shaping`, `feature-spec-overview`, `feature-spec-facet`, `prd`, `trd`, `delta`, `story`, `delivery-plan`, `open-questions`. What a facet spec covers goes in open `tags`, for example `workflow`, `contract`, `policy`, `data`, `integration`, `permissions`, `entitlement`, `notification`, `screen`, `quality` or `user-type`.
+`type` comes from a closed list ([okf-profile.md](okf-profile.md#types)). What a facet spec covers goes in open `tags`, for example `workflow` or `contract` ([okf-profile.md](okf-profile.md#tags) has a starter set).
 
 `status` follows from the path. The path is the authority (ADR 0001, stage directories carry authority); `status` mirrors it for OKF consumers, and the two must agree.
 
@@ -48,10 +48,12 @@ docs/product/features/
 
 The feature root holds shipped behavior only. Everything about a change that has not been canonized stays in its `changes/{change}/` directory, including its stories and scenarios, so an expectation that hasn't shipped never sits beside shipped ones.
 
-A feature bundle exists from the day its first change is ratified. Until that change is canonized, the bundle holds a metadata-only feature overview, the log and the change, and no facet specs. That holds while the change is Ratified and after it ships: behavior reaches the feature spec only through canonization, so between the ship signal and canonization a shipped first version is read from its change directory and its Shipped log entry.
+A feature bundle exists from the day its first change is ratified. Until that change is canonized, the bundle holds a metadata-only feature overview, the log and the change, and no facet specs.
+
+That holds while the change is Ratified and after it ships, because behavior reaches the feature spec only through canonization. Between the ship signal and canonization, read a shipped first version from its change directory and its Shipped log entry.
 
 - **At ratification**, the promotion PR writes a metadata-only feature overview: front matter with `type: feature-spec-overview`, a `title`, a `description` that names the feature's subject without claiming any behavior, and the `status` the path mapping gives the feature spec, `stable`; then the title and the History section. It has no summary, no facet table and no links to facets, stories or scenarios, which don't exist yet.
-- **At the first canonization**, canonization writes the complete shipped overview and each new facet spec from the reconciled deltas. A delta that writes a facet spec opens with a `## DOCUMENT` entry holding the facet's front matter, title and summary, and its added units follow. The overview's delta rewrites the metadata-only overview with the complete one: its summary, a Facets row linking each facet with its spec-unit prefixes, and the stories and scenarios links. When part of the first version is deferred, the `DOCUMENT` text is reconciled too, so the overview and facet summaries describe only what shipped and link nothing deferred. See [changes-and-deltas.md](changes-and-deltas.md#reconciling-at-canonization).
+- **At the first canonization**, canonization writes the complete shipped overview and each new facet spec from the reconciled deltas ([changes-and-deltas.md](changes-and-deltas.md#deltas)). The overview's delta rewrites the metadata-only overview with the complete one: its summary, a Facets row linking each facet with its spec-unit prefixes, and the stories and scenarios links. When part of the first version is deferred, the `DOCUMENT` text is reconciled too, so the overview and facet summaries describe only what shipped and link nothing deferred. See [changes-and-deltas.md](changes-and-deltas.md#reconciling-at-canonization).
 
 A later change that adds a facet does the same: its facet delta writes the facet, and its overview delta adds the facet's row.
 
@@ -80,11 +82,11 @@ A spec unit is an independently changeable section of a feature spec with a stab
 - An ID is an uppercase prefix, a hyphen and a number: `FR-12`, `NFR-03`, `MEM-02`. `FR` and `NFR` are for functional and non-functional requirements. A facet may declare its own prefix, such as `MEM` for membership rules; the feature overview lists each facet's prefixes.
 - IDs are unique within the feature and never reused, even after the unit is removed. A new unit takes the next free number for its prefix, checked against the feature spec, the change archive and the changes in flight.
 - A unit keeps its ID when it moves between facet specs of the same feature. A unit that moves to another feature keeps its ID when the receiving feature has not used it, and otherwise takes the next free ID there. See [Moving a unit](changes-and-deltas.md#moving-a-unit).
-- A scenario file at the feature root is a spec unit as a whole file, named by its path, such as `scenarios/invitation-responses.feature`. A story file a change revises is treated the same way, as a whole-file unit named by its path.
+- A scenario file at the feature root is a spec unit as a whole file, named by its path, such as `scenarios/invitation-responses.feature`. A story file a change adds or revises is treated the same way, as a whole-file unit named by its path.
 
 ### Stories and scenarios at the feature root
 
-`stories/` and `scenarios/` at the feature root hold the stories and platform-level scenarios of shipped behavior. Canonization moves here the story and scenario files a change's reconciled deltas list; a deferred file stays with the archived change. Scenarios at the feature root describe shipped behavior, so a failing one means the implementation and the spec have diverged.
+`stories/` and `scenarios/` at the feature root hold the stories and platform-level scenarios of shipped behavior. Canonization moves or writes here the story and scenario files a change's reconciled deltas list; a deferred file stays with the archived change. Scenarios at the feature root describe shipped behavior, so a failing one means the implementation and the spec have diverged.
 
 Surface-specific scenarios stay with their app, under `apps/{surface}/docs/features/{feature}/scenarios/`. A change lists the app-local scenario files it adds or changes (see [changes-and-deltas.md](changes-and-deltas.md#app-local-scenario-files)).
 
@@ -126,18 +128,44 @@ Change events go in the log, never in the feature spec.
 - **Feature split**: one feature becomes two or more.
 - **Feature merge**: two or more features become one.
 - **Feature drop**: a feature is withdrawn.
-- **Dropped change**: a change is withdrawn before it ships, from `shaping/` or from `changes/`. A Shipped change cannot be dropped: withdrawing shipped behavior is a new change that removes it, shaped, ratified and canonized like any other. When the change was Ratified, the drop PR also restores the app-local scenario files its promotion PR revised and deletes the ones it added, with the guards in [changes-and-deltas.md](changes-and-deltas.md#app-local-scenario-files), and the entry lists each under Restored or Removed.
-- **Promotion PR closed without merging**: the change returns to `shaping/` or is dropped; say which.
+- **Dropped change**: a change is withdrawn before it ships, from `shaping/` or from `changes/`.
+- **Promotion PR closed without merging**: the change returns to `shaping/` or is dropped; say which. A closed PR can't carry its own entry, so add it in the next commit to the default branch that touches `docs/product/`.
 
-A closed PR can't carry its own entry, so add it in the next commit to the default branch that touches `docs/product/`.
+**A Shipped change cannot be dropped.** Withdrawing shipped behavior is a new change that removes it, shaped, ratified and canonized like any other.
+
+**When a dropped change was Ratified**, the drop PR also restores the app-local scenario files its promotion PR revised and deletes the ones it added, with the guards in [changes-and-deltas.md](changes-and-deltas.md#app-local-scenario-files). The Dropped change entry lists each file under Restored or Removed.
 
 ### No stub bundles
 
 A bundle that no longer describes a feature is deleted, not left behind as a stub that points elsewhere. The same holds for a dropped change's directory. The lineage-log entry keeps the history: it names what was removed, why, where its spec units went, and links the last commit that had it, so `git show <sha>:<path>` recovers the content.
 
-A split or merge is shaped and ratified like any other change. The change belongs to one feature, usually the receiving one. Its deltas remove the moving units from the source feature and add them to the receiving one; each delta against a feature other than the change's own uses a feature-qualified target, `deltas/{feature-id}/{facet}.delta.md` (see [changes-and-deltas.md](changes-and-deltas.md#deltas)). The overlap and base checks run against every feature the deltas touch. If a moved unit's ID is already taken in the receiving feature, the unit takes the next free ID there, and the lineage entry maps each old ID to its new one. When canonization leaves a source bundle with no spec units and no stories or scenarios, delete the bundle in the same PR. Canonization that would delete a bundle is refused while that bundle holds any other change in `changes/`, Ratified or Shipped: deleting the bundle would delete that change too. It is refused as well while an uncanonized change in any other feature has feature-qualified deltas that target the bundle: those deltas would have no bundle to apply to. Each such change is first canonized, moved to the receiving feature (or, for a change in another feature, its deltas retargeted there), or dropped with a lineage-log entry; then the lineage change is canonized. A Shipped change in that bundle is canonized or moved, never dropped.
+#### Splits and merges
 
-When a change's feature-qualified deltas target a feature that does not exist yet, its promotion PR initializes that bundle like a first version, as a split into a new feature does: a metadata-only feature overview, and a log with a Ratified entry naming the owning change, such as `Ratified: shared-calendars/split-calendar-links`. The change itself belongs to the source feature, and the source's own Ratified entry records the split. The promotion PR also adds a Feature split entry to the lineage log, linking the promotion PR, because the new bundle appears with it. The change's deltas for the new feature write its facet specs and complete its overview, as a first version's deltas do. Canonization refuses a feature-qualified delta whose receiving bundle has no overview or log. The skill's test fixture, `tests/fixtures/feature-split/`, runs a split like this one.
+A split or merge is shaped and ratified like any other change. The change belongs to one feature, usually the receiving one.
+
+- Its deltas remove the moving units from the source feature and add them to the receiving one. Each delta against a feature other than the change's own uses a feature-qualified target, `deltas/{feature-id}/{facet}.delta.md` ([changes-and-deltas.md](changes-and-deltas.md#deltas)).
+- The overlap and base checks run against every feature the deltas touch.
+- If a moved unit's ID is already taken in the receiving feature, the unit takes the next free ID there, and the lineage entry maps each old ID to its new one.
+
+**When canonization leaves a source bundle empty**, with no spec units and no stories or scenarios, delete the bundle in the same PR.
+
+**Canonization that would delete a bundle is refused** while either of these exists. Clear each one first, then canonize the lineage change:
+
+| Blocking change | Why it blocks | How to clear it |
+|-----------------|---------------|-----------------|
+| Any other change in that bundle's `changes/`, Ratified or Shipped | Deleting the bundle would delete the change too | Canonize it, move it to the receiving feature, or drop it with a lineage-log entry. Never drop a Shipped change. |
+| An uncanonized change in any other feature, with feature-qualified deltas that target the bundle | Its deltas would have no bundle to apply to | Canonize it, retarget those deltas to the receiving feature, or drop it with a lineage-log entry. Never drop a Shipped change. |
+
+#### A change that creates another feature
+
+When a change's feature-qualified deltas target a feature that does not exist yet, as in a split into a new feature, its promotion PR also:
+
+1. Initializes that bundle like a first version: a metadata-only feature overview, and a log with a Ratified entry naming the owning change, such as `Ratified: shared-calendars/split-calendar-links`.
+2. Adds a Feature split entry to the lineage log, linking the promotion PR, because the new bundle appears with it.
+
+The change itself belongs to the source feature, and the source's own Ratified entry records the split.
+
+The change's deltas for the new feature write its facet specs and complete its overview, as a first version's deltas do. Canonization refuses a feature-qualified delta whose receiving bundle has no overview or log. The skill's test fixture, `tests/fixtures/feature-split/`, runs a split like this one.
 
 Withdrawing a ratified split follows the no-stub rule. Dropping the owning change also deletes a receiving bundle its promotion PR created, when that bundle holds no other change and no shipped content (spec units, stories or scenarios). The Dropped change entry names the deleted bundle under Removed, with the last commit that had it. A receiving bundle that holds another change stays.
 

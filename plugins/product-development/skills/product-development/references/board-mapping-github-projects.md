@@ -36,17 +36,25 @@ gh project field-create "$PROJECT" --owner "$OWNER" --name "Spec state" \
   --single-select-options "Idea,Shaping,In review,Ratified,Shipped,Canonized,Dropped"
 ```
 
-Before adding any item, turn off automation. On this project, turn off every workflow in [Built-in workflows](#built-in-workflows), Sync with issue status included. Then check every project that holds the change's issue, not only this one: an issue can sit on several projects, and a workflow on any of them can close it. List the projects that hold an issue:
+### Turn off automation
 
-```sh
-gh issue view <n> --repo "$REPO" --json projectItems --jq '.projectItems[].title'
-```
+Before adding any item, take these steps. Add no item until every check passes.
 
-The listing shows only the projects the `gh` token can read. A project the token can't see, such as one owned by another organization, is left out, so an empty listing does not prove the issue is on no other project. Unless the maintainer confirms that the token can read every project that could hold the issue, ask the maintainer to confirm which projects hold it.
+1. On this project, turn off every workflow in [Built-in workflows](#built-in-workflows), Sync with issue status included.
+2. List every project that holds the change's issue, not only this one. An issue can sit on several projects, and a workflow on any of them can close it.
 
-Then ask the maintainer to confirm that Auto-close issue, Sync with issue status and Auto-add sub-issues to project are off on each project that holds the issue, and on each project that holds its parent issue, if it has one: Auto-add sub-issues to project adds an issue to a project through its parent. Add no item until every check passes.
+   ```sh
+   gh issue view <n> --repo "$REPO" --json projectItems --jq '.projectItems[].title'
+   ```
 
-Add one item per change, titled with the change's identity. Track the change with an issue, or with a draft item when it has no issue. Use a draft item only on a board dedicated to one repository: a draft item has no repository, so on a board shared by several, two repositories' changes with the same identity can't be told apart. Set `SINGLE_REPO_BOARD=yes` only after the maintainer confirms that the board holds this repository's changes and no other's. Until then, the helpers below match no draft item, and stop when a draft item carries the change's identity.
+   The listing shows only the projects the `gh` token can read. A project the token can't see, such as one owned by another organization, is left out, so an empty listing does not prove the issue is on no other project. Unless the maintainer confirms that the token can read every project that could hold the issue, ask the maintainer to confirm which projects hold it.
+3. Ask the maintainer to confirm that Auto-close issue, Sync with issue status and Auto-add sub-issues to project are off on each project that holds the issue, and on each project that holds its parent issue, if it has one. Auto-add sub-issues to project adds an issue to a project through its parent.
+
+### Add items
+
+Add one item per change, titled with the change's identity. Track the change with an issue, or with a draft item when it has no issue.
+
+Use a draft item only on a board dedicated to one repository. A draft item has no repository, so on a board shared by several, two repositories' changes with the same identity can't be told apart. Set `SINGLE_REPO_BOARD=yes` only after the maintainer confirms that the board holds this repository's changes and no other's. Until then, the helpers below match no draft item, and stop when a draft item carries the change's identity.
 
 ```sh
 # An issue that tracks the change
@@ -58,6 +66,8 @@ gh project item-create "$PROJECT" --owner "$OWNER" \
 ```
 
 Never add a promotion PR to the board.
+
+### Define the helpers
 
 These helpers list the board, look up the IDs that `gh project item-edit` takes, find promotion PRs and check them for closing references. They were checked against `gh` 2.100. In `gh project item-list --format json`, each field's value sits under a key made from the field's name with only its first letter lowercased, so the "Spec state" field exports as `spec state` (a field named "Spec State" would export as `spec State`). The helpers need bash: they use here-strings and `$'…'` quoting, which `sh` and Dash can't parse.
 
@@ -201,13 +211,19 @@ promotion_pr_closers() {
 }
 ```
 
-`item_id` looks only at issues in `$REPO`, comparing repository names case-insensitively as GitHub does, and at draft items once `SINGLE_REPO_BOARD=yes`. A pull request on the board never matches, even one titled with the change's identity, and neither does another repository's issue with the same title. Propose each write with the item's repository and number, as `board_items` prints them, such as `example-org/calendar#210`, so the maintainer approves the right item. When it finds no item or more than one, `set_spec_state` stops before writing. Report that as drift: no item means the change has none; more than one means duplicates, which the maintainer resolves before any write.
+`item_id` looks only at issues in `$REPO`, comparing repository names case-insensitively as GitHub does, and at draft items once `SINGLE_REPO_BOARD=yes`. A pull request on the board never matches, even one titled with the change's identity, and neither does another repository's issue with the same title.
+
+When `item_id` finds no item or more than one, `set_spec_state` stops before writing. Report that as drift: no item means the change has none; more than one means duplicates, which the maintainer resolves before any write.
+
+Propose each write with the item's repository and number, as `board_items` prints them, such as `example-org/calendar#210`, so the maintainer approves the right item.
 
 ## Built-in workflows
 
 GitHub Projects' built-in workflows write only the **Status** field. Spec state is a separate field, so no built-in workflow can set it. Never hold spec states in **Status**, and never rename **Status** to "Spec state": the workflows would then write spec states on events that don't define them, such as marking a change done when a pull request merges.
 
-Writing only **Status** does not make them safe. Each one still changes a change's item without the maintainer's approval: it sets the item's **Status**, adds or archives the item, or closes the change's issue. Every board write needs approval. Turn off every built-in workflow and sync that can change a change's item, on the project that holds the changes, before adding any item ([Setup](#setup)). GitHub's defaults change over time, so check each one in the project's Workflows settings rather than trusting a default:
+Writing only **Status** does not make them safe. Each one still changes a change's item without the maintainer's approval: it sets the item's **Status**, adds or archives the item, or closes the change's issue.
+
+Turn off every built-in workflow and sync that can change a change's item, on the project that holds the changes, before adding any item ([Turn off automation](#turn-off-automation)). GitHub's defaults change over time, so check each one in the project's Workflows settings rather than trusting a default:
 
 | Workflow | What it changes | Set to |
 |----------|-----------------|--------|
@@ -226,7 +242,11 @@ Writing only **Status** does not make them safe. Each one still changes a change
 
 Sync with issue status sits under Workflows, in the Statuses group, or in the **Status** field's settings.
 
-GitHub can't exempt single items from these workflows: only Auto-add and Auto-archive take filters, and a filter still lets a matching change's item through. If the implementation workflow needs them, isolate it: give changes a project of their own with every workflow off, and run the delivery workflows on another project. A change's issue may also sit on that other project, but there Auto-close issue or Sync with issue status would close the issue when its card moves. Turn both off on every project that holds a change's issue, or keep the issue off that project. GitHub Actions and other automation must not write Spec state, or add, archive or close a change's item, either.
+GitHub can't exempt single items from these workflows: only Auto-add and Auto-archive take filters, and a filter still lets a matching change's item through. If the implementation workflow needs them, isolate it: give changes a project of their own with every workflow off, and run the delivery workflows on another project.
+
+A change's issue may also sit on that other project, but there Auto-close issue or Sync with issue status would close the issue when its card moves. Turn both off on every project that holds a change's issue, or keep the issue off that project.
+
+GitHub Actions and other automation must not write Spec state, or add, archive or close a change's item, either.
 
 ## Event moves
 
@@ -244,13 +264,26 @@ Each move follows [Board moves](board-mapping.md#board-moves). The evidence is w
 | The drop lands | The change's directory is gone, and `features/log.md` has its `Dropped change` entry | Dropped |
 | A promotion PR closes, and the change is dropped | The shaping directory is gone, and `features/log.md` has both the `Promotion PR closed without merging` entry, outcome Dropped, and the `Dropped change` entry | Dropped |
 
-A promotion PR must not close the change's issue when it merges ([One item per change](board-mapping.md#one-item-per-change)). GitHub closes an issue on merge for a closing keyword in the PR body, for a closing keyword in a commit message that lands on the default branch, and for an issue linked in the PR's Development sidebar. `closing_refs <n>` reports all three. It reads the commits from the REST API, page by page, and stops if it read fewer than the pull request holds (the endpoint lists at most 250). Run it when the promotion PR opens or reopens, and run `closing_refs` again just before the maintainer merges, since commits and links can change in between. If `closing_refs` exits non-zero, the PR is not cleared, even when it printed nothing: report the failed read and propose no move. If it prints anything, ask the maintainer to fix it before merging: change the keyword to a plain reference in the body, reword the commit, or remove the issue from the Development sidebar. A squash merge writes a new commit message, edited in the merge dialog; it must hold no closing keyword either.
+A promotion PR also needs the [closing-references check](#closing-references), run again just before it merges.
 
-Then propose the write, and on approval run, for example:
+Once the evidence holds, propose the write, and on approval run, for example:
 
 ```sh
 set_spec_state shared-calendars/invite-expiry "Ratified"
 ```
+
+### Closing references
+
+A promotion PR must not close the change's issue when it merges ([One item per change](board-mapping.md#one-item-per-change)). GitHub closes an issue on merge for a closing keyword in the PR body, for a closing keyword in a commit message that lands on the default branch, and for an issue linked in the PR's Development sidebar. `closing_refs <n>` reports all three. It reads the commits from the REST API, page by page, and stops if it read fewer than the pull request holds (the endpoint lists at most 250).
+
+Run it when the promotion PR opens or reopens, and again just before the maintainer merges, since commits and links can change in between.
+
+| `closing_refs` | What to do |
+|----------------|------------|
+| Exits non-zero, even when it printed nothing | The PR is not cleared. Report the failed read and propose no move. |
+| Prints anything | Ask the maintainer to fix it before merging: change the keyword to a plain reference in the body, reword the commit, or remove the issue from the Development sidebar. |
+
+A squash merge writes a new commit message, edited in the merge dialog. It must hold no closing keyword either.
 
 ## Correcting drift
 
@@ -270,7 +303,9 @@ Run a drift check when the maintainer asks, before a planning or review session,
    promotion_prs
    ```
 
-   `gh pr list --json files` gives one path per renamed file, so it can't show a move from `shaping/` to `changes/`. `promotion_change` reads the pull request's files from the REST API instead (at `repos/$REPO/`, the repository named in [Setup](#setup), not whichever one the current directory belongs to), where a renamed file carries both `previous_filename` and `filename`, and counts a pull request as a promotion only when files leave `shaping/{feature}--{change}/` and arrive in `features/{feature}/changes/{change}/` for the same change. Those files leave `shaping/` because a promotion PR opens only once the change is in `shaping/` on the default branch ([ratification.md](ratification.md#1-prepare-the-promotion-pr)); a pull request that adds a change straight to `features/` shows no such move and is not detected. It stops if it read fewer files than the pull request's `changed_files`, since the files endpoint lists at most 3,000.
+   A pull request counts as a promotion only when files leave `shaping/{feature}--{change}/` and arrive in `features/{feature}/changes/{change}/` for the same change. A promotion PR shows that move because it opens only once the change is in `shaping/` on the default branch ([ratification.md](ratification.md#1-prepare-the-promotion-pr)). A pull request that adds a change straight to `features/` shows no such move and is not detected.
+
+   `promotion_change` finds the move in the REST API, where a renamed file carries both `previous_filename` and `filename`. Don't use `gh pr list --json files` for this: it gives one path per renamed file, so it can't show the move. `promotion_change` stops if it read fewer files than the pull request's `changed_files`, since the files endpoint lists at most 3,000.
 
    Check that no promotion PR would close an issue:
 
@@ -278,7 +313,9 @@ Run a drift check when the maintainer asks, before a planning or review session,
    promotion_pr_closers
    ```
 
-   Each line names the promotion PR, the change, and the closing reference; each `closes on merge` line gives the URL of the issue that would close. That issue may not be the one tracking the change: a closing reference can name any issue. A promotion PR must close none, so report every line as in [Event moves](#event-moves), naming the issue it would close. If `promotion_pr_closers` exits non-zero, a read failed: report which, and treat the PRs as not cleared.
+   Each line names the promotion PR, the change, and the closing reference; each `closes on merge` line gives the URL of the issue that would close. That issue may not be the one tracking the change: a closing reference can name any issue. A promotion PR must close none, so report every line as in [Closing references](#closing-references), naming the issue it would close.
+
+   If `promotion_pr_closers` exits non-zero, a read failed: report which, and treat the PRs as not cleared.
 
 3. Compare. Drift is any of: an item whose Spec state differs from the repository's state; a change with no item; an item that matches no change; a change with two items; a pull request on the board as a change's item.
 
@@ -298,57 +335,20 @@ Run a drift check when the maintainer asks, before a planning or review session,
 
 ## Walkthrough
 
-The example product is a shared calendar. Its board, project 7 owned by `example-org`, holds one item per change, all from the repository `example-org/calendar` (`OWNER=example-org`, `PROJECT=7`, `REPO=example-org/calendar`). The walkthrough follows the change `shared-calendars/invite-expiry`, tracked by issue #210 (invitation expiry), from idea to canonization, then a dropped change and a drift check. Before it starts, the board reads:
+The example product is a shared calendar. Its board, project 7 owned by `example-org`, holds one item per change, all from the repository `example-org/calendar` (`OWNER=example-org`, `PROJECT=7`, `REPO=example-org/calendar`). The walkthrough shows the moves that need more than the event table. In each, the agent proposes the writes and runs the commands once the maintainer approves.
 
-| Item | Content | Spec state |
-|------|---------|-----------|
-| `shared-calendars/decline-with-note` | Issue #198 (decline with a note) | Ratified |
-| `shared-calendars/recurring-invitations` | Issue #201 (recurring invitations) | Ratified |
+### An idea becomes a change
 
-Each step names the evidence, the move the agent proposes, and the command it runs once the maintainer approves.
-
-### Idea
-
-The maintainer records `docs/product/ideas/invite-expiry.md` and asks to track it. The agent opens issue #210 titled `invite-expiry` with the maintainer's approval. Before adding it, the agent lists the projects that hold #210:
-
-```sh
-gh issue view 210 --repo example-org/calendar --json projectItems --jq '.projectItems[].title'
-```
-
-It prints nothing. The token can't read every project that could hold #210, so the empty listing proves nothing on its own: the agent asks, and the maintainer confirms that #210 is on no other project and has no parent issue. Every built-in workflow and Sync with issue status are already off on project 7, so the agent proposes adding the issue to the board at Idea:
-
-```sh
-gh project item-add 7 --owner example-org --url https://github.com/example-org/calendar/issues/210
-set_spec_state invite-expiry "Idea"
-```
-
-### Shaping
-
-The maintainer moves the idea to `docs/product/shaping/shared-calendars--invite-expiry/`, and that commit lands on the default branch. The item becomes a change: the agent proposes retitling issue #210 to `shared-calendars/invite-expiry` and moving it to Shaping.
+Issue #210 (invitation expiry) is on the board at Idea, titled with the idea's ID, `invite-expiry`. The maintainer moves the idea to `docs/product/shaping/shared-calendars--invite-expiry/`, and that commit lands on the default branch. The item becomes a change: the agent proposes retitling issue #210 to `shared-calendars/invite-expiry` and moving it to Shaping.
 
 ```sh
 gh issue edit 210 --title "shared-calendars/invite-expiry"
 set_spec_state shared-calendars/invite-expiry "Shaping"
 ```
 
-### In review
-
-The promotion PR #214 (promote invite-expiry) opens. Its body and its commit say `Refs #210`, with no closing keyword. The agent checks the evidence:
-
-```sh
-gh pr view 214 --repo "$REPO" --json state --jq .state
-closing_refs 214
-```
-
-The first prints `OPEN`; `closing_refs` prints nothing. The agent proposes In review, and once the maintainer approves:
-
-```sh
-set_spec_state shared-calendars/invite-expiry "In review"
-```
-
 ### Promotion PR closed without merging
 
-The maintainer closes the promotion PR, #214, without merging: the expiry window needs more work. The change is still in `shaping/`, so the agent proposes Shaping, and on approval runs:
+The promotion PR #214 (promote invite-expiry) opens, and the item moves to In review. Then the maintainer closes #214 without merging: the expiry window needs more work. The change is still in `shaping/`, so the agent proposes Shaping, and on approval runs:
 
 ```sh
 set_spec_state shared-calendars/invite-expiry "Shaping"
@@ -395,11 +395,7 @@ set_spec_state shared-calendars/invite-expiry "In review"
 
 ### Ratified
 
-Just before the merge, the agent runs `closing_refs 214` once more, and it prints nothing. Then #214 merges, and the change is in `features/shared-calendars/changes/invite-expiry/`. The agent proposes Ratified. Issue #210 stays open because #214 does not close it. On approval:
-
-```sh
-set_spec_state shared-calendars/invite-expiry "Ratified"
-```
+Just before the merge, the agent runs `closing_refs 214` once more, and it prints nothing. Then #214 merges, and the item moves to Ratified. Issue #210 stays open because #214 does not close it.
 
 ### Shipped
 
@@ -433,7 +429,7 @@ gh issue close 210 --reason completed
 
 ### Dropped
 
-The maintainer withdraws `shared-calendars/recurring-invitations` while it is Ratified. PR #244 (drop recurring-invitations) deletes `features/shared-calendars/changes/recurring-invitations/` and adds its `Dropped change` entry to `features/log.md`. Once #244 merges, the agent proposes Dropped and closing issue #201 as not planned:
+The maintainer withdraws `shared-calendars/recurring-invitations` while it is Ratified. PR #244 (drop recurring-invitations) deletes `features/shared-calendars/changes/recurring-invitations/` and adds its `Dropped change` entry to `features/log.md`. Once #244 merges, the agent proposes Dropped and closing its issue, #201 (recurring invitations), as not planned:
 
 ```sh
 set_spec_state shared-calendars/recurring-invitations "Dropped"
@@ -453,11 +449,3 @@ It proposes setting the item back to Ratified, and asks whether the project's sh
 ```sh
 set_spec_state shared-calendars/decline-with-note "Ratified"
 ```
-
-The board now reads:
-
-| Item | Content | Spec state |
-|------|---------|-----------|
-| `shared-calendars/decline-with-note` | Issue #198 (decline with a note) | Ratified |
-| `shared-calendars/recurring-invitations` | Issue #201 (recurring invitations) | Dropped |
-| `shared-calendars/invite-expiry` | Issue #210 (invitation expiry) | Canonized |
