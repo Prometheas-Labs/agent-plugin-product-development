@@ -8,24 +8,42 @@ A codebase with no specs at all is a retrofit, not a modernization: see [retrofi
 
 Convert one feature folder at a time, in one pull request per folder, the modernization PR. The agent drafts each step and the maintainer decides: the maintainer rules on every mismatch between the documents and the code, and approves every retirement. Nothing is converted automatically. Opening the modernization PR waits for the maintainer's approval, like every write to GitHub (`SKILL.md`, GitHub Writes), and the maintainer merges it.
 
-Until the last folder is converted, the folders still in the 0.1.0 layout fail the profile checks, because their documents have no front matter, and the open-questions checks, because their question tables use the 0.1.0 columns. Each modernization PR therefore regenerates indexes and runs the checks with one `--pending` for each feature folder still in the 0.1.0 layout other than the one it converts; `--pending {unconverted}` in the commands below stands for that list. The commands skip only the feature folders they name and check everything else, the features converted earlier included. The gates run the same way meanwhile ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)). After the last conversion nothing is pending, and the whole bundle is checked ([Finishing the modernization PR](#finishing-the-modernization-pr)).
+Until the last folder is converted, the folders still in the 0.1.0 layout fail the profile checks, because their documents have no front matter, and the open-questions checks, because their question tables use the 0.1.0 columns. Each modernization PR therefore regenerates indexes and runs the checks with one `--pending` for each feature folder still in the 0.1.0 layout other than the one it converts. `--pending {unconverted}` in the commands below stands for that list.
 
-Before step 1:
+- The commands skip only the feature folders they name and check everything else, the features converted earlier included.
+- Never name the folder being converted, or one converted earlier: both scripts refuse a folder that is not in the 0.1.0 layout.
+- The gates run the same way meanwhile, and a gate needs more than exit 0: the maintainer also reads the question tables the commands skip ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)).
+- After the last conversion nothing is pending, and the whole bundle is checked ([Finishing the modernization PR](#finishing-the-modernization-pr)).
 
-- **Set up the bundle.** If `docs/product/` lacks the 0.2.0 scaffold, run `"<skill-dir>/scripts/init.sh" .` from the project root; it never overwrites. The constitution and vision gain front matter as [okf-profile.md](okf-profile.md#front-matter) describes; a 0.1.0 vision is split as [product-vision.md](product-vision.md#splitting-an-existing-vision) describes, in its own PR.
+### Before step 1
+
+- **Set up the bundle.** If `docs/product/` lacks the 0.2.0 scaffold, run `"<skill-dir>/scripts/init.sh" .` from the project root; it never overwrites.
+- **Prepare the foundation documents.** The constitution and vision gain front matter as [okf-profile.md](okf-profile.md#front-matter) describes; a 0.1.0 vision is split as [product-vision.md](product-vision.md#splitting-an-existing-vision) describes, in its own PR.
 - **Reconcile `docs/product/AGENTS.md` and `docs/product/README.md`.** 0.1.0 installed both, so `scripts/init.sh` skips them, and it never overwrites them: their 0.1.0 instructions still send a new PRD to the feature folder and say to edit PRDs and TRDs in place with a changelog. Rewrite each from the current template, `templates/AGENTS.md.tmpl` and `templates/README.md.tmpl`, keeping the project's own guidance, such as conventions or notes added after setup. Do this in the first modernization PR, or in a PR of its own before it.
 - **Gather the folder's material:** its `PRD.md`, `TRD.md`, `stories/` and `scenarios/`; surface-specific scenarios under `apps/{surface}/docs/features/{feature}/scenarios/`; plans and design documents under `docs/plans/` that concern the feature; decision ledgers from spikes; engineering notes; and the code, its tests and release history, which show what shipped.
 - **Account for each requirement** in the original documents, with evidence from the code, tests or releases: shipped as written, shipped but different from the documents (a mismatch, step 3), or never shipped (step 4). Ask the maintainer where the evidence is thin. The accounting goes in the modernization PR's body.
 
-If nothing in the folder shipped, it stays unconverted: leave it as it is, named with `--pending` in every check, until the maintainer rules where its originals are preserved. There is no feature spec to derive and no bundle to archive into, because a feature bundle exists only from its first ratified change ([feature-bundles.md](feature-bundles.md#feature-bundle-layout)), so step 1's archive and step 4's `x-amends` and archive links have nothing to point at. Nothing retires or rewrites its originals: they are kept byte for byte, like every folder's. Once the maintainer has ruled, the folder's requirements go through shaping as the feature's first change ([changes-and-deltas.md](changes-and-deltas.md#naming)): a shaping document with no `x-amends`, and deltas with no existing spec as their base, each writing its facet spec from a `DOCUMENT` entry ([changes-and-deltas.md](changes-and-deltas.md#deltas)). Until then the whole-bundle check cannot pass, so the PR body lists the folder as an open decision.
+### When nothing in the folder shipped
+
+The folder stays unconverted: leave it as it is, named with `--pending` in every check, until the maintainer rules where its originals are preserved. There is no feature spec to derive and no bundle to archive into, because a feature bundle exists only from its first ratified change ([feature-bundles.md](feature-bundles.md#feature-bundle-layout)), so step 1's archive and step 4's `x-amends` and archive links have nothing to point at.
+
+- Nothing retires or rewrites its originals: they are kept byte for byte, like every folder's.
+- Once the maintainer has ruled, the folder's requirements go through shaping as the feature's first change ([changes-and-deltas.md](changes-and-deltas.md#naming)): a shaping document with no `x-amends`, and deltas with no existing spec as their base, each writing its facet spec from a `DOCUMENT` entry ([changes-and-deltas.md](changes-and-deltas.md#deltas)).
+- Until then the whole-bundle check cannot pass, so the PR body lists the folder as an open decision.
 
 ## The seven steps
 
 ### 1. Archive the originals
 
-The original PRD and TRD move byte for byte to `features/{feature}/changes/archive/YYYY-MM-DD-initial/`, where they serve as the feature's first change. The date is the original documents' created date, from the PRD's `**Created:**` header. 0.1.0 did not require that header; without it, use the date of the changelog's initial row, the one that records the initial version, else the date of the commit that created the PRD: `git log --diff-filter=A --follow --format=%as -- docs/product/features/{feature}/PRD.md | tail -1`. Move them with `git mv` and change nothing in them: their status fields, changelog tables and wording stay as written, as the record of what was approved under 0.1.0.
+The original PRD and TRD move byte for byte to `features/{feature}/changes/archive/YYYY-MM-DD-initial/`, where they serve as the feature's first change. Move them with `git mv` and change nothing in them: their status fields, changelog tables and wording stay as written, as the record of what was approved under 0.1.0.
 
-They get no OKF front matter, so under OKF v0.3 they are not concepts, and the profile's `type` and `status` checks skip them. The profile skips only these two files: a `PRD.md` or `TRD.md` with no front matter directly in a dated `-initial` archive that has no `deltas/`, when the feature log's Modernized entry links that archive. It checks anything else there as usual, and a PRD in a canonized change's archive too ([okf-profile.md](okf-profile.md#files-in-the-bundle)). The archive's generated `index.md` lists them as archived originals, and a feature-log entry records the move: the Modernized entry (step 5).
+The date is the original documents' created date. Take it from the first of these that exists:
+
+1. The PRD's `**Created:**` header, which 0.1.0 did not require.
+2. The changelog's initial row, the one that records the initial version.
+3. The commit that created the PRD: `git log --diff-filter=A --follow --format=%as -- docs/product/features/{feature}/PRD.md | tail -1`.
+
+The originals get no OKF front matter. The profile checks skip these two files, and no others there, once the feature log's Modernized entry (step 5) links the archive ([okf-profile.md](okf-profile.md#archived-originals) has the full conditions). The archive's generated `index.md` lists them as archived originals.
 
 Confirm each archived file is unchanged by comparing it with the original at the modernization PR's base: `git show <base>:docs/product/features/{feature}/PRD.md | cmp - <archived PRD>`.
 
@@ -35,11 +53,20 @@ Write the spec overview and facet specs from the code and the original documents
 
 Each spec unit gets a stable ID. Keep the original document's ID for each requirement you carry into the spec, so `FR-1` in the archived PRD is `FR-1` in the facet spec. A unit with no original ID takes the next free number for its prefix, checked against the archived originals too: an ID they use is never reused ([feature-bundles.md](feature-bundles.md#spec-units)).
 
-Stories and scenarios move to the feature root with what shipped, and no more. A story gains front matter (`type: story`, `status: stable`) and loses its 0.1.0 `**Status:**` line. Each mismatch ruling applies to stories and scenarios as it does to the spec unit (step 3), so no story or scenario at the feature root asserts behavior that never shipped, such as a lead time the code doesn't use. A story or scenario file that shipped in full and agrees with the code moves unchanged, apart from a story's front matter and status line.
+Stories and scenarios move to the feature root with what shipped, and no more. A story gains front matter (`type: story`, `status: stable`) and loses its 0.1.0 `**Status:**` line. Each mismatch ruling applies to stories and scenarios as it does to the spec unit (step 3), so no story or scenario at the feature root asserts behavior that never shipped, such as a lead time the code doesn't use.
 
-A story or scenario file that shipped only in part is split, as canonization splits one ([changes-and-deltas.md](changes-and-deltas.md#reconciling-at-canonization)): the feature root gets the shipped scenarios, or the story with its shipped acceptance criteria, and the change in step 4 gets the file at the same path with the deferred scenarios or deferred acceptance criteria added back. A file in which nothing shipped goes to that change whole.
+What shipped of a story or scenario file decides where it goes. A file that shipped only in part is split, as canonization splits one ([changes-and-deltas.md](changes-and-deltas.md#reconciling-at-canonization)):
 
-Surface-specific scenarios keep their app path, `apps/{surface}/docs/features/{feature}/scenarios/`. The rulings apply to them too, and deferred scenarios leave the file, which keeps only what shipped. The change accounts for each such file in its delta's `## App-local scenario files` section, with the file as the modernization PR leaves it as base text ([changes-and-deltas.md](changes-and-deltas.md#app-local-scenario-files)), and its shaping document quotes the deferred scenarios, so its promotion PR writes them back.
+| What shipped of the file | The feature root gets | The change in step 4 gets |
+|--------------------------|-----------------------|---------------------------|
+| All of it, and it agrees with the code | The file unchanged, apart from a story's front matter and status line | Nothing |
+| Part of it | The shipped scenarios, or the story with its shipped acceptance criteria | The file at the same path, with the deferred scenarios or deferred acceptance criteria added back |
+| Nothing | Nothing | The whole file |
+
+Surface-specific scenarios keep their app path, `apps/{surface}/docs/features/{feature}/scenarios/`. The rulings apply to them too, and deferred scenarios leave the file, which keeps only what shipped. The change in step 4 accounts for each such file:
+
+- Its delta lists the file under `## App-local scenario files`, with the file as the modernization PR leaves it as base text ([changes-and-deltas.md](changes-and-deltas.md#app-local-scenario-files)).
+- Its shaping document quotes the deferred scenarios, so its promotion PR writes them back.
 
 Behavior in the code that no original document describes is not part of this conversion: code alone never admits a spec, so it enters through `shaping/` or `ideas/` (`SKILL.md`, Stages).
 
@@ -54,21 +81,30 @@ Each ruling becomes a feature-log entry, a Decision entry with the mismatch, the
 
 ### 4. Carry the unbuilt work forward
 
-Requirements that never shipped become one change in `shaping/`, with deltas against the new spec: `shaping/{feature}--{change}/`, named for what the change delivers. Its shaping document carries `x-amends: {feature}`, quotes each carried-forward requirement as written, links the archived originals and holds the provenance record ([changes-and-deltas.md](changes-and-deltas.md#provenance)). A carried-forward requirement keeps its original ID in the archive as provenance; the change's delta adds it with the next free ID, as canonization does for a deferred addition ([canonization.md](canonization.md#1-coverage-check)). A ruling that the document was right becomes a `MODIFIED` entry, with the shipped unit as its base text.
+Requirements that never shipped become one change in `shaping/`, with deltas against the new spec: `shaping/{feature}--{change}/`, named for what the change delivers. Its shaping document carries `x-amends: {feature}`, quotes each carried-forward requirement as written, links the archived originals and holds the provenance record ([changes-and-deltas.md](changes-and-deltas.md#provenance)).
 
-List every story and scenario file the change carries in its delta, as the delta contract requires ([changes-and-deltas.md](changes-and-deltas.md#format)): `MODIFIED`, with the feature-root file as base text, for a file split in step 2 or revised by a ruling that the document was right; `ADDED` for a file that is not at the feature root. Each sits in the change's `stories/` or `scenarios/` at its feature-root path, so canonization moves it there once it ships.
+The change's delta lists everything it carries, as the delta contract requires ([changes-and-deltas.md](changes-and-deltas.md#format)):
+
+| Carried forward | Delta entry |
+|-----------------|-------------|
+| A requirement that never shipped and has no shipped spec unit to modify | `ADDED`, with the next free ID, as canonization does for a deferred addition ([canonization.md](canonization.md#1-coverage-check)). The original ID stays in the archive as provenance. |
+| A spec unit for which the maintainer ruled that the document was right | `MODIFIED`, with the shipped unit as base text |
+| A story or platform-level scenario file split in step 2, or revised by a ruling that the document was right | `MODIFIED`, with the feature-root file as base text |
+| A story or platform-level scenario file that is not at the feature root | `ADDED` |
+
+Each story and platform-level scenario file sits in the change's `stories/` or `scenarios/` at its feature-root path. Once the change ships, canonization applies each file's reconciled entry ([changes-and-deltas.md](changes-and-deltas.md#reconciling-at-canonization)).
 
 Approval under 0.1.0 doesn't carry over: the change reaches `features/{feature}/changes/` only through its own promotion PR, after its PRD, TRD, stories and scenarios are drafted and approved like any other change. A 0.1.0 PRD still marked as a draft, never approved, is handled the same way.
 
-Live open questions in the original documents move to the shaping document they now concern, or to the register, `docs/product/open-questions.md` ([open-questions.md](open-questions.md)), with a blocking level and a resolution method. Each takes the next number in its new home and names the original it came from. Rebase every inbound link to a moved question, such as a story's `../PRD.md#oq-1`, to the question's new home, then regenerate the open-questions index, with the same `--pending` as the profile check:
+Live open questions in the original documents move to the shaping document they now concern, or to the register, `docs/product/open-questions.md` ([open-questions.md](open-questions.md)), with a blocking level and a resolution method. Each takes the next number in its new home and names the original it came from.
+
+Rebase every inbound link to a moved question, such as a story's `../PRD.md#oq-1`, to the question's new home. Then regenerate the open-questions index, with the same `--pending` as the profile check:
 
 ```bash
 python3 "<skill-dir>/scripts/open-questions.py" index --pending {unconverted} docs/product
 ```
 
-Never name the folder being converted, or one converted earlier, with `--pending`: both scripts refuse a folder that is not in the 0.1.0 layout. The script doesn't validate the question tables of the pending folders, since they hold 0.1.0 tables, but a valid row there counts, indexed and seen by `blocking`. Rows in tables still in the 0.1.0 format are skipped, so the maintainer reads those tables directly before accepting a gate pass ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)). Every other table is validated, so an error in a feature converted earlier still fails the command. It checks question links everywhere except between pending folders: links into them, and their links out to the rest of the bundle.
-
-`open-questions.py` doesn't follow the question links inside the archived originals, the PRD and TRD that the profile checks skip, identified the same way. They are history, and history never blocks a live check: a link in them that breaks once they are archived, such as a relative link to a question in another folder, never fails a check, and you don't edit them to fix it. A live document's link into the archive is checked like any other.
+Don't edit the archived originals to fix a question link that breaks once they are archived, such as a relative link to a question in another folder. `open-questions.py` doesn't follow the question links inside them, so a broken one never fails a check ([open-questions.md](open-questions.md#history)). A live document's link into the archive is checked like any other.
 
 ### 5. Convert the history
 
@@ -86,15 +122,27 @@ Decision-ledger files become ADRs, for consequential decisions, or feature-log e
 
 Market and positioning details go to research notes in `docs/product/research/`, as [product-vision.md](product-vision.md#market-context-research-note) describes: segments, competitors, survey results, positioning claims. Name each note for when its evidence was gathered and record in it where the detail came from. The archived originals keep the detail as written; the feature spec and the shaping document don't repeat it.
 
-Finish the log with a Modernized entry, dated the day of the modernization PR. It records the move to the archive, linking it, what the feature spec covers, the change that carries the unbuilt work, where each live open question moved, the research notes written, each retired artifact with where its content went and the maintainer's approval, and the modernization PR. Put each mismatch ruling's Decision entry under the same date, before it.
+Finish the log with a Modernized entry, dated the day of the modernization PR. Put each mismatch ruling's Decision entry under the same date, before it. The Modernized entry records:
+
+- the move to the archive, linking it;
+- what the feature spec covers;
+- the change that carries the unbuilt work;
+- where each live open question moved;
+- the research notes written;
+- each retired artifact, with where its content went and the maintainer's approval;
+- the modernization PR.
 
 ### 6. Move plans out
 
-Committed implementation plans leave the repository. Anything durable in them goes to the feature spec, an ADR or the log first: a decision and its reason, a finding that explains shipped behavior, or why a requirement waits. Task lists, file lists and step-by-step instructions are not durable; Git history keeps them. Design documents under `docs/plans/` go the same way, their durable content to the shaping document, an ADR or the log. From here on, execution plans stay out of Git (`SKILL.md`, Implementation).
+Committed implementation plans leave the repository. Anything durable in them goes to the feature spec, an ADR or the log first: a decision and its reason, a finding that explains shipped behavior, or why a requirement waits. Task lists, file lists and step-by-step instructions are not durable; Git history keeps them.
+
+Design documents under `docs/plans/` go the same way, their durable content to the shaping document, an ADR or the log. From here on, execution plans stay out of Git (`SKILL.md`, Implementation Boundary).
 
 ### 7. Retire artifacts with approval
 
-The maintainer approves each retirement. A document describing shipped behavior retires only once its content is in the feature spec. A plan or design document retires once its content is in a shaping document, an ADR or the log. Retiring an artifact deletes it in the modernization PR; Git keeps its content. List each retirement in the PR body for the maintainer to approve, and record it in the Modernized entry. The archived originals are not retired: they are the feature's first change.
+The maintainer approves each retirement. A document describing shipped behavior retires only once its content is in the feature spec. A plan or design document retires once its content is in a shaping document, an ADR or the log.
+
+Retiring an artifact deletes it in the modernization PR; Git keeps its content. List each retirement in the PR body for the maintainer to approve, and record it in the Modernized entry. The archived originals are not retired: they are the feature's first change.
 
 Engineering references found along the way, such as architecture contracts, vendor notes and implementation notes, stay outside `docs/product/`. Move them to the project's engineering documentation if they sit inside it; a spec or TRD links them as external links.
 
@@ -109,7 +157,7 @@ python3 /tmp/okf-validate.py docs/product
 python3 "<skill-dir>/scripts/open-questions.py" check --pending {unconverted} docs/product
 ```
 
-The commands skip only the pending folders and name each one they skip. They check `features/{feature}/`, the features converted earlier and everything outside the feature directories, such as `shaping/`, `research/` and the files directly in `features/`, in full. Index generation skips the same folders, so it writes no `index.md` into a folder not yet converted, which is left byte for byte as it was; the index of `features/` still lists it. Folders not yet converted still fail the checks run without `--pending`, the profile check on their missing front matter and the open-questions check on their 0.1.0 tables, so a modernization PR does not run them that way while any remain. The validator passes with them: it only warns that a file without front matter is not a concept.
+While any folder remains unconverted, don't run the profile check or the open-questions check without `--pending`: both fail on it. Index generation writes no `index.md` into such a folder, which is left byte for byte as it was; the index of `features/` still lists it. The validator passes with unconverted folders: it only warns that a file without front matter is not a concept.
 
 After the last conversion, run the whole-bundle commands, with nothing left pending: index generation, the profile check and the open-questions check without `--pending`, and the validator again. From then on CI runs the checks on the whole bundle.
 
@@ -131,7 +179,9 @@ Before asking the maintainer to merge, confirm:
 - no plan remains;
 - every concept's OKF `type` and `status` match its path, and the profile and open-questions checks pass with the remaining 0.1.0 folders pending, or the whole-bundle checks after the last conversion.
 
-The PR body holds the accounting, each mismatch with the maintainer's ruling, and each retirement with the maintainer's approval. When the project tracks changes on a board, the change carried forward gets an item in Shaping after the modernization PR merges, which puts its shaping directory on the default branch, and only once the maintainer approves the board write ([board-mapping.md](board-mapping.md#board-moves); `SKILL.md`, GitHub Writes).
+The PR body holds the accounting, each mismatch with the maintainer's ruling, and each retirement with the maintainer's approval.
+
+When the project tracks changes on a board, the change carried forward gets an item in Shaping after the modernization PR merges, which puts its shaping directory on the default branch, and only once the maintainer approves the board write ([board-mapping.md](board-mapping.md#board-moves); `SKILL.md`, GitHub Writes).
 
 ## Worked example
 
