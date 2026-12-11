@@ -31,4 +31,4 @@ Documents here are requirements. Plan, implement, test and review against them.
 - Only canonization of a shipped change changes the meaning of a feature spec. Write the feature spec in durable tense, with change events in the feature log.
 - Update ratified documents only as the "Specification evolution" section of `../AGENTS.md` describes.
 - A removed feature bundle or change is deleted, not left as a stub. Record it in the lineage log, `log.md`.
-- Don't canonize a merge that deletes a bundle while that bundle holds another change in `changes/`, or while any other uncanonized change, in another feature, has deltas that target it. Canonize, move or retarget that change first, or drop it only if it has not shipped.
+- Don't canonize a merge that deletes a bundle while that bundle holds another change in `changes/`, or while any other uncanonized change, in another feature, has deltas that target it. First canonize that change, move it to the receiving feature if it is in this bundle, or retarget its deltas to the receiving feature if it is in another. Drop it only if it has not shipped.

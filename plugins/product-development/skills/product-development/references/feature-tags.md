@@ -4,7 +4,7 @@ Load this reference when you write or review code for a ratified change, when a 
 
 The link from code to the feature it implements lives in the code. A feature tag names the feature in a documentation comment. Files that can't carry comments follow the feature path convention instead. A check fails whenever a tag or path names a feature that has no feature bundle, so the links can't go stale silently.
 
-An agent changing a module reads its tags to find the feature spec that governs it.
+An agent changing a module reads its tags to find the feature spec that governs it, and canonization uses them to find the code that belongs to a change's feature.
 
 ## Tags in code
 

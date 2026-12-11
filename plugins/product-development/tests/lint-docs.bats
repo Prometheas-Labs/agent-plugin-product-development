@@ -108,6 +108,10 @@ expect_finding() {
   expect_finding "references/second.md:8:"
   sed -i.bak 's|python3 scripts/okf-profile.py|./scripts/okf-profile.py|' "$SKILL/references/second.md"
   expect_finding "references/second.md:8:"
+  printf 'Run `./scripts/okf-profile.py\tcheck`.\n' >> "$SKILL/references/second.md"
+  run python3 "$LINT" "$ROOT"
+  [ "${#lines[@]}" -eq 2 ] || { echo "$output" >&2; return 1; }
+  sed -i.bak '9d' "$SKILL/references/second.md"
   # Naming the file is not running it.
   echo 'The check is in `./scripts/okf-profile.py`.' >> "$SKILL/references/second.md"
   expect_finding "references/second.md:8:"

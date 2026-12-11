@@ -7,14 +7,13 @@ Load this reference when you set up or change the automated review passes that r
 Review passes are optional automated checks that run at a gate before human review. Their findings go into what the agent presents to the human; they never replace the human's approval. Examples:
 
 - **Constitution alignment check** — verify the PRD satisfies all governance principles
-- **Promotion review** — review the promotion PR against [promotion-review.md](promotion-review.md), with the `spec-reviewer` agent where the harness has one
 - **Traceability audit** — verify every FR-* is covered by a story, and every story by a scenario
 - **Code review agent** — run a review skill (e.g., `coderabbit:review`) against the artifacts
 - **Custom review prompt** — project-specific review instructions from `AGENTS.md`
 
 If no review passes are configured for a gate, the gate is human-only.
 
-The settings only choose which automated passes assist at a gate. They never make the promotion review optional: every promotion PR is reviewed against the checklist in [promotion-review.md](promotion-review.md), whatever is configured ([ratification.md](ratification.md#1-prepare-the-promotion-pr)).
+The settings only choose which automated passes assist at a gate. They never make the promotion review optional: every promotion PR is reviewed against the checklist in [promotion-review.md](promotion-review.md), with the `spec-reviewer` agent where the harness has one, whatever is configured ([ratification.md](ratification.md#1-prepare-the-promotion-pr)).
 
 ## Where configuration lives
 
