@@ -45,7 +45,7 @@ A feature lives in its own feature bundle, `docs/product/features/{feature}/`, i
 4. **Shipped.** Each project names its ship signal, the event that makes a change live. When it fires, a Shipped entry in the feature log records the evidence, so the state survives a restart. The change stays in `changes/{change}/`.
 5. **Canonization.** The agent accounts for each requirement and scenario as shipped, changed or deferred, and the maintainer approves any change in meaning. After the base check, the canonization PR:
    - applies the deltas, reconciled with that accounting, to the feature spec;
-   - moves or writes the story and platform-level scenario files that the reconciled deltas list at the feature root, so deferred ones never reach it;
+   - moves or writes to the feature root the story and platform-level scenario files that the reconciled deltas list, so deferred ones never reach it;
    - archives the change to `changes/archive/YYYY-MM-DD-{change}/`, with the ratified deltas' content intact and its documents' `status` set to `deprecated`;
    - records the outcome in the feature log, and starts a shaping item for each deferred requirement.
 
