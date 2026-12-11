@@ -1,63 +1,106 @@
 # Implementation Handoff
 
-Load this reference when a change's promotion PR merges, or when you check whether its handoff can be sent. It defines what the handoff gives the implementation workflow, when it is drafted and when it is sent. Terms follow the skill's glossary, [CONTEXT.md](../CONTEXT.md).
+Load this reference when a change's promotion PR merges, or when you check whether its handoff can be sent. It defines what the handoff gives the implementation workflow, when you draft it and when you send it. Terms follow the skill's glossary, [CONTEXT.md](../CONTEXT.md).
 
-The handoff is drafted at ratification and sent once no implementation-level question remains open. It is the boundary between this skill and implementation: nothing before it implies that implementation may start.
+The handoff is the boundary between this skill and implementation. Draft it at ratification, and send it once no implementation-level question remains open. Nothing before it implies that implementation may start.
 
 ## Contents
 
 The handoff gives the implementation workflow:
 
-- **the ratified change:** its PRD, TRD and deltas, in `docs/product/features/{feature}/changes/{change}/`. That is every delta in the change, including the feature-qualified ones under `deltas/{target-feature}/` for each other feature it touches ([changes-and-deltas.md](changes-and-deltas.md#deltas));
-- **its stories and scenarios:** one link per whole-file entry in the change's deltas, feature-qualified ones included, and the app-local scenario files the promotion PR listed. An added or revised file's payload is in the change: under `stories/` and `scenarios/` for the change's own feature, and under `{target-feature}/stories/` and `{target-feature}/scenarios/` for another feature. A file the change removes has no payload in the change; link it at the root of the feature it leaves, `features/{feature}/` or `features/{target-feature}/`, and mark it removed. Check that each path exists at the promotion PR's merge commit, `git cat-file -e <merge-sha>:<path>`, before you list it;
-- **the affected feature spec:** every document a delta targets, and the overview of each feature a delta touches. A `DOCUMENT` entry that writes a new facet spec targets a document that does not exist yet, so the handoff names the delta instead. A `DOCUMENT` entry that rewrites an existing document, such as the feature overview, links the document as it stands at the merge commit and names the delta that rewrites it. For a feature's first change, which has no shipped spec yet, the change's deltas describe the spec to be: their `DOCUMENT` entries and added units;
-- **answers since ratification:** each answer the maintainer approved after the merge, with the question it answers;
-- **the foundation documents:** the approved constitution and vision, with their versions;
-- **the project's ship signal, and any open release-level questions,** with the release checks that must pass before the signal fires: the change's, and the step's when a delivery-plan step fires it.
+- **The ratified change:** its PRD, TRD and every delta, in `docs/product/features/{feature}/changes/{change}/`. Include the feature-qualified deltas, under `deltas/{target-feature}/`, for each other feature it touches ([changes-and-deltas.md](changes-and-deltas.md#deltas)).
+- **Its stories and scenarios** ([below](#stories-and-scenarios)).
+- **The affected feature spec** ([below](#affected-feature-spec)).
+- **Answers since ratification:** each answer the maintainer approved after the merge, with the question it answers.
+- **The foundation documents:** the approved constitution and vision, with their versions.
+- **The project's ship signal** and any open release-level questions, with the release checks that must pass before the signal fires.
+- **Boundaries:** the non-goals and boundaries from the PRD's provenance record, so the implementation workflow knows what to leave alone.
+- **The tagging instruction:** new code for the change links to the change's feature by an `@feature` tag, or by the path convention for a file that can't hold a comment, such as an asset. Code for a feature-qualified delta links to the target feature ([feature-tags.md](feature-tags.md#tagging-new-code)). The feature-tag check validates only that referenced feature IDs exist, so reviewers verify the mapping against the handoff.
 
-It also carries the provenance record's non-goals and boundaries from the PRD, so the implementation workflow knows what to leave alone.
+### Stories and scenarios
 
-It carries the tagging instruction too: new code for the change links to the change's feature, by an `@feature` tag or, for a file that can't hold a comment, such as an asset, by the path convention; code for a feature-qualified delta links to the target feature ([feature-tags.md](feature-tags.md#tagging-new-code)). The feature-tag check validates only that referenced feature IDs exist; reviewers verify the intended mapping against the handoff.
+List one link per whole-file entry in the change's deltas, feature-qualified ones included, and one per app-local scenario file the promotion PR listed.
 
-The handoff links the documents rather than copying them. The ratified documents stay pinned to the promotion PR's merge commit: that is what the maintainer ratified, and a later change may already be editing the working copy. Resolve an app-local scenario file the same way, `git show <merge-sha>:<path>`.
+| File | Where to link it |
+|------|------------------|
+| Added or revised, for the change's own feature | `stories/` or `scenarios/` in the change |
+| Added or revised, for another feature | `{target-feature}/stories/` or `{target-feature}/scenarios/` in the change |
+| Removed | The root of the feature it leaves, `features/{feature}/` or `features/{target-feature}/`, marked removed. The change holds no copy of it. |
 
-An answer approved after the merge is linked separately, with the question it answers. Link the question at a commit where its row exists: the merge commit if the row was there at ratification, otherwise the commit that added it. Link the answer at the commit that recorded it. Such an answer leaves the ratified design as it was: an implementation-level question is one the design holds either way. Its answer is recorded in a PR of its own, which the maintainer approves ([open-question-triage.md](open-question-triage.md)), in the one home the register's home rule ([open-questions.md](open-questions.md#homes)) gives it: the PRD, TRD or delta of the change that settles it, or an ADR or a Decision entry in the feature log when no change record holds it. A change of meaning is a revision of the ratified change: it is drafted in `shaping/` and ratified again ([changes-and-deltas.md](changes-and-deltas.md#changing-a-ratified-change)), and the handoff waits for it.
+Before you list a path, check that it exists at the promotion PR's merge commit: `git cat-file -e <merge-sha>:<path>`.
 
-The open release-level questions are listed and linked as of the commit the handoff is sent from, not the merge commit, because questions are added and answered after ratification. The list tells the implementation workflow what still holds the ship decision. Whoever fires the ship signal runs the release check on the current tree, not on the list.
+### Affected feature spec
 
-## When it is drafted
+Link every document a delta targets, and the overview of each feature a delta touches.
 
-Draft the handoff when the promotion PR merges, from the merge commit. The draft is not a product document: it has no OKF type and it repeats what the ratified documents hold, so it is not committed under `docs/product/`. Show it to the maintainer.
+| The delta's entry | What to list |
+|-------------------|--------------|
+| Units in an existing document | The document |
+| A `DOCUMENT` entry that rewrites an existing document, such as the feature overview | The document as it stands at the merge commit, and the delta that rewrites it |
+| A `DOCUMENT` entry that writes a new facet spec | The delta, since the document does not exist yet |
 
-## When it is sent
+A feature's first change has no shipped spec yet. The `DOCUMENT` entries and added units in its deltas describe the spec to be.
 
-Send the handoff once no implementation-level question remains open. Run the implementation-level check just before sending, since questions can be added after the draft was written:
+### Which commit each link uses
 
-```bash
-python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product {feature}/{change} --level implementation
-```
+Link the documents; don't copy them.
 
-Run it from the project root. `<skill-dir>` is the directory that holds this skill's `SKILL.md`, wherever the plugin is installed. The handoff's own commands use the same form, so whoever fires the ship signal runs the script from the installed skill.
+| Link | Commit |
+|------|--------|
+| A ratified document | The promotion PR's merge commit. That is what the maintainer ratified, and a later change may already be editing the working copy. |
+| An app-local scenario file | The same merge commit, `git show <merge-sha>:<path>` |
+| A question answered since ratification | A commit where its row exists: the merge commit if the row was there at ratification, otherwise the commit that added it |
+| Its answer | The commit that recorded it |
+| An open release-level question | The commit the handoff is sent from, because questions are added and answered after ratification |
 
-It can be sent when the check exits 0. While feature folders written with 0.1.0 await modernization, the check runs with `--pending`, and sending also needs the maintainer to read the pending folders' 0.1.0 question tables and find none that holds the change. The check fails on any open `design`, `implementation` or `none yet` question that names the change without an approved deferral ([open-questions.md](open-questions.md#blocking-level)). On exit 1, work through the listed questions with the maintainer ([open-question-triage.md](open-question-triage.md)), then run the check again. While feature folders written with 0.1.0 await modernization, the check runs with `--pending` and the maintainer triages their questions too ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)).
+### Answers since ratification
 
-Before sending, add the answers approved since the draft. Then list the open release-level questions in the handoff, from the check run on the commit the handoff is sent from, and record that commit; when a delivery-plan step fires the ship signal, list the step's check too ([The ship signal and the release check](#the-ship-signal-and-the-release-check)). They don't hold the handoff; they hold the ship decision:
+An implementation-level question is one the ratified design holds either way, so its answer leaves the design as it was. Record the answer in a PR of its own, which the maintainer approves ([open-question-triage.md](open-question-triage.md)), in the one home that [open-questions.md](open-questions.md#when-a-question-is-answered) gives it.
 
-```bash
-python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product {feature}/{change} --level release
-```
+An answer that changes the meaning of the ratified change is a revision. It is drafted in `shaping/` and ratified again ([changes-and-deltas.md](changes-and-deltas.md#changing-a-ratified-change)), and the handoff waits for it.
 
-Sending means giving the handoff to the implementation workflow, for example by filing it as the implementation issue. Filing the implementation issue, posting downstream comments and moving board cards each need the maintainer's approval, whichever workflow does them (`SKILL.md`, GitHub Writes).
+## When to draft it
+
+Draft the handoff when the promotion PR merges, from the merge commit, and show it to the maintainer. Don't commit it under `docs/product/`: it repeats what the ratified documents hold, so it is not a product document and has no OKF type.
+
+## When to send it
+
+Questions can be added after the draft was written, so run the implementation-level check just before sending. Run it from the project root; `<skill-dir>` is the directory that holds this skill's `SKILL.md`, wherever the plugin is installed.
+
+1. Run the check:
+
+   ```bash
+   python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product {feature}/{change} --level implementation
+   ```
+
+   It fails on any open `design`, `implementation` or `none yet` question that names the change without an approved deferral ([open-questions.md](open-questions.md#blocking-level)). On exit 1, work through the listed questions with the maintainer ([open-question-triage.md](open-question-triage.md)), then run it again.
+
+   While feature folders written with 0.1.0 await modernization, run it with `--pending`. Exit 0 is then not enough: the maintainer must also read those folders' question tables ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)).
+2. Add the answers approved since the draft.
+3. List the open release-level questions and record the commit you ran the check on, which is the commit the handoff is sent from. These questions hold the ship decision, not the handoff:
+
+   ```bash
+   python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product {feature}/{change} --level release
+   ```
+
+   When a delivery-plan step fires the ship signal, list the questions from the step's check too ([open-questions.md](open-questions.md#the-release-check)).
+4. With the maintainer's approval, give the handoff to the implementation workflow, for example by filing it as the implementation issue. Filing the issue, posting downstream comments and moving board cards each need the maintainer's approval, whichever workflow does them (`SKILL.md`, GitHub Writes).
 
 ## The ship signal and the release check
 
-The handoff names the project's ship signal: the event that makes the change live, such as the implementation PR merging, a release, or a feature flag reaching everyone. Whoever fires the ship signal runs the release check first: `python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product {feature}/{change} --level release` must exit 0 (`SKILL.md`, Release Check). If merging the implementation PR is itself the ship signal, the implementation workflow runs it before that merge. When a delivery-plan step fires the ship signal, the handoff carries both checks, the change's and the step's, `python3 "<skill-dir>/scripts/open-questions.py" blocking docs/product roadmap.md#<step> --level release`, with the step taken from the ship signal it names; both must exit 0. While feature folders written with 0.1.0 await modernization, each check runs with `--pending` and passes only when it exits 0 and the maintainer, reading the pending folders' 0.1.0 question tables by hand, finds none that holds the change or the step; the maintainer triages any that might ([While modernization is in progress](open-questions.md#while-modernization-is-in-progress)). The handoff carries that note, since the implementation workflow may fire the signal.
+The handoff names the project's ship signal, the event that makes the change live, such as the implementation PR merging, a release, or a feature flag reaching everyone. Whoever fires the signal runs [the release check](open-questions.md#the-release-check) first, on the current tree, not on the handoff's list. The implementation workflow may be the one to fire it, so the handoff carries:
+
+- the release check's command for the change, and the rule that the implementation workflow runs it before the merge when merging the implementation PR is the ship signal;
+- when a delivery-plan step fires the signal, the step's check as well, `roadmap.md#<step>`, with the step taken from the ship signal the handoff names;
+- while feature folders written with 0.1.0 await modernization, the `--pending` note: each check passes only when it exits 0 and the maintainer, reading those folders' question tables by hand, finds no question that holds the change or the step.
+
+The commands in the handoff use the same `<skill-dir>` form, so whoever fires the signal runs the script from the installed skill.
 
 When the signal fires, a Shipped entry in the feature log records it with its evidence, and canonization follows ([canonization.md](canonization.md)).
 
 ## Where the skill stops
 
-The skill drafts the handoff and stops there. It does not prescribe how implementation runs, and execution plans stay out of Git. The `delivery-engineering` plugin, or whatever workflow the project uses, takes it from there, scoped to the implementation PR. That workflow may hand back a reviewed PR for a human to merge. That is a different handoff, and it is the implementation workflow's own.
+The skill stops at the handoff. It does not prescribe how implementation runs, and execution plans stay out of Git. The `delivery-engineering` plugin, or whatever workflow the project uses, takes it from there, scoped to the implementation PR. That workflow may hand back a reviewed PR for a human to merge. That is a different handoff, and it is the implementation workflow's own.
 
 Promotion review checks design authority, delta validity and overlap ([promotion-review.md](promotion-review.md)). Implementation review checks the code against the handoff.
 
@@ -131,7 +174,11 @@ When the signal fires, record it, with its evidence, in a Shipped entry in `docs
 
 ## Example: a feature's first change
 
-The `shared-calendars` feature has no shipped spec yet. Its first change, `event-invitations`, was ratified by promotion PR #87, merge commit `4f2a9c1`, so its feature overview is metadata-only and the change's deltas describe the spec to be. The draft, written when the PR merged, waits on one implementation-level question: TRD OQ-1, whether the in-app inbox polls for invitations or the server pushes them. Either way the ratified design holds. A spike answers it: the server pushes them. With the maintainer's approval, PR #91 writes the answer into the TRD's Inbox delivery section and removes the row; it merges as `9b1e07d`. The ratified documents stay pinned to `4f2a9c1`, and the answer is linked at `9b1e07d`. The implementation-level check then exits 0 on `9b1e07d`, and with the maintainer's approval the handoff is filed as the implementation issue:
+Promotion PR #87, merge commit `4f2a9c1`, ratified `event-invitations`, the first change of the `shared-calendars` feature. The feature has no shipped spec yet, so its feature overview is metadata-only.
+
+One implementation-level question holds the draft: TRD OQ-1, whether the in-app inbox polls for invitations or the server pushes them. The ratified design holds either way. A spike answers it: the server pushes them. With the maintainer's approval, PR #91 writes the answer into the TRD's Inbox delivery section and removes the row; it merges as `9b1e07d`.
+
+The implementation-level check now exits 0 on `9b1e07d`, and with the maintainer's approval the handoff is filed as the implementation issue. It pins the ratified documents to `4f2a9c1` and the answer to `9b1e07d`:
 
 ````markdown
 # Handoff: shared-calendars/event-invitations
