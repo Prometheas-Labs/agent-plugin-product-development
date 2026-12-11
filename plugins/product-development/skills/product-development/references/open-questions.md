@@ -233,7 +233,7 @@ One question on the change `invite-expiry` to the `shared-calendars` feature, fr
 | <a name="oq-2"></a>OQ-2 | Can an organizer extend an invitation that has expired? | design | this change | maintainer decision | — | — |
 ```
 
-**2. Deferred.** When the promotion PR is prepared, the design-level check lists OQ-2. The maintainer rules that extension is a change of its own and approves the deferral in a review comment on 2026-11-18. The PR creates the shaping document `shaping/shared-calendars--extend-invitations/shaping.md` with the target row:
+**2. Deferred.** When the promotion PR is prepared, the design-level check lists OQ-2. The maintainer rules that extension is a change of its own and approves the deferral in a review comment on 2026-11-18. The PR creates the shaping document `shaping/shared-calendars--extend-invitations/extend-invitations.md` with the target row:
 
 ```markdown
 | <a name="oq-1"></a>OQ-1 | Can an organizer extend an invitation that has expired? Deferred from [invite-expiry OQ-2](../shared-calendars--invite-expiry/PRD.md#oq-2). | design | this change | maintainer decision | — | — |
@@ -242,20 +242,20 @@ One question on the change `invite-expiry` to the `shared-calendars` feature, fr
 and records the deferral on the original:
 
 ```markdown
-| <a name="oq-2"></a>OQ-2 | Can an organizer extend an invitation that has expired? | design | this change | maintainer decision | [extend-invitations OQ-1](../shared-calendars--extend-invitations/shaping.md#oq-1) | 2026-11-18, [promotion PR review](https://github.com/example/shared-calendars/pull/12#pullrequestreview-101) |
+| <a name="oq-2"></a>OQ-2 | Can an organizer extend an invitation that has expired? | design | this change | maintainer decision | [extend-invitations OQ-1](../shared-calendars--extend-invitations/extend-invitations.md#oq-1) | 2026-11-18, [promotion PR review](https://github.com/example/shared-calendars/pull/12#pullrequestreview-101) |
 ```
 
 The check passes. The promotion PR moves the PRD to `features/shared-calendars/changes/invite-expiry/PRD.md`, so it updates both links:
 
 - the back-link in the shaping document becomes `../../features/shared-calendars/changes/invite-expiry/PRD.md#oq-2`;
-- the PRD's link becomes `../../../../shaping/shared-calendars--extend-invitations/shaping.md#oq-1`.
+- the PRD's link becomes `../../../../shaping/shared-calendars--extend-invitations/extend-invitations.md#oq-1`.
 
 If the PR had missed one, the index generator would have refused to run and named the broken link. The index now lists both rows, the original as deferred and the target as open.
 
 **3. Canonized.** `invite-expiry` ships, and the canonization PR archives it to `features/shared-calendars/changes/archive/2026-12-02-invite-expiry/`. The PRD moves again, so the PR updates both links again:
 
 - the back-link becomes `../../features/shared-calendars/changes/archive/2026-12-02-invite-expiry/PRD.md#oq-2`;
-- the archived PRD's link gains a level, `../../../../../shaping/shared-calendars--extend-invitations/shaping.md#oq-1`.
+- the archived PRD's link gains a level, `../../../../../shaping/shared-calendars--extend-invitations/extend-invitations.md#oq-1`.
 
 The archived PRD keeps OQ-2 as history. The index drops it and keeps the target row, which is still open.
 
