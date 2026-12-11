@@ -31,6 +31,20 @@ stage_fixture() {
   FEATURE="$WORK/shared-calendars"
 }
 
+# Fails unless FILE holds UNIT's New text from DELTA, as the delta helper
+# parses it: assert_new_text FILE DELTA UNIT.
+assert_new_text() {
+  python3 -B - "$SCRIPT_DIR/tests/helpers" "$@" <<'EOF'
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import deltas
+file, delta, unit = sys.argv[2:]
+text = next(e["fields"]["New text"] for e in deltas.parse_delta(Path(delta)) if e["unit"] == unit)
+assert text.strip() and text.strip() in Path(file).read_text(), f"{file} lacks the New text of {unit}"
+EOF
+}
+
 @test "fixture: overlap check flags a same-ID addition and a shared modified unit" {
   run python3 "$DELTAS" overlap "$FIXTURE/start/shared-calendars/changes/invite-expiry" "$FIXTURE/drafts/shared-calendars--decline-with-note"
   [ "$status" -eq 1 ]
@@ -50,11 +64,11 @@ stage_fixture() {
 
   run python3 "$DELTAS" canonize "$FEATURE" invite-expiry --date 2026-12-01
   [ "$status" -eq 0 ]
-  grep -q "An expired invitation cannot be accepted." "$FEATURE/invitations.md"
+  assert_new_text "$FEATURE/invitations.md" "$FIXTURE/start/shared-calendars/changes/invite-expiry/deltas/invitations.delta.md" FR-03
   [ -f "$FEATURE/scenarios/invitation-expiry.feature" ]
   # Canonizing one change leaves the other change's files in the change.
   [ ! -e "$FEATURE/stories/US-008-decline-with-note.md" ]
-  refute_grep -q "decline note" "$FEATURE/scenarios/invitation-responses.feature"
+  cmp "$FIXTURE/start/shared-calendars/scenarios/invitation-responses.feature" "$FEATURE/scenarios/invitation-responses.feature"
 
   # decline-with-note was written against FR-03 before invite-expiry
   # changed it. The base check catches the drift.
@@ -72,12 +86,11 @@ stage_fixture() {
   [ "$(cat "$FEATURE/invitations.md")" = "$before" ]
   [ -d "$FEATURE/changes/decline-with-note" ]
 
-  # With the rebased delta, canonization runs and keeps both edits.
+  # With the rebased delta, whose FR-03 holds both edits, canonization runs.
   run python3 "$DELTAS" canonize "$FEATURE" decline-with-note --date 2026-12-15 \
     --deltas "$FIXTURE/rebased/decline-with-note/deltas"
   [ "$status" -eq 0 ]
-  grep -q "and can add a note when declining" "$FEATURE/invitations.md"
-  grep -q "An expired invitation cannot be accepted." "$FEATURE/invitations.md"
+  assert_new_text "$FEATURE/invitations.md" "$FIXTURE/rebased/decline-with-note/deltas/invitations.delta.md" FR-03
 
   run diff -r -x log.md "$FIXTURE/expected/shared-calendars" "$FEATURE"
   [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }

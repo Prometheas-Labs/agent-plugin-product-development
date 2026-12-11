@@ -26,10 +26,11 @@ setup() {
   SINGLE_REPO_BOARD=""
 }
 
-# Prints the GitHub reference's fenced bash block that contains the given text.
+# Prints the GitHub reference's fenced block that contains the given text, in
+# the given language, bash by default.
 doc_block() {
-  awk -v want="$1" '
-    /^ *```bash$/ { inb = 1; buf = ""; hit = 0; next }
+  awk -v want="$1" -v fence="^ *\`\`\`${2:-bash}\$" '
+    $0 ~ fence { inb = 1; buf = ""; hit = 0; next }
     inb && /^ *```$/ { if (hit) printf "%s", buf; inb = 0; next }
     inb { buf = buf $0 "\n"; if (index($0, want)) hit = 1 }
   ' "$GITHUB"
@@ -64,7 +65,17 @@ gh() {
     echo "gh stub: HTTP 502 for: gh $cmd" >&2
     return 1
   fi
-  if [ "$cmd" = "project view 7 --owner example-org --format json" ]; then
+  if [[ "$cmd" =~ ^project\ create\ --owner\ [^\ ]+\ --title\ .+\ --format\ json$ ]]; then
+    key=project-view
+  elif [[ "$cmd" =~ ^project\ link\ 7\ --owner\ ([^\ ]+)\ --repo\ ([^\ ]+)$ ]]; then
+    # gh refuses OWNER/REPO unless OWNER is the project owner as given.
+    local owner="${BASH_REMATCH[1]}" repo="${BASH_REMATCH[2]}"
+    [[ "$repo" != */* || "${repo%%/*}" == "$owner" ]] || { echo "gh stub: owners differ: gh $cmd" >&2; return 1; }
+    return 0
+  elif [[ "$cmd" =~ ^project\ field-create\ 7\ --owner\ [^\ ]+\ --name\ Spec\ state\ --data-type\ SINGLE_SELECT\ --single-select-options\ (.+)$ ]]; then
+    echo "${BASH_REMATCH[1]}" >> "$GH_WRITES"
+    return 0
+  elif [ "$cmd" = "project view 7 --owner example-org --format json" ]; then
     key=project-view
   elif [ "$cmd" = "project field-list 7 --owner example-org --format json" ]; then
     key=field-list
@@ -101,6 +112,19 @@ load_helpers() {
   helpers=$(doc_block 'item_id() {')
   [ -n "$helpers" ] || { echo "no helpers block in $GITHUB" >&2; return 1; }
   eval "$helpers"
+}
+
+@test "the setup commands create the project, link it under @me and add the field the helpers read" {
+  local OWNER=@me REPO=example-org/calendar PROJECT="" create field
+  create=$(doc_block 'gh project create' sh)
+  field=$(doc_block 'gh project field-create' sh)
+  [ -n "$create" ] && [ -n "$field" ]
+  create=${create//<owner>/example-org}
+  eval "${create//<repo>/calendar}"
+  [ "$PROJECT" = 7 ]
+  grep -q '^project link 7 ' "$GH_CALLS"
+  eval "$field"
+  [ "$(cat "$GH_WRITES")" = "$(jq -r '.fields[] | select(.name == "Spec state") | [.options[].name] | join(",")' "$FIXTURES/field-list.json")" ]
 }
 
 @test "the drift listing reads Spec state from the key gh exports for the field" {

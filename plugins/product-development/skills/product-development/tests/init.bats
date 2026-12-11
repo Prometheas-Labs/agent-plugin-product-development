@@ -42,8 +42,8 @@ refute_grep() {
   for file in "${SCAFFOLD[@]}"; do
     target="$TEST_PROJECT/docs/product/$file"
     refute_grep -q '{{' "$target"
-    # Every template line without a placeholder is in the file.
-    refute_grep -vxFf "$target" <<< "$(grep -v '{{' "$SCRIPT_DIR/templates/$file.tmpl")"
+    # In order, only the template's lines with a placeholder differ.
+    refute_grep '^< ' <<< "$(diff "$SCRIPT_DIR/templates/$file.tmpl" "$target" | grep -v '{{')"
   done
 }
 
@@ -347,10 +347,10 @@ EOF
 
 # --- Next steps ---
 
-@test "the printed next steps name the constitution before the vision" {
+@test "the printed next steps lead from the constitution to the vision to a PRD in shaping/" {
   run "$INIT_SCRIPT" "$TEST_PROJECT" --non-interactive --project-name "X"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"docs/product/constitution.md"*"docs/product/vision.md"* ]]
+  [[ "$output" == *"docs/product/constitution.md"*"docs/product/vision.md"*"docs/product/shaping/"* ]]
 }
 
 # --- Stage directories ---

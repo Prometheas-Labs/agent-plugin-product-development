@@ -803,11 +803,12 @@ expect_refused() {
   [ "$status" -eq 0 ]
 }
 
-@test "--help works for every command" {
+@test "--help works for every command and lists --pending" {
   local command
   for command in index check blocking; do
     run python3 "$OQ" "$command" --help
     [ "$status" -eq 0 ] || { echo "$command: $output" >&2; return 1; }
+    [[ "$output" == *"--pending"* ]] || { echo "$command: $output" >&2; return 1; }
   done
 }
 

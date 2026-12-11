@@ -870,17 +870,21 @@ EOF
 # --- Documented commands -------------------------------------------------------
 
 @test "the reference's check commands run as written and find a missing feature" {
-  mkdir -p apps
-  local commands command
+  # Both examples exclude these fixtures, which name a missing feature.
+  local commands command dir
+  for dir in src/test/fixtures apps/web/test/fixtures; do
+    put "$dir/sample.ts" <<< '/** @feature weekly-digest */'
+  done
   # The shell block and the CI example, with continuation lines joined.
   commands=$(awk '{ if (sub(/\\$/, "")) printf "%s", $0; else print }' "$REF" |
     grep -E '^ *python3 "[^"]+/scripts/feature-tags\.py" check ')
+  [[ "$commands" == *'$SKILL_DIR/'* ]] || { echo "no CI command found" >&2; return 1; }
   while IFS= read -r command; do
     command=${command//"<skill-dir>"/$SKILL_DIR}
-    rm -rf apps/web
+    rm -rf apps/web/src
     run env SKILL_DIR="$SKILL_DIR" bash -c "$command"
     [ "$status" -eq 0 ] || { echo "$command: $output" >&2; return 1; }
-    # Its exclusions must not hide a features/ directory.
+    # Its exclusions don't hide a features/ directory.
     put apps/web/src/features/weekly-digest/view.tsx <<< 'export {}'
     run env SKILL_DIR="$SKILL_DIR" bash -c "$command"
     [ "$status" -eq 1 ] || { echo "$command: $output" >&2; return 1; }
