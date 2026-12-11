@@ -41,9 +41,15 @@ A Shipped change cannot be dropped, so no item moves from Shipped to Dropped.
 
 ## Closed promotion PRs
 
-A promotion PR closed without merging returns the change to Shaping: its documents are still in `shaping/{feature}--{change}/`, because a promotion PR opens only once the change is in `shaping/` on the default branch ([ratification.md](ratification.md#1-prepare-the-promotion-pr)). The lineage log, `features/log.md`, gets a "Promotion PR closed without merging" entry saying why. A closed PR can't carry its own entry, so the next commit to the default branch that touches `docs/product/` adds it ([feature-bundles.md](feature-bundles.md#lineage-log)).
+A promotion PR closed without merging returns the change to Shaping: its documents are still in `shaping/{feature}--{change}/`, because a promotion PR opens only once the change is in `shaping/` on the default branch ([ratification.md](ratification.md#1-prepare-the-promotion-pr)).
 
-If the maintainer drops the change instead, the lineage log gets both entries: the "Promotion PR closed without merging" entry, with the outcome Dropped, and a "Dropped change" entry with the drop's reason and the state when dropped ([feature-bundles.md](feature-bundles.md#lineage-log)). The PR that adds the Dropped change entry also deletes the shaping directory. The item moves to Dropped only once the PR that deletes the shaping directory and adds the Dropped change entry merges; until then it stays at Shaping.
+The lineage log, `features/log.md`, gets a "Promotion PR closed without merging" entry saying why. A closed PR can't carry its own entry, so the next commit to the default branch that touches `docs/product/` adds it ([feature-bundles.md](feature-bundles.md#lineage-log)).
+
+If the maintainer drops the change instead:
+
+- The lineage log gets both entries: the "Promotion PR closed without merging" entry, with the outcome Dropped, and a "Dropped change" entry with the drop's reason and the state when dropped ([feature-bundles.md](feature-bundles.md#lineage-log)).
+- The PR that adds the Dropped change entry also deletes the shaping directory.
+- The item moves to Dropped only once that PR merges. Until then it stays at Shaping.
 
 ## The repository wins
 
@@ -64,11 +70,17 @@ Each change has one board item, an issue or a draft item, never its promotion PR
 
 - **Title.** The item's title starts with the change's identity, `{feature}/{change}` ([changes-and-deltas.md](changes-and-deltas.md#naming)), such as `shared-calendars/invite-expiry`, so a drift check can match items to changes. An idea's item starts with the idea's ID; when the idea becomes a change, the item is retitled.
 - **Field.** A single-select field, "Spec state", holds the state. Its options are the seven states, in the order of [The model](#the-model).
-- **Linking PRs.** A promotion PR links the change's issue with plain references, such as `Refs #<n>`, in the PR body and in every commit message, never a closing keyword (`Closes`, `Fixes`, `Resolves`), and with no closing link set on the forge, such as GitHub's Development sidebar. A merged promotion PR means Ratified, not done: closing the issue at ratification would tell the board the work is finished. Check this before the promotion PR merges: when it opens or reopens, and again just before the merge, since commits and links can change in between. A squash merge's commit message counts too. The issue stays open until the change is Canonized or Dropped.
+
+**A promotion PR never closes the change's issue.** A merged promotion PR means Ratified, not done, so the issue stays open until the change is Canonized or Dropped.
+
+- Link the issue with plain references, such as `Refs #<n>`, in the PR body and in every commit message. Never use a closing keyword (`Closes`, `Fixes`, `Resolves`), and set no closing link on the forge, such as GitHub's Development sidebar. A squash merge's commit message counts too.
+- Check this before the promotion PR merges: when it opens or reopens, and again just before the merge, since commits and links can change in between.
 
 ## Spec states only
 
-This mapping covers spec states. Delivery states, such as in progress, in code review or blocked, are out of scope: they belong to the implementation workflow. The two can share a board as separate fields: Spec state for the change, and the implementation workflow's own field for its work. Neither field is derived from the other. A delivery event moves Spec state only through the repository: an implementation PR merging moves the item to Shipped only if the project names that merge as its ship signal, and only once the Shipped entry is recorded.
+This mapping covers spec states. Delivery states, such as in progress, in code review or blocked, are out of scope: they belong to the implementation workflow. The two can share a board as separate fields: Spec state for the change, and the implementation workflow's own field for its work. Neither field is derived from the other.
+
+A delivery event moves Spec state only through the repository: an implementation PR merging moves the item to Shipped only if the project names that merge as its ship signal, and only once the Shipped entry is recorded.
 
 ## Per-service references
 

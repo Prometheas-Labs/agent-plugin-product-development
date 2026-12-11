@@ -15,9 +15,12 @@ Two rules hold throughout:
 
 Before step 1, if `docs/product/` lacks the 0.2.0 scaffold, run `"<skill-dir>/scripts/init.sh" .` from the project root; it never overwrites. The Foundation Gate blocks drafting a PRD, not ideas or shaping, so a retrofit can run before the constitution and vision exist.
 
-A project can mix 0.1.0 feature folders with undocumented features. Version 0.1.0 also installed `docs/product/AGENTS.md` and `docs/product/README.md`, which `scripts/init.sh` keeps, and their instructions still tell agents to edit PRDs in place under `features/`. When they are present, reconcile them before seeding, as modernization's setup describes ([modernization.md](modernization.md#how-it-runs)), in the retrofit PR or a PR of its own before it.
+### When the project used version 0.1.0
 
-A 0.1.0 constitution and vision have no front matter until the modernization guide's setup adds it, so the profile check fails on them. When the project has them, prepare them as that setup does ([modernization.md](modernization.md#how-it-runs)) before the retrofit PR's profile check: give both front matter as [okf-profile.md](okf-profile.md#front-matter) describes, and split a 0.1.0 vision as [product-vision.md](product-vision.md#splitting-an-existing-vision) describes, in its own PR. Then regenerate the indexes, since the front matter moves both into the root index.
+A project can mix 0.1.0 feature folders with undocumented features. Prepare the other files 0.1.0 left as modernization's setup describes ([modernization.md](modernization.md#before-step-1)):
+
+- **Before seeding, reconcile `docs/product/AGENTS.md` and `docs/product/README.md`** when they are present, in the retrofit PR or a PR of its own before it. `scripts/init.sh` keeps them, and their 0.1.0 instructions still tell agents to edit PRDs in place under `features/`.
+- **Before the retrofit PR's profile check, prepare a 0.1.0 constitution and vision** when the project has them. They have no front matter until that setup adds it, so the check fails on them. Give both front matter ([okf-profile.md](okf-profile.md#front-matter)), and split a 0.1.0 vision in its own PR ([product-vision.md](product-vision.md#splitting-an-existing-vision)). Then regenerate the indexes, since the front matter moves both into the root index.
 
 ## The four steps
 
@@ -58,11 +61,27 @@ The inventory is working material. It lists code, which nothing in the product b
 
 Each approved feature goes to one of three places:
 
-- **Modernization**, when it has 0.1.0 specs: a feature folder under `docs/product/features/` with a PRD and a TRD. Follow [modernization.md](modernization.md), one feature folder at a time. The retrofit writes nothing for it; the retrofit PR lists it with its lens evidence, a starting point for modernization's accounting.
-- **`shaping/`**, when its behavior needs to be written up and ratified. Start `shaping/{feature}--{change}/` with a shaping document that writes up the behavior as the feature's first change, named for what it delivers ([changes-and-deltas.md](changes-and-deltas.md#naming)). Its provenance record ([changes-and-deltas.md](changes-and-deltas.md#provenance)) carries the lens evidence: the packages and API surfaces the behavior spans under Current artifacts, and the tests, pull requests and prior specs under Evidence, each linked. It names no list of code files. A prior spec in another format is quoted or linked as evidence; it is not a requirement. From there the change follows the lifecycle: PRD, TRD, stories and scenarios drafted and approved in `shaping/`, then its promotion PR.
-- **`ideas/`**, when it is only a direction: half-built work behind a flag that is off, or an intent the maintainer has not committed to. Write `ideas/{idea}.md` with the evidence found.
+| Destination | When the feature |
+|-------------|------------------|
+| Modernization | Has 0.1.0 specs: a feature folder under `docs/product/features/` with a PRD and a TRD |
+| `shaping/` | Has behavior that needs to be written up and ratified |
+| `ideas/` | Is only a direction: half-built work behind a flag that is off, or an intent the maintainer has not committed to |
 
-A change in `shaping/` whose behavior was already live when the retrofit found it has no settled path to Shipped: the skill does not yet say what evidence establishes Shipped for it, or which release check comes before recording that historical signal. For such a change this guide stops at the promotion PR. The handoff still applies as for any ratified change: draft it when the promotion PR merges, and send it once the implementation-level check passes ([implementation-handoff.md](implementation-handoff.md)). The pause is at recording Shipped: the change stays Ratified, so record no Shipped entry in the feature log, and fire no ship signal for behavior that is already live. Because canonization starts only from Shipped, a prior spec of that behavior stays too.
+**Modernization.** Follow [modernization.md](modernization.md), one feature folder at a time. The retrofit writes nothing for it; the retrofit PR lists it with its lens evidence, a starting point for modernization's accounting.
+
+**`shaping/`.** Start `shaping/{feature}--{change}/` with a shaping document that writes up the behavior as the feature's first change, named for what it delivers ([changes-and-deltas.md](changes-and-deltas.md#naming)).
+
+- Its provenance record ([changes-and-deltas.md](changes-and-deltas.md#provenance)) carries the lens evidence: the packages and API surfaces the behavior spans under Current artifacts, and the tests, pull requests and prior specs under Evidence, each linked. It names no list of code files.
+- A prior spec in another format is quoted or linked as evidence; it is not a requirement.
+- From there the change follows the lifecycle: PRD, TRD, stories and scenarios drafted and approved in `shaping/`, then its promotion PR.
+
+**`ideas/`.** Write `ideas/{idea}.md` with the evidence found.
+
+**Behavior that was already live.** A change in `shaping/` whose behavior was already live when the retrofit found it has no settled path to Shipped: the skill does not yet say what evidence establishes Shipped for it, or which release check comes before recording that historical signal. For such a change this guide stops at the promotion PR:
+
+- The handoff still applies as for any ratified change: draft it when the promotion PR merges, and send it once the implementation-level check passes ([implementation-handoff.md](implementation-handoff.md)).
+- The change stays Ratified. Record no Shipped entry in the feature log, and fire no ship signal for behavior that is already live.
+- Canonization starts only from Shipped, so a prior spec of that behavior stays too.
 
 Questions the maintainer can't answer yet go to the shaping document they concern, or to the register, `docs/product/open-questions.md`, with a blocking level and a resolution method ([open-questions.md](open-questions.md#homes)).
 
@@ -78,7 +97,9 @@ After the braindump, the agent recommends the [`wayfinder`](https://github.com/m
 - two or more sources of prior specs;
 - more than about 10 candidate features.
 
-`wayfinder` charts a large piece of work as a map of decision tickets on the project's issue tracker and resolves them one at a time. It has `disable-model-invocation`, so the agent never invokes it: the agent explains why it is recommending it, naming the thresholds that hold, and the user invokes it. This repository doesn't ship it; install it from its public source if wanted. Its map can settle how to scope the lenses, such as which apps each lens reads; it is not the feature inventory and approves nothing.
+The agent never invokes `wayfinder`, which has `disable-model-invocation`. The agent explains why it is recommending it, naming the thresholds that hold, and the user invokes it. This repository doesn't ship it; install it from its public source if wanted.
+
+`wayfinder` charts a large piece of work as a map of decision tickets on the project's issue tracker and resolves them one at a time. Its map can settle how to scope the lenses, such as which apps each lens reads; it is not the feature inventory and approves nothing.
 
 On a GitHub-backed tracker, `wayfinder` creates the map and child issues, and those are GitHub writes (`SKILL.md`, GitHub Writes). The user invoking it starts it, but the maintainer must still see and approve each GitHub write it makes, as for any helper workflow; when recommending it, the agent says so. Operations on a local Markdown tracker write nothing to GitHub and fall outside that rule.
 
@@ -190,7 +211,12 @@ Return candidate features with evidence: each scope or pull request, its commit 
 
 The retrofit PR writes the seeded ideas, shaping documents and research notes, and lists each feature routed to modernization. Opening it waits for the maintainer's approval, like every write to GitHub (`SKILL.md`, GitHub Writes), and the maintainer merges it. Its body lists each approved feature with its destination and records the maintainer's approval of the inventory; the inventory itself is deleted.
 
-Regenerate both indexes, the bundle's and the open-questions index ([open-questions.md](open-questions.md#the-index-generator)), then run the checks from the project root, the profile check and the pinned upstream validator ([okf-profile.md](okf-profile.md#checks)), with one `--pending` for each 0.1.0 feature folder awaiting modernization, as [modernization.md](modernization.md#how-it-runs) describes. The profile check fails on foundation documents without front matter, so a 0.1.0 constitution and vision are prepared first ([How it runs](#how-it-runs)). A question recorded during the retrofit leaves the open-questions index stale until it is regenerated:
+Prepare a 0.1.0 constitution and vision first, since the profile check fails without their front matter ([When the project used version 0.1.0](#when-the-project-used-version-010)). Then, from the project root:
+
+1. Regenerate both indexes, the bundle's and the open-questions index ([open-questions.md](open-questions.md#the-index-generator)). A question recorded during the retrofit leaves the open-questions index stale until then.
+2. Run the checks: the profile check, the pinned upstream validator ([okf-profile.md](okf-profile.md#checks)) and the open-questions check.
+
+Give each command except the validator one `--pending` for each 0.1.0 feature folder awaiting modernization, as [modernization.md](modernization.md#how-it-runs) describes:
 
 ```bash
 python3 "<skill-dir>/scripts/okf-profile.py" index --pending {unconverted} docs/product
