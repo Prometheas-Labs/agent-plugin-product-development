@@ -17,13 +17,14 @@ installs, see `docs/development.md`.
 
 | Plugin | Scope | Docs |
 | --- | --- | --- |
-| `product-development` | Product definition: from constitution and vision through PRD/TRD, user stories, scenarios, and the implementation plan. | [`plugins/product-development/README.md`](plugins/product-development/README.md) |
+| `product-development` | Product definition: from constitution and vision through PRD/TRD, user stories, scenarios, and the implementation handoff; keeps feature specs true once changes ship. | [`plugins/product-development/README.md`](plugins/product-development/README.md) |
 | `delivery-engineering` | Engineering delivery: turning an approved plan into merged, shipped, and coordinated work. | [`plugins/delivery-engineering/README.md`](plugins/delivery-engineering/README.md) |
 | `branch-guard` | Nudges agents away from directly editing a repository's protected branch. | [`plugins/branch-guard/README.md`](plugins/branch-guard/README.md) |
 | `okf-bundle` | Author, migrate, and check Open Knowledge Format v0.2 bundles. | [`plugins/okf-bundle/README.md`](plugins/okf-bundle/README.md) |
 
-`product-development` and `delivery-engineering` meet at one hand-off: `product-development` ends at an approved
-implementation plan; `delivery-engineering` starts there.
+`product-development` and `delivery-engineering` meet at one hand-off: `product-development` ends at the handoff of a
+ratified change; `delivery-engineering` starts there and plans in the PR body.
+Once the change ships, `product-development` canonizes it into the feature spec.
 
 ## Getting Started
 

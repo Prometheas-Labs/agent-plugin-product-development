@@ -1,0 +1,37 @@
+# Lineage log
+
+Product-wide record of feature splits, merges and drops, dropped changes, and promotion PRs closed without merging, with reasons, oldest first. Each entry is one list item under a `## YYYY-MM-DD` date heading, with its details nested inside it. Append new entries at the end; entries from the same day share one date heading.
+
+## <YYYY-MM-DD>
+
+- **Feature split:** <source feature-id> into <new feature-id>
+  - Reason: <Why.>
+  - Change: <source feature-id>/<change>, promotion PR #<n>
+  - Units: <source feature> <OLD-ID> → <new feature> <NEW-ID>
+
+## <YYYY-MM-DD>
+
+- **<Feature merge | Feature drop>:** <feature-id(s)>
+  - Reason: <Why.>
+  - Change: [<change>](<feature-id>/changes/archive/<YYYY-MM-DD>-<change>/)
+  - Units: <old feature> <OLD-ID> → <new feature> <NEW-ID>
+  - Removed: `features/<feature-id>/`, last present in commit <sha>
+
+## <YYYY-MM-DD>
+
+- **Dropped change:** <feature-id>/<change>
+  <!-- A Shipped change cannot be dropped: withdrawing shipped behavior is a new change that removes it, canonized like any other. -->
+  - Reason: <Why.>
+  - State when dropped: <Shaping | In review | Ratified>
+  - Removed: `<path>`, last present in commit <sha>
+  - Removed: `features/<new feature-id>/`, the receiving bundle the change's promotion PR created, last present in commit <sha>
+  <!-- The second Removed line is only for a split's owning change, when the bundle it created holds no other change and no shipped content. -->
+  - Restored: `<app-local scenario path>`, to its text before the promotion PR
+  <!-- Restored lines, and Removed lines for app-local scenario files the change added, are only for a Ratified change whose promotion PR edited them. -->
+
+## <YYYY-MM-DD>
+
+- **Promotion PR closed without merging:** <feature-id>/<change>
+  - Reason: <Why.>
+  - PR: #<n>
+  - Outcome: <Returned to shaping | Dropped>

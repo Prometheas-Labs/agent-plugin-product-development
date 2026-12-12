@@ -7,9 +7,10 @@ consumers.
 ## Development Environment
 
 This repository includes a pinned Nix dev shell for local validation. The shell
-uses a fixed Nixpkgs commit and provides `python313`, `bats`, and `node`.
+uses a fixed Nixpkgs commit and provides `python313`, `bats`, `jq`, and `node`.
 `python313` gives the tests stdlib `tomllib` support without adding a PyPI TOML
-parser dependency.
+parser dependency. `jq` stands in for the `--jq` filters of `gh` in the board-mapping
+suite.
 
 With direnv:
 
@@ -99,9 +100,16 @@ The init script scaffolds `docs/product/` from templates:
 | --- | --- |
 | `docs/product/README.md` | Three-tier documentation hierarchy, artifact flow diagram, boundary rule for scenario placement, directory structure reference |
 | `docs/product/AGENTS.md` | Agent guidance for organizing product docs, feature workflow checklist, specification evolution conventions |
-| `docs/product/features/` | Empty directory ready for the first feature |
+| `docs/product/ideas/AGENTS.md` | `ideas/` stage guidance: no requirements authority, read only when named or through idea discovery |
+| `docs/product/shaping/AGENTS.md` | `shaping/` stage guidance: tentative context for the change being shaped, promotion rule |
+| `docs/product/features/AGENTS.md` | `features/` stage guidance: requirements, admitted only by a merged promotion PR |
+| `docs/product/open-questions.md` | Product-wide open questions and the generated open-questions index (`scripts/open-questions.py`) |
 
-Files that already exist are never overwritten.
+Files that already exist are never overwritten. Each file renders to a temp
+file beside it and is published with a hard link, so a concurrent run or a file
+created meanwhile is never replaced, and a failed render leaves nothing behind.
+An existing stage directory keeps
+its content and gains an `AGENTS.md` only if it has none.
 
 The script inspects the target project before prompting:
 
@@ -134,10 +142,25 @@ should reflect the target project's domain.
 
 ## Running Tests
 
+Tests check what code does, and `lint-docs.py` checks the format of the
+product-development docs. Never write a test that looks for a phrase in a
+document: rewording a sentence must not fail anything.
+
 ```bash
 nix develop -c bats tests/marketplace-package.bats
+nix develop -c python3 plugins/product-development/tools/lint-docs.py
+nix develop -c bats plugins/product-development/tests/lint-docs.bats
 nix develop -c bats plugins/product-development/tests/plugin-package.bats
 nix develop -c bats plugins/product-development/skills/product-development/tests/init.bats
+nix develop -c bats plugins/product-development/skills/product-development/tests/feature-evolution.bats
+nix develop -c bats plugins/product-development/skills/product-development/tests/open-questions.bats
+nix develop -c bats plugins/product-development/skills/product-development/tests/board-mapping.bats
+nix develop -c bats plugins/product-development/skills/product-development/tests/okf-profile.bats
+nix develop -c bats plugins/product-development/skills/product-development/tests/lifecycle-review-handoff.bats
+nix develop -c bats plugins/product-development/skills/product-development/tests/canonization.bats
+nix develop -c bats plugins/product-development/skills/product-development/tests/feature-tags.bats
+nix develop -c bats plugins/product-development/skills/product-development/tests/modernization.bats
+nix develop -c bats plugins/product-development/skills/product-development/tests/retrofit.bats
 nix develop -c bats plugins/delivery-engineering/tests/plugin-package.bats
 nix develop -c bats plugins/okf-bundle/tests/plugin-package.bats
 nix develop -c bats plugins/branch-guard/tests
@@ -149,10 +172,12 @@ git diff --check
 ```text
 agent-plugins/
 ├── README.md
+├── CONTEXT-MAP.md            ← points to each plugin's glossary (CONTEXT.md)
 ├── .agents/plugins/marketplace.json
 ├── .claude-plugin/marketplace.json
 ├── .github/plugin/marketplace.json
 ├── docs/
+│   └── adr/                  ← architecture decision records
 ├── tests/marketplace-package.bats
 └── plugins/
     ├── product-development/
@@ -165,7 +190,8 @@ agent-plugins/
     │   ├── agents/shared/
     │   ├── commands/shared/
     │   ├── skills/product-development/
-    │   └── tests/plugin-package.bats
+    │   ├── tests/                ← plugin package and docs linter suites
+    │   └── tools/lint-docs.py    ← docs linter
     ├── branch-guard/
     │   ├── README.md
     │   ├── hooks/
@@ -186,5 +212,5 @@ agent-plugins/
 ```
 
 Reference files are loaded by the agent only when it enters the corresponding
-workflow, keeping context focused. The `phase-*` reference filenames remain for
-compatibility.
+workflow, keeping context focused. Each reference file is named for its
+workflow.

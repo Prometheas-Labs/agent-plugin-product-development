@@ -1,8 +1,9 @@
 # product-development
 
 The Product Development methodology as a portable agent plugin. It guides
-features through the product development lifecycle from idea to implementation
-plan, producing artifacts that feed the next workflow.
+features through the product development lifecycle from idea to the
+implementation handoff, producing artifacts that feed the next workflow, and
+keeps each feature's spec true as its changes ship.
 
 The canonical methodology lives in
 `skills/product-development/`. Marketplace manifests and adapter wrappers expose
@@ -17,16 +18,54 @@ This plugin guides agents through product artifacts in a deliberate sequence,
 with human review gates between each workflow:
 
 ```text
-Project Setup  ->  Foundation Stage  ->  Discovery and Design  ->  Requirements  ->  User Stories  ->  BDD Scenarios  ->  Implementation Planning
-                         |                       |                    |                |                |
-                  Foundation Gate          Design Approval       PRD/TRD Approval  Story Approval  Scenario Approval
+Project Setup  ->  Foundation workflow  ->  Discovery and Design  ->  Requirements  ->  User Stories  ->  BDD Scenarios  ->  Promotion  ->  Handoff  ->  Implementation  ->  Canonization
+                                                                   |                 |                 |                  |              |
+                                                            Design Approval  PRD/TRD Approval   Story Approval    Scenario Approval Ratification
+                                                           + Foundation Gate
 ```
 
-Foundation Stage contains Product Constitution approval and the Product Vision
-workflow. Foundation Gate blocks the first PRD until constitution is approved
-and versioned, and vision is approved and versioned. Discovery and Design can
-still happen before the gate passes. Each approval point pauses for review
-before the agent proceeds.
+The Foundation workflow contains Product Constitution approval and the Product
+Vision workflow. Foundation Gate blocks drafting the first PRD until
+constitution is approved and versioned, and vision is approved and versioned.
+It does not block ideas or shaping: Discovery and Design can still happen
+before the gate passes. Each approval point pauses for review before the agent
+proceeds.
+
+Feature content moves through three stage directories under `docs/product/`.
+`ideas/` holds early sketches with no requirements authority. `shaping/` holds
+changes being worked out, including draft PRDs and TRDs. `features/` holds
+ratified changes and shipped feature specs, which are the requirements.
+Merging a change's promotion PR ratifies it and moves it into `features/`.
+Code alone never admits a spec.
+
+Each feature has a feature bundle in `features/{feature}/`. Its feature spec
+describes shipped behavior only. Every PRD and TRD describes a change, including
+a feature's first version, and each change carries deltas: the spec units it
+adds, modifies or removes, with base text for each one it modifies or removes.
+An overlap check and a base check stop two changes to one feature from
+silently overwriting each other.
+
+When the project's ship signal fires, such as a release reaching everyone, a
+Shipped entry in the feature log records the evidence; the change is Shipped and
+waits in `changes/` for canonization. Canonization accounts for each requirement
+and scenario as shipped, changed or deferred, with the maintainer's approval for
+any change in meaning, runs the base check, applies the deltas as reconciled
+with that accounting, and archives the change. The change is then Canonized.
+Deferred work becomes a new shaping item.
+
+A team that tracks changes on a board, such as GitHub Projects, gets one item
+per change with a "Spec state" field. The repository stays the authority: the
+agent reports where the board has drifted and corrects it only with the
+maintainer's approval.
+
+When a change is ratified, the skill drafts its handoff to the implementation
+workflow and sends it once the implementation-level open-questions check passes
+([what passing takes](skills/product-development/references/implementation-handoff.md#when-to-send-it)).
+Implementation belongs to that workflow, such as the
+[`delivery-engineering`](../delivery-engineering) plugin, or the project's own.
+The skill writes no implementation plan: execution plans stay out of Git. It
+drafts GitHub writes, such as the implementation issue and comments for
+downstream owners, and makes none without the maintainer's approval.
 
 ## Start A Product Workflow
 
@@ -63,15 +102,21 @@ At each gate, you can:
 | Workflow | Artifact | Location |
 | --- | --- | --- |
 | Project Setup | Documentation structure | `docs/product/README.md`, `docs/product/AGENTS.md` |
-| Foundation Stage | Constitution | `docs/product/constitution.md`, `docs/product/constitutions/constitution-vX.Y.Z.md` |
-| Foundation Stage | Product vision | `docs/product/vision.md`, `docs/product/visions/vision-vX.Y.Z.md` |
-| Discovery and Design | Design document | `docs/plans/YYYY-MM-DD-<topic>-design.md` |
-| Requirements | PRD | `docs/product/features/{feature}/PRD.md` |
-| Requirements | TRD | `docs/product/features/{feature}/TRD.md` |
-| User Stories | User stories | `docs/product/features/{feature}/stories/*.md` |
-| BDD Scenarios | Platform scenarios | `docs/product/features/{feature}/scenarios/*.feature` |
+| Foundation workflow | Constitution | `docs/product/constitution.md`, `docs/product/constitutions/constitution-vX.Y.Z.md` |
+| Foundation workflow | Product vision | `docs/product/vision.md`, `docs/product/visions/vision-vX.Y.Z.md` |
+| Foundation workflow | Vision companions, delivery plan, research notes | `docs/product/vision-{topic}.md`, `docs/product/roadmap.md`, `docs/product/research/YYYY-MM-DD-{topic}.md` |
+| Discovery and Design | Shaping document | `docs/product/shaping/{feature}--{change}/` |
+| Requirements | PRD | `docs/product/shaping/{feature}--{change}/PRD.md` |
+| Requirements | TRD | `docs/product/shaping/{feature}--{change}/TRD.md` |
+| Requirements | Deltas | `docs/product/shaping/{feature}--{change}/deltas/{facet}.delta.md` |
+| User Stories | User stories | `docs/product/shaping/{feature}--{change}/stories/*.md` |
+| BDD Scenarios | Platform scenarios | `docs/product/shaping/{feature}--{change}/scenarios/*.feature` |
 | BDD Scenarios | Surface scenarios | `apps/{surface}/docs/features/{feature}/scenarios/*.feature` |
-| Implementation Planning | Implementation plan | `docs/plans/YYYY-MM-DD-<topic>.md` |
+| Promotion | Ratified change | `docs/product/features/{feature}/changes/{change}/` |
+| Handoff | Handoff for the implementation workflow | Not committed; filed as the implementation issue with the maintainer's approval |
+| Ship Signal and Canonization | Shipped and Canonized log entries, feature spec, archived change | `docs/product/features/{feature}/` |
+| Ship Signal and Canonization | Shaping item for deferred work | `docs/product/shaping/{feature}--{change}/` |
+| Any workflow that adds, moves or retitles a document | Generated OKF directory listings (`scripts/okf-profile.py index`) | `docs/product/**/index.md` |
 
 Platform-level artifacts describe what the product does regardless of which app
 surface delivers it. Surface-specific artifacts capture behavior tied to a
@@ -81,7 +126,8 @@ remote control.
 ## Configuration
 
 Configuration is optional. Without it, the skill runs with human-only gates and
-no automated review passes.
+no automated review passes. The promotion review always runs, whatever is
+configured.
 
 Config locations:
 
@@ -104,7 +150,6 @@ reviews = ["traceability-audit", "coderabbit:review"]
 
 [workflows]
 use_subagents = true
-prd_before_trd = true
 ```
 
 Available review types:
@@ -112,7 +157,7 @@ Available review types:
 | Review | What it checks |
 | --- | --- |
 | `constitution-check` | PRD/TRD alignment with project governance principles |
-| `traceability-audit` | Every requirement is covered by a story; every story by a scenario |
+| `traceability-audit` | Every functional requirement is covered by a story; every story by a scenario |
 | `coderabbit:review` | General document quality via CodeRabbit |
 | Any skill name | Runs the named skill as a review pass |
 
@@ -129,16 +174,28 @@ All TRDs must follow the vendor-agnostic facade pattern.
 
 ## Specification Evolution
 
-Product specs are living artifacts:
+Product specs evolve through ratified changes:
 
-- PRDs and TRDs are updated in place with a changelog recording date, change,
-  and rationale.
-- User stories progress through a lifecycle from Draft to Ready to In Progress
-  to Done to Archived.
+- The feature spec describes shipped behavior in durable tense and changes only
+  when a shipped change is canonized into it.
+- A change to requirements, stories or scenarios is drafted in `shaping/` and
+  ratified by a promotion PR, like a new feature. Only edits that don't change
+  meaning (typos, links, clarifications) go directly into ratified documents.
+- A change's PRD and TRD are its dated record, so planning tense is fine in
+  them. They have no changelog: each feature's `log.md` records its history and
+  reasons, and `features/log.md` records feature splits, merges and drops.
+- A change keeps its own stories and platform-level scenarios until
+  canonization moves or writes each file to the feature root,
+  [as its outcome says](skills/product-development/references/changes-and-deltas.md#reconciling-at-canonization).
+  A deferred file stays with the archived change.
+- App-local scenarios stay in their app. The promotion PR edits them in place,
+  and the deltas
+  [account for them separately](skills/product-development/references/changes-and-deltas.md#app-local-scenario-files).
 - BDD scenarios are living and self-verifying; when behavior changes, scenarios
   update and the test suite validates the spec.
 - Governance docs such as constitution and vision are never edited after
   approval; a new version supersedes the old one.
 
-When incremental updates are insufficient, supersede with a new document instead
-of editing beyond recognition.
+A change that would replace most of a feature's spec units is a fundamental
+change: its deltas replace them, or it is a feature split, merge or drop
+recorded in the lineage log.

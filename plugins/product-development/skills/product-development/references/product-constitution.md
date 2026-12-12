@@ -21,7 +21,7 @@ First feature PRD work is blocked until both foundation documents exist and are 
 - `docs/product/constitution.md` - approved product constitution with version metadata.
 - `docs/product/vision.md` - approved, versioned product north star.
 
-Do not create the first feature PRD while either document is missing, unapproved, or unversioned. Brainstorming and design exploration may continue before Foundation Gate passes.
+Do not draft the first feature PRD while either document is missing, unapproved, or unversioned. The Foundation Gate blocks drafting a PRD, not ideas or shaping: ideas, brainstorming and design exploration may continue before it passes.
 
 ## Preferred dependency: grill-with-docs
 
@@ -88,16 +88,26 @@ Keep these as prompts. Do not paste long guide explanations into normal constitu
 
 ## Versioning and approval
 
-Use explicit metadata at the top of every approved `docs/product/constitution.md`:
+Every approved `docs/product/constitution.md` opens with OKF front matter (see [okf-profile.md](okf-profile.md#front-matter)), then the title and explicit approval metadata:
 
 ```md
+---
+type: constitution
+title: Product constitution
+description: "<One sentence: the product's non-negotiable principles and standards.>"
+status: stable
+---
+
 # Product Constitution
 
 Version: 1.0.0
 Status: Approved
 Approved: YYYY-MM-DD
 Supersedes: None
+Archived copy: [constitution-v1.0.0](constitutions/constitution-v1.0.0.md)
 ```
+
+OKF `status` follows the path, not the approval: the current `docs/product/constitution.md` is `stable`, and every immutable copy in `docs/product/constitutions/` is `deprecated`, the copy of the current version included. Write each copy with `status: deprecated`; the body's `Status: Approved` line still records its approval.
 
 Version rules:
 
@@ -110,11 +120,20 @@ Version rules:
 - Immutable approved copies live under `docs/product/constitutions/constitution-vX.Y.Z.md`.
 - `docs/product/constitution.md` is the current pointer containing the latest approved version and a link to the archived immutable copy.
 
+When you create a copy, rebase each relative link in it to resolve from `constitutions/`, because it sits one directory down: `vision.md` becomes `../vision.md`, and a link into `constitutions/` loses that prefix. Do this by hand: no script checks links in a snapshot, so a stale snapshot link never fails a check.
+
 ## Amendment behavior
 
-Constitution amendments require explicit user approval and a short top HTML Sync Impact Report:
+Constitution amendments require explicit user approval and a short HTML Sync Impact Report at the top of the body, below the front matter:
 
 ```md
+---
+type: constitution
+title: Product constitution
+description: "<One sentence: the product's non-negotiable principles and standards.>"
+status: stable
+---
+
 <!--
 Sync Impact Report:
 - Version change: 1.0.0 -> 1.1.0
@@ -124,6 +143,8 @@ Sync Impact Report:
 - Project artifacts reviewed: docs/product/vision.md, active PRDs, ADRs
 - Deferred items: None
 -->
+
+# Product Constitution
 ```
 
 Product constitution amendments must check project artifacts that consume the approved constitution:
@@ -143,7 +164,7 @@ Skill-maintenance propagation is separate. Normal amendments to a user's `docs/p
 Artifact boundaries:
 
 - `docs/product/constitution.md`: invariant product governance principles, durable standards, and constraints.
-- `docs/product/vision.md`: product direction, target users, value proposition, platform principles, surface vision, success metrics, assumptions, and open questions.
+- `docs/product/vision.md`: the core vision (spirit, who it is for, problems it solves, principles, north-star metric, what the product is not), with companion documents for surface experience, architecture direction and business goals. Open questions go in `docs/product/open-questions.md`.
 - `docs/product/CONTEXT.md`: glossary and domain language only.
 - `CONTEXT-MAP.md`: root routing file when product context is not root-level and `grill-with-docs` needs to discover it.
 - ADRs: durable decision records for consequential technical/product tradeoffs, defaulting to `docs/adr/` unless the repository already uses another convention.

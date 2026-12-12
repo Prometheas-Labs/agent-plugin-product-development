@@ -112,10 +112,10 @@ prompt PROJECT_NAME "Project name" "$PROJECT_NAME"
 prompt SURFACES "App surfaces (comma-separated)" "${SURFACES:-mobile}"
 prompt PLATFORM_SCENARIO_EXAMPLE \
   "Example platform-level scenario (surface-neutral)" \
-  "Error reports for non-consented users contain no persistent identifier."
+  "An accepted invitation adds the event to the invitee's calendar."
 prompt SURFACE_SCENARIO_EXAMPLE \
   "Example surface-specific scenario (bound to interaction model)" \
-  "Swiping down during a breathing round triggers haptic feedback."
+  "Swiping left on the day view shows the next day."
 
 # --- Derived values ---
 # Map surface directory names to human-friendly prose
@@ -148,7 +148,7 @@ else
   done
 fi
 
-# Short form for scenario hint (e.g., "haptic feedback on swipe, D-pad navigation")
+# Short form for scenario hint (e.g., "Swiping left on the day view shows the next day")
 SURFACE_SCENARIO_SHORT="${SURFACE_SCENARIO_EXAMPLE%%.*}"
 SURFACE_SCENARIO_SHORT="${SURFACE_SCENARIO_SHORT%%—*}"
 SURFACE_SCENARIO_SHORT="$(echo "$SURFACE_SCENARIO_SHORT" | sed 's/[[:space:]]*$//')"
@@ -156,7 +156,7 @@ SURFACE_SCENARIO_SHORT="$(echo "$SURFACE_SCENARIO_SHORT" | sed 's/[[:space:]]*$/
 # Example features line (blank if no features directory exists)
 EXAMPLE_FEATURES_LINE=""
 if [[ -d "$PROJECT_ROOT/docs/product/features" ]]; then
-  features=$(ls -1 "$PROJECT_ROOT/docs/product/features" 2>/dev/null | head -5 | sed 's/^/`/' | sed 's/$/\/`/' | tr '\n' ',' | sed 's/,$//' | sed 's/,/, /g')
+  features=$(find "$PROJECT_ROOT/docs/product/features" -mindepth 1 -maxdepth 1 -type d -exec basename {} \; 2>/dev/null | sort | head -5 | sed 's/^/`/' | sed 's/$/\/`/' | tr '\n' ',' | sed 's/,$//' | sed 's/,/, /g')
   if [[ -n "$features" ]]; then
     EXAMPLE_FEATURES_LINE="- Use the existing feature directories as examples: ${features}."
   fi
@@ -191,10 +191,14 @@ substitute() {
 }
 
 # --- File generation ---
+# Temp file of the render in progress, removed on any exit.
+PENDING_TMP=""
+trap 'if [[ -n "$PENDING_TMP" ]]; then rm -f "$PENDING_TMP"; fi' EXIT
+
 generate() {
   local template="$1" target="$2"
 
-  if [[ -f "$target" ]]; then
+  if [[ -e "$target" || -L "$target" ]]; then
     echo "  SKIP  $target (already exists)"
     return
   fi
@@ -204,9 +208,35 @@ generate() {
     return
   fi
 
-  mkdir -p "$(dirname "$target")"
-  substitute "$template" > "$target"
-  echo "  CREATE  $target"
+  # Render to a temp file beside the target, then publish it with link(1),
+  # which makes a hard link at exactly the target path and fails if anything
+  # exists there. Unlike ln, it never links into a directory (or a symlink to
+  # one) that appeared at the target. A concurrent run or a file created
+  # meanwhile is never replaced, and a failed render leaves no target behind.
+  local dir
+  dir="$(dirname "$target")"
+  mkdir -p "$dir"
+  PENDING_TMP="$(mktemp "$dir/.$(basename "$target").tmp.XXXXXX")"
+  if ! substitute "$template" > "$PENDING_TMP"; then
+    rm -f "$PENDING_TMP"
+    PENDING_TMP=""
+    echo "  ERROR  $target (could not render $template)" >&2
+    exit 1
+  fi
+  # mktemp creates the file 0600; give it the mode a plain redirect would.
+  chmod "$(printf '%o' $(( 0666 & ~0$(umask) )))" "$PENDING_TMP"
+  if link "$PENDING_TMP" "$target" 2>/dev/null; then
+    echo "  CREATE  $target"
+  elif [[ -e "$target" || -L "$target" ]]; then
+    echo "  SKIP  $target (already exists)"
+  else
+    rm -f "$PENDING_TMP"
+    PENDING_TMP=""
+    echo "  ERROR  $target (could not publish)" >&2
+    exit 1
+  fi
+  rm -f "$PENDING_TMP"
+  PENDING_TMP=""
 }
 
 echo ""
@@ -217,22 +247,30 @@ echo ""
 
 generate "$TEMPLATE_DIR/README.md.tmpl" "$PROJECT_ROOT/docs/product/README.md"
 generate "$TEMPLATE_DIR/AGENTS.md.tmpl" "$PROJECT_ROOT/docs/product/AGENTS.md"
+generate "$TEMPLATE_DIR/open-questions.md.tmpl" "$PROJECT_ROOT/docs/product/open-questions.md"
 
-# Create features directory
-if [[ ! -d "$PROJECT_ROOT/docs/product/features" ]]; then
-  if $DRY_RUN; then
-    echo "  WOULD CREATE  $PROJECT_ROOT/docs/product/features/"
+# Create stage directories, each with its own agent guidance
+for stage in ideas shaping features; do
+  stage_dir="$PROJECT_ROOT/docs/product/$stage"
+  if [[ -d "$stage_dir" ]]; then
+    echo "  SKIP  $stage_dir/ (already exists)"
+  elif $DRY_RUN; then
+    echo "  WOULD CREATE  $stage_dir/"
   else
-    mkdir -p "$PROJECT_ROOT/docs/product/features"
-    echo "  CREATE  $PROJECT_ROOT/docs/product/features/"
+    mkdir -p "$stage_dir"
+    echo "  CREATE  $stage_dir/"
   fi
-else
-  echo "  SKIP  $PROJECT_ROOT/docs/product/features/ (already exists)"
-fi
+  generate "$TEMPLATE_DIR/$stage/AGENTS.md.tmpl" "$stage_dir/AGENTS.md"
+done
 
 echo ""
 echo "Done. Next steps:"
-echo "  1. Review docs/product/README.md and docs/product/AGENTS.md"
-echo "  2. Run the Product Constitution workflow to create approved, versioned docs/product/constitution.md"
-echo "  3. Run the Product Vision workflow to create approved, versioned docs/product/vision.md"
-echo "  4. Start the first PRD only after the Foundation Gate passes"
+echo "  1. Generate the OKF indexes, including the bundle root docs/product/index.md, from the project root:"
+echo "       python3 \"$SCRIPT_DIR/okf-profile.py\" index docs/product"
+echo "     The step needs a python3 with PyYAML; the skill's references/initialization.md says where to get one."
+echo "     Project Setup is unfinished until docs/product/index.md exists."
+echo "     While feature folders written with skill 0.1.0 await modernization, add one --pending <feature> for each."
+echo "  2. Review docs/product/README.md and docs/product/AGENTS.md"
+echo "  3. Run the Product Constitution workflow to create approved, versioned docs/product/constitution.md"
+echo "  4. Run the Product Vision workflow to create approved, versioned docs/product/vision.md"
+echo "  5. Draft the first PRD in docs/product/shaping/ only after the Foundation Gate passes"

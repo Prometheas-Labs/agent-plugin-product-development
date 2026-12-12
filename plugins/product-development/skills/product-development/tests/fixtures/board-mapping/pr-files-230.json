@@ -1,0 +1,12 @@
+[
+  {
+    "sha": "c1", "status": "removed",
+    "filename": "docs/product/shaping/calendar-links--embed/PRD.md",
+    "additions": 0, "deletions": 60, "changes": 60
+  },
+  {
+    "sha": "c2", "status": "added",
+    "filename": "docs/product/features/calendar-links/changes/embed/PRD.md",
+    "additions": 75, "deletions": 0, "changes": 75
+  }
+]

@@ -1,0 +1,19 @@
+{
+  "items": [
+    {
+      "id": "PVTI_expiry",
+      "content": {
+        "type": "Issue",
+        "body": "",
+        "title": "shared-calendars/invite-expiry",
+        "number": 210,
+        "repository": "example-org/calendar",
+        "url": "https://github.com/example-org/calendar/issues/210"
+      },
+      "title": "shared-calendars/invite-expiry",
+      "repository": "https://github.com/example-org/calendar",
+      "spec state": "Shaping"
+    }
+  ],
+  "totalCount": 1200
+}

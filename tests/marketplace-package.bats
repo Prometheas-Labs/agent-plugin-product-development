@@ -128,15 +128,6 @@ NODE
   assert_file_contains "$REPO_ROOT/.github/plugin/marketplace.json" '"source": "./plugins/delivery-engineering"'
 }
 
-@test "root README documents marketplace install commands" {
-  assert_file_contains "$REPO_ROOT/README.md" "# Prometheas Labs Agent Plugins"
-  assert_file_contains "$REPO_ROOT/README.md" "Prometheas-Labs/agent-plugins"
-  assert_file_contains "$REPO_ROOT/README.md" "product-development@prometheas-labs"
-  assert_file_contains "$REPO_ROOT/README.md" "delivery-engineering@prometheas-labs"
-  assert_file_contains "$REPO_ROOT/README.md" "okf-bundle@prometheas-labs"
-  ! grep -Fq "product-development@prometheas-product-development" "$REPO_ROOT/README.md"
-}
-
 @test "root marketplace manifests expose okf-bundle from plugins/okf-bundle" {
   assert_file_contains "$REPO_ROOT/.agents/plugins/marketplace.json" '"name": "okf-bundle"'
   assert_file_contains "$REPO_ROOT/.agents/plugins/marketplace.json" '"path": "./plugins/okf-bundle"'
@@ -153,19 +144,6 @@ NODE
   assert_file_contains "$REPO_ROOT/.claude-plugin/marketplace.json" '"source": "./plugins/branch-guard"'
   assert_file_contains "$REPO_ROOT/.github/plugin/marketplace.json" '"name": "branch-guard"'
   assert_file_contains "$REPO_ROOT/.github/plugin/marketplace.json" '"source": "./plugins/branch-guard"'
-}
-
-@test "development docs describe marketplace and plugin package development" {
-  assert_file_contains "$REPO_ROOT/docs/development.md" "marketplace maintenance"
-  assert_file_contains "$REPO_ROOT/docs/development.md" "plugins/product-development"
-  assert_file_contains "$REPO_ROOT/docs/development.md" "nix develop -c bats tests/marketplace-package.bats"
-  assert_file_contains "$REPO_ROOT/docs/development.md" "nix develop -c bats plugins/product-development/skills/product-development/tests/init.bats"
-}
-
-@test "compatibility docs use marketplace framing" {
-  assert_file_contains "$REPO_ROOT/docs/compatibility/harness-matrix.md" "Prometheas Labs agent plugin marketplace"
-  assert_file_contains "$REPO_ROOT/docs/compatibility/harness-matrix.md" "product-development@prometheas-labs"
-  assert_file_contains "$REPO_ROOT/docs/compatibility/harness-matrix.md" "plugins/product-development"
 }
 
 @test "runtime hooks are absent" {

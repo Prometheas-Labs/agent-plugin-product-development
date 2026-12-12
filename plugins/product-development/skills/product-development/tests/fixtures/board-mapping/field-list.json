@@ -1,0 +1,30 @@
+{
+  "fields": [
+    { "id": "PVTF_title", "name": "Title", "type": "ProjectV2Field" },
+    {
+      "id": "PVTSSF_status",
+      "name": "Status",
+      "type": "ProjectV2SingleSelectField",
+      "options": [
+        { "id": "OPT_todo", "name": "Todo" },
+        { "id": "OPT_in_progress", "name": "In Progress" },
+        { "id": "OPT_done", "name": "Done" }
+      ]
+    },
+    {
+      "id": "PVTSSF_spec_state",
+      "name": "Spec state",
+      "type": "ProjectV2SingleSelectField",
+      "options": [
+        { "id": "OPT_idea", "name": "Idea" },
+        { "id": "OPT_shaping", "name": "Shaping" },
+        { "id": "OPT_in_review", "name": "In review" },
+        { "id": "OPT_ratified", "name": "Ratified" },
+        { "id": "OPT_shipped", "name": "Shipped" },
+        { "id": "OPT_canonized", "name": "Canonized" },
+        { "id": "OPT_dropped", "name": "Dropped" }
+      ]
+    }
+  ],
+  "totalCount": 3
+}

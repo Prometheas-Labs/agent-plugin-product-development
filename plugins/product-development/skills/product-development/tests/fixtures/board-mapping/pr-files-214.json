@@ -1,0 +1,24 @@
+[
+  {
+    "sha": "a1", "status": "renamed",
+    "filename": "docs/product/features/shared-calendars/changes/invite-expiry/PRD.md",
+    "previous_filename": "docs/product/shaping/shared-calendars--invite-expiry/PRD.md",
+    "additions": 2, "deletions": 1, "changes": 3
+  },
+  {
+    "sha": "a2", "status": "renamed",
+    "filename": "docs/product/features/shared-calendars/changes/invite-expiry/TRD.md",
+    "previous_filename": "docs/product/shaping/shared-calendars--invite-expiry/TRD.md",
+    "additions": 0, "deletions": 0, "changes": 0
+  },
+  {
+    "sha": "a3", "status": "added",
+    "filename": "docs/product/features/shared-calendars/changes/invite-expiry/deltas/sharing.delta.md",
+    "additions": 30, "deletions": 0, "changes": 30
+  },
+  {
+    "sha": "a4", "status": "modified",
+    "filename": "docs/product/features/shared-calendars/log.md",
+    "additions": 5, "deletions": 0, "changes": 5
+  }
+]
